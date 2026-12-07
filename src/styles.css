@@ -2881,3 +2881,101 @@ option {
 .mem-email::first-letter {
   text-transform: none;
 }
+/* Membros as a list: one person per row */
+.mem-list {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px #0000000d;
+  overflow: hidden;
+}
+.mem-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 2.2fr) minmax(100px, 1fr) minmax(130px, 1fr) minmax(
+      110px,
+      0.8fr
+    ) minmax(130px, 1fr) 40px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px 10px 16px;
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+}
+.mem-row:hover:not(.mem-head) {
+  background: #fafbfc;
+}
+.mem-head {
+  border-top: 0;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  background: #fafafa;
+}
+.mem-row.inactive > span:not(.mem-actions) {
+  opacity: 0.55;
+}
+.mem-row .mem-who strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.mem-row .mem-who small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.mem-row .avatar {
+  width: 36px;
+  height: 36px;
+}
+.mem-row .mem-limit {
+  margin-left: 8px;
+}
+.mem-access {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+}
+.mem-access .mem-invite {
+  margin-left: -8px;
+}
+.mem-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.mem-actions button {
+  color: var(--muted-foreground);
+}
+@media (max-width: 850px) {
+  .mem-head {
+    display: none;
+  }
+  .mem-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 12px 16px;
+  }
+  .mem-row .mem-who {
+    grid-column: 1;
+  }
+  .mem-row .mem-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .mem-row > span[data-label] {
+    grid-column: 1 / -1;
+    padding-left: 48px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .mem-row > span[data-label]::before {
+    content: attr(data-label) ": ";
+  }
+  .mem-row > span.mem-access::before {
+    content: none;
+  }
+}

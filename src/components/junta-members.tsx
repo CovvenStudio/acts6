@@ -121,73 +121,53 @@ export function Members() {
       <p className="help-text mb-4">
         {members.length} {members.length === 1 ? "membro" : "membros"}
       </p>
-      <div className="svc-grid">
-        {members.map((m, i) => {
-          const functions = data.functions.filter((f) => m.function_ids.includes(f.id));
-          const served = data.assignments.filter(
-            (a) => a.member_id === m.id && a.date.startsWith(month),
-          ).length;
-          return (
-            <article className={`svc-card mem-card ${m.active ? "" : "inactive"}`} key={m.id}>
-              <div className="svc-top">
-                <div className="mem-who">
+      {members.length > 0 && (
+        <div className="mem-list" role="table" aria-label="Membros">
+          <div className="mem-row mem-head" role="row">
+            <span role="columnheader">Nome</span>
+            <span role="columnheader">Funções</span>
+            <span role="columnheader">WhatsApp</span>
+            <span role="columnheader">Escalas em {monthName}</span>
+            <span role="columnheader">Acesso</span>
+            <span role="columnheader" aria-label="Ações" />
+          </div>
+          {members.map((m, i) => {
+            const functions = data.functions.filter((f) => m.function_ids.includes(f.id));
+            const served = data.assignments.filter(
+              (a) => a.member_id === m.id && a.date.startsWith(month),
+            ).length;
+            return (
+              <div className={`mem-row ${m.active ? "" : "inactive"}`} role="row" key={m.id}>
+                <span className="mem-who" role="cell">
                   <Avatar name={m.name} variant={i} photo={m.photo_url} />
-                  <div className="min-w-0">
-                    <h3>
+                  <span className="min-w-0">
+                    <strong>
                       {m.name}
                       {!m.active && <span className="mem-inactive">Inativo</span>}
-                    </h3>
-                    <p className="svc-when mem-email">{m.email ?? "Sem e-mail"}</p>
-                  </div>
-                </div>
-                {data.admin && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="Editar membro"
-                    onClick={() => {
-                      setEditing(m);
-                      setOpen(true);
-                    }}
-                  >
-                    <Pencil />
-                  </Button>
-                )}
-              </div>
-
-              <dl className="svc-facts">
-                <div>
-                  <dt>Funções</dt>
-                  <dd>{functions.length ? functions.map((f) => f.name).join(", ") : "Nenhuma"}</dd>
-                </div>
-                {m.phone && (
-                  <div>
-                    <dt>WhatsApp</dt>
-                    <dd className="tabular-nums">{m.phone}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt>Escalas</dt>
-                  <dd>
-                    {served} em {monthName}
-                    {m.monthly_limit ? (
-                      <small className="mem-limit">máx. {m.monthly_limit}</small>
-                    ) : null}
-                  </dd>
-                </div>
-              </dl>
-
-              <footer className="svc-foot mem-foot">
-                {m.user_id ? (
-                  <>
-                    <CheckCircle2 size={14} className="mem-ok" />
-                    Já entrou no app
-                  </>
-                ) : m.email ? (
-                  <>
-                    <Clock size={14} />
-                    Ainda não entrou
-                    {data.admin && (
+                    </strong>
+                    <small className="mem-email">{m.email ?? "Sem e-mail"}</small>
+                  </span>
+                </span>
+                <span role="cell" data-label="Funções">
+                  {functions.length ? functions.map((f) => f.name).join(", ") : "—"}
+                </span>
+                <span role="cell" data-label="WhatsApp" className="tabular-nums">
+                  {m.phone || "—"}
+                </span>
+                <span role="cell" data-label="Escalas" className="tabular-nums">
+                  {served}
+                  {m.monthly_limit ? (
+                    <small className="mem-limit">máx. {m.monthly_limit}</small>
+                  ) : null}
+                </span>
+                <span role="cell" data-label="Acesso" className="mem-access">
+                  {m.user_id ? (
+                    <>
+                      <CheckCircle2 size={14} className="mem-ok" />
+                      Já entrou
+                    </>
+                  ) : m.email ? (
+                    data.admin ? (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -197,19 +177,39 @@ export function Members() {
                         <Send />
                         Convidar
                       </Button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <MailX size={14} />
-                    Sem e-mail, não acessa o app
-                  </>
-                )}
-              </footer>
-            </article>
-          );
-        })}
-      </div>
+                    ) : (
+                      <>
+                        <Clock size={14} />
+                        Ainda não entrou
+                      </>
+                    )
+                  ) : (
+                    <>
+                      <MailX size={14} />
+                      Sem e-mail
+                    </>
+                  )}
+                </span>
+                <span role="cell" className="mem-actions">
+                  {data.admin && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Editar membro"
+                      onClick={() => {
+                        setEditing(m);
+                        setOpen(true);
+                      }}
+                    >
+                      <Pencil />
+                    </Button>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {!members.length && (
         <Empty title="Nenhum membro encontrado">Cadastre os membros para montar as escalas</Empty>
       )}
