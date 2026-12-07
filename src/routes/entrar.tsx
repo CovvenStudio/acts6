@@ -11,10 +11,19 @@ const messages: Record<string, string> = {
   expirado: "O login demorou demais ou foi interrompido. Tente de novo.",
   cancelado: "O login com Google foi cancelado.",
   falha: "Não foi possível entrar agora. Tente novamente em instantes.",
+  config: "O servidor está sem uma configuração obrigatória:",
+  banco:
+    "O servidor não conseguiu falar com o banco de dados (MongoDB). Confira MONGODB_URI e o acesso de rede no Atlas.",
+  google:
+    "O Google recusou o login. Confira GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL e a URI de redirecionamento no Google Cloud.",
 };
 
 export const Route = createFileRoute("/entrar")({
-  validateSearch: z.object({ erro: z.string().optional(), email: z.string().optional() }),
+  validateSearch: z.object({
+    erro: z.string().optional(),
+    email: z.string().optional(),
+    detalhe: z.string().optional(),
+  }),
   beforeLoad: async () => {
     if (await getSession()) throw redirect({ to: "/inicio" });
   },
@@ -46,7 +55,7 @@ function GoogleIcon() {
 }
 
 function SignIn() {
-  const { erro, email } = Route.useSearch();
+  const { erro, email, detalhe } = Route.useSearch();
   return (
     <div className="auth-layout">
       <section className="auth-story" aria-label="Junta Diaconal">
@@ -77,6 +86,12 @@ function SignIn() {
           {erro && (
             <div role="alert" className="auth-message bg-danger-soft text-destructive">
               {messages[erro] ?? messages["falha"]}
+              {detalhe && (
+                <>
+                  {" "}
+                  <code>{detalhe}</code>
+                </>
+              )}
               {email && (
                 <>
                   <br />

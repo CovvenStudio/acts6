@@ -8,6 +8,20 @@ function redirect(location: string, cookies: string[] = []) {
   return new Response(null, { status: 302, headers });
 }
 
+/** Says which part failed (never secret values), so a deploy problem can be found from the page. */
+function failure(error: unknown) {
+  const e = error instanceof Error ? error : new Error(String(error));
+  const missing = e.message.match(/^Variável de ambiente ausente: (\w+)/)?.[1];
+  if (missing) return `erro=config&detalhe=${missing}`;
+  if (/^Mongo|MongoServerSelection|MongoNetwork/.test(e.name) || /mongo/i.test(e.message))
+    return `erro=banco&detalhe=${encodeURIComponent(e.name)}`;
+  if (/Google|Token|Emissor|E-mail do Google/.test(e.message)) {
+    const reason = e.message.match(/"error":\s*"([^"]+)"/)?.[1] ?? "";
+    return `erro=google&detalhe=${encodeURIComponent(reason)}`;
+  }
+  return "erro=falha";
+}
+
 // Google sends the user back here with a code. Only registered members (or ADMIN_EMAILS) get a session.
 export const Route = createFileRoute("/api/auth/callback")({
   server: {
@@ -30,7 +44,7 @@ export const Route = createFileRoute("/api/auth/callback")({
           return redirect("/inicio", [await signIn(profile)]);
         } catch (error) {
           console.error("[auth] Falha no login com Google", error);
-          return redirect("/entrar?erro=falha");
+          return redirect(`/entrar?${failure(error)}`);
         }
       },
     },
