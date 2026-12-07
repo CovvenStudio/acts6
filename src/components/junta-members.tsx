@@ -14,7 +14,7 @@ import {
 } from "@/lib/junta-types";
 import { whatsappNumber } from "@/lib/phone";
 function invite(m: Member) {
-  const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no acts6, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
+  const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no Diakon, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
   const phone = whatsappNumber(m.phone);
   if (phone) {
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank", "noopener");

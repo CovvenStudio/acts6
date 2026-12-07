@@ -117,22 +117,22 @@
   gap: 7px;
   align-items: flex-start;
 }
-/* acts6 identity: the PNGs are used as masks so the mark takes the text color. */
-.brand-wordmark,
+/* Diakon identity: a typeset wordmark; the "d" symbol is a mask so it takes the text color. */
+.brand-wordmark {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: inherit;
+}
 .brand-symbol-mark {
   display: block;
-  background: currentColor;
-  mask: url("/brand/acts6-wordmark.png") left center / contain no-repeat;
-}
-.brand-wordmark {
-  width: 96px;
-  height: 28px;
-}
-.brand-symbol-mark {
   width: 34%;
-  aspect-ratio: 220 / 291;
-  mask-image: url("/brand/acts6-symbol.png");
-  mask-position: center;
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: url("/brand/diakon-symbol.png") center / contain no-repeat;
 }
 .brand-symbol {
   width: 38px;
@@ -2400,9 +2400,7 @@ option {
   padding: 4px 0 8px;
 }
 .sidebar .brand-wordmark {
-  width: 104px;
-  height: 30px;
-  mask-position: center;
+  font-size: 32px;
 }
 
 .avatar-photo {
@@ -2411,7 +2409,7 @@ option {
   background: var(--secondary);
 }
 
-/* Sign-in page: the acts6 symbol in soft orbits (restored) */
+/* Sign-in page: the Diakon symbol in soft orbits (restored) */
 .auth-story {
   background: radial-gradient(ellipse at 60% 37%, #293345 0, transparent 60%), #11141b;
 }

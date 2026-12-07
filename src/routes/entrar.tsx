@@ -19,7 +19,7 @@ export const Route = createFileRoute("/entrar")({
   beforeLoad: async () => {
     if (await getSession()) throw redirect({ to: "/inicio" });
   },
-  head: () => pageHead("Entrar", "Acesse o acts6 com sua conta Google."),
+  head: () => pageHead("Entrar", "Acesse o Diakon com sua conta Google."),
   component: SignIn,
 });
 
@@ -50,7 +50,7 @@ function SignIn() {
   const { erro, email } = Route.useSearch();
   return (
     <div className="auth-layout">
-      <section className="auth-story" aria-label="acts6">
+      <section className="auth-story" aria-label="Diakon">
         <Brand />
         <PurposeVisual />
         <div className="auth-story-copy">
@@ -63,7 +63,7 @@ function SignIn() {
           <p>Um espaço para organizar o serviço e cuidar de quem faz parte da nossa comunidade.</p>
         </div>
         <div className="auth-story-footer">
-          <span>ACTS6</span>
+          <span>DIAKON</span>
           <span>Feito para servir.</span>
         </div>
       </section>
@@ -72,7 +72,13 @@ function SignIn() {
           <Brand />
         </div>
         <div className="auth-form">
-          <img className="auth-logo" src="/brand/icon-512.png" alt="acts6" width={48} height={48} />
+          <img
+            className="auth-logo"
+            src="/brand/icon-512.png"
+            alt="Diakon"
+            width={48}
+            height={48}
+          />
           <div className="page-eyebrow">Seu espaço de cuidado</div>
           <h1>Bom ter você aqui.</h1>
           <p>
@@ -118,7 +124,7 @@ function SignIn() {
   );
 }
 
-/** The acts6 symbol inside soft orbits: the visual of the sign-in page. */
+/** The Diakon symbol inside soft orbits: the visual of the sign-in page. */
 function PurposeVisual() {
   return (
     <div className="purpose-visual" aria-hidden="true">

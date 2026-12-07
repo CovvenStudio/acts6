@@ -7,7 +7,7 @@ import { levelLabel, type MemberLevel } from "@/lib/junta-types";
 export function Brand() {
   return (
     <div className="brand">
-      <span className="brand-wordmark" role="img" aria-label="acts6" />
+      <span className="brand-wordmark">diakon</span>
     </div>
   );
 }
