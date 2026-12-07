@@ -1,12 +1,10 @@
 import { useState, type FormEvent } from "react";
 import {
-  Baby,
-  Car,
-  Coffee,
-  DoorOpen,
-  MonitorSpeaker,
-  Music,
   ChevronLeft,
+  Eraser,
+  Layers,
+  Link2,
+  MessageCircle,
   ChevronRight,
   MoreHorizontal,
   Pencil,
@@ -28,7 +26,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
-import { Avatar, Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
+import { Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
+import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
   dateLabel,
@@ -42,10 +42,13 @@ import {
   type JuntaData,
   type Ministry,
   type Roster,
+  type RosterView as RosterViewType,
   type Volunteer,
 } from "@/lib/junta-types";
 import {
   deleteMinistry,
+  deleteRosterView,
+  saveRosterView,
   deleteVolunteer,
   saveMinistry,
   saveRosters,
@@ -83,62 +86,6 @@ function withRosters(d: JuntaData, changes: RosterInput[]): JuntaData {
 }
 function namesOf(data: JuntaData, ids: string[]) {
   return ids.map((id) => data.volunteers.find((v) => v.id === id)?.name ?? "?").join("/");
-}
-
-/** An icon that fits the ministry's name. */
-function ministryIcon(name: string) {
-  const n = name.toLowerCase();
-  if (n.includes("estacion")) return Car;
-  if (n.includes("recep") || n.includes("acolh")) return DoorOpen;
-  if (n.includes("almoço") || n.includes("café") || n.includes("lanche")) return Coffee;
-  if (n.includes("louvor") || n.includes("música")) return Music;
-  if (n.includes("infantil") || n.includes("crian")) return Baby;
-  if (n.includes("som") || n.includes("mídia") || n.includes("projeç")) return MonitorSpeaker;
-  return Users;
-}
-
-/** One slot of the roster: the person (or pair) with initials, or a dashed vacancy. */
-function SlotChip({
-  ids,
-  conflicts,
-  onEdit,
-}: {
-  ids: string[];
-  /** Person → the other places they serve that day. */
-  conflicts?: Map<string, string[]> | undefined;
-  onEdit?: (() => void) | undefined;
-}) {
-  const { data } = useJunta();
-  const people = ids
-    .map((id) => ({ id, v: data.volunteers.find((x) => x.id === id) }))
-    .filter((p) => p.v);
-  const clash = people.filter(({ id }) => conflicts?.has(id));
-  const warning = clash.length
-    ? clash
-        .map(({ id, v }) => `${v!.name} também está em: ${conflicts!.get(id)!.join(", ")}`)
-        .join("\n")
-    : undefined;
-  const content = people.length ? (
-    <>
-      <span className="slot-name">{people.map(({ v }) => v!.name).join(" & ")}</span>
-      {warning && <TriangleAlert size={12} className="slot-warn" aria-label="Conflito" />}
-    </>
-  ) : (
-    <>
-      {onEdit && <Plus size={12} />}
-      <span className="slot-name">Vaga</span>
-    </>
-  );
-  const className = `slot-chip ${people.length ? "" : "vacant"} ${warning ? "conflict" : ""}`;
-  return onEdit ? (
-    <button type="button" className={className} onClick={onEdit} title={warning ?? "Editar vaga"}>
-      {content}
-    </button>
-  ) : (
-    <span className={className} title={warning}>
-      {content}
-    </span>
-  );
 }
 
 export function Ministries() {
@@ -207,34 +154,48 @@ export function Ministries() {
   );
 }
 
-// ---- Escala: one ministry at a time, one row per day ----
+// ---- Escala: one ministry, or a saved view of several, one row per day ----
+type Selection = { kind: "ministry"; id: string } | { kind: "view"; id: string };
+
 function RosterView({ onMinistries }: { onMinistries: () => void }) {
   const { data, act } = useJunta();
+  const queryClient = useQueryClient();
   const [month, setMonth] = useState(localDate().slice(0, 7));
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const [viewForm, setViewForm] = useState<RosterViewType | "new" | null>(null);
   const [editing, setEditing] = useState<{ ministry: Ministry; date: string; slot: number } | null>(
     null,
   );
   const today = localDate();
-  const ministries = data.ministries;
-  const index = Math.max(
-    0,
-    ministries.findIndex((m) => m.id === selected),
-  );
-  const ministry = ministries[index];
+  const views = data.roster_views.filter((v) => v.kind === "custom");
+  const view = selected?.kind === "view" ? (views.find((v) => v.id === selected.id) ?? null) : null;
+  const ministries = view
+    ? view.ministry_ids
+        .map((id) => data.ministries.find((m) => m.id === id))
+        .filter((m) => m !== undefined)
+    : [
+        data.ministries.find((m) => selected?.kind === "ministry" && m.id === selected.id) ??
+          data.ministries[0],
+      ].filter((m) => m !== undefined);
   const conflicts = rosterConflicts(data, month);
-  // How many conflicting slots each ministry has this month.
-  const clashes = (m: Ministry) =>
-    datesOn(month, m.weekday).reduce(
-      (n, date) =>
-        n +
-        rosterSlots(data.rosters, m, date).filter((s) =>
-          s.some((id) => conflicts.get(date)?.has(id)),
-        ).length,
+  const names = new Map(data.volunteers.map((v) => [v.id, v.name]));
+  // How many conflicting slots a set of ministries has this month.
+  const clashes = (list: Ministry[]) =>
+    list.reduce(
+      (sum, m) =>
+        sum +
+        datesOn(month, m.weekday).reduce(
+          (n, date) =>
+            n +
+            rosterSlots(data.rosters, m, date).filter((s) =>
+              s.some((id) => conflicts.get(date)?.has(id)),
+            ).length,
+          0,
+        ),
       0,
     );
 
-  if (!ministry)
+  if (!ministries.length)
     return (
       <Empty title="Nenhum ministério cadastrado">
         Cadastre os ministérios e as pessoas de cada um; a escala do mês aparece aqui.
@@ -249,20 +210,23 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
       </Empty>
     );
 
-  const dates = datesOn(month, ministry.weekday);
-  const next = dates.find((d) => d >= today);
-  const count = slotCount(ministry);
-  const vacancies = dates.reduce(
-    (n, date) => n + rosterSlots(data.rosters, ministry, date).filter((s) => !s.length).length,
+  const title = view?.name ?? ministries[0]!.name;
+  const vacancies = ministries.reduce(
+    (sum, m) =>
+      sum +
+      datesOn(month, m.weekday).reduce(
+        (n, date) => n + rosterSlots(data.rosters, m, date).filter((s) => !s.length).length,
+        0,
+      ),
     0,
   );
-  const named = ministry.roles.length > 0;
-  const Icon = ministryIcon(ministry.name);
-  const tone = `tone-${index % 6}`;
-  const monthClashes = clashes(ministry);
+  const shownIds = new Set(ministries.map((m) => m.id));
+  const monthClashes = clashes(ministries);
+  const isActive = (s: Selection) =>
+    s.kind === "view" ? view?.id === s.id : !view && ministries[0]?.id === s.id;
 
   const fill = () => {
-    const changes = autoRoster(data, month).filter((c) => c.ministry_id === ministry.id);
+    const changes = autoRoster(data, month).filter((c) => shownIds.has(c.ministry_id));
     return act(
       () => saveRosters({ data: { rosters: changes } }),
       "Vagas preenchidas.",
@@ -270,30 +234,37 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
     );
   };
   const clear = () => {
-    const changes = dates.map((date) => ({
-      ministry_id: ministry.id,
-      date,
-      slots: Array.from({ length: count }, () => []),
-    }));
+    const changes = ministries.flatMap((m) =>
+      datesOn(month, m.weekday).map((date) => ({
+        ministry_id: m.id,
+        date,
+        slots: Array.from({ length: slotCount(m) }, () => []),
+      })),
+    );
     return act(
       () => saveRosters({ data: { rosters: changes } }),
       "Escala do mês limpa.",
       (d) => withRosters(d, changes),
     );
   };
-  const share = () => {
-    const lines = [`*${ministry.name} · ${monthTitle(month)}*`];
+  const shareWhatsApp = () => {
+    const lines = [`*${title} · ${monthTitle(month)}*`];
+    const dates = [...new Set(ministries.flatMap((m) => datesOn(month, m.weekday)))].sort();
     for (const date of dates) {
-      const slots = rosterSlots(data.rosters, ministry, date);
-      const day = dateLabel(date, { weekday: "long", day: "numeric", month: "long" });
-      if (named) {
-        lines.push("", `*${day}*`);
-        slots.forEach((s, i) =>
-          lines.push(`${slotLabel(ministry, i)}: ${s.length ? namesOf(data, s) : "—"}`),
-        );
-      } else {
-        const names = slots.filter((s) => s.length).map((s) => namesOf(data, s));
-        lines.push(`${day}: ${names.length ? names.join(", ") : "—"}`);
+      lines.push("", `*${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}*`);
+      for (const m of ministries) {
+        if (!datesOn(month, m.weekday).includes(date)) continue;
+        const slots = rosterSlots(data.rosters, m, date);
+        if (m.roles.length)
+          slots.forEach((s, i) =>
+            lines.push(
+              `${ministries.length > 1 ? `${m.name} · ` : ""}${slotLabel(m, i)}: ${s.length ? namesOf(data, s) : "—"}`,
+            ),
+          );
+        else {
+          const filled = slots.filter((s) => s.length).map((s) => namesOf(data, s));
+          lines.push(`${m.name}: ${filled.length ? filled.join(", ") : "—"}`);
+        }
       }
     }
     const text = lines.join("\n");
@@ -302,30 +273,91 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
       () => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener"),
     );
   };
+  /** Copies the public link of this view, or of the ministry (created the first time). */
+  const copyLink = async () => {
+    if (data.demo) {
+      toast.info("Na demonstração não há links públicos.", {
+        description: "Entre na sua conta para compartilhar a escala.",
+      });
+      return;
+    }
+    let id = view?.id;
+    if (!id) {
+      const m = ministries[0]!;
+      id = data.roster_views.find(
+        (v) => v.kind === "ministry" && v.ministry_ids.length === 1 && v.ministry_ids[0] === m.id,
+      )?.id;
+      if (!id) {
+        try {
+          id = await saveRosterView({
+            data: { name: m.name, ministry_ids: [m.id], kind: "ministry" },
+          });
+          void queryClient.invalidateQueries({ queryKey: ["junta"] });
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Não foi possível criar o link.");
+          return;
+        }
+      }
+    }
+    const url = `${window.location.origin}/escala/${id}`;
+    await navigator.clipboard.writeText(url).then(
+      () =>
+        toast.success("Link público copiado.", {
+          description: "Quem tiver o link vê a escala, sem precisar entrar.",
+        }),
+      () => toast.info(url),
+    );
+  };
 
   return (
     <>
-      <nav className="min-tabs" aria-label="Ministérios">
-        {ministries.map((m, i) => {
-          const MIcon = ministryIcon(m.name);
-          const n = clashes(m);
+      <nav className="min-tabs" aria-label="Ministérios e visões">
+        {data.ministries.map((m, i) => {
+          const n = clashes([m]);
           return (
             <button
               key={m.id}
               type="button"
-              className={`min-tab tone-${i % 6} ${m.id === ministry.id ? "active" : ""}`}
-              onClick={() => setSelected(m.id)}
+              className={`min-tab tone-${i % 6} ${isActive({ kind: "ministry", id: m.id }) ? "active" : ""}`}
+              onClick={() => setSelected({ kind: "ministry", id: m.id })}
             >
-              <MIcon size={14} />
+              <MinistryIcon name={m.name} />
               {m.name}
-              {n > 0 && (
-                <span className="min-tab-alert" title={`${n} conflito${n > 1 ? "s" : ""}`}>
-                  {n}
-                </span>
-              )}
+              {n > 0 && <span className="min-tab-alert">{n}</span>}
             </button>
           );
         })}
+        {views.length > 0 && <span className="min-tabs-sep" aria-hidden="true" />}
+        {views.map((v) => {
+          const n = clashes(
+            v.ministry_ids
+              .map((id) => data.ministries.find((m) => m.id === id))
+              .filter((m) => m !== undefined),
+          );
+          return (
+            <button
+              key={v.id}
+              type="button"
+              className={`min-tab view ${isActive({ kind: "view", id: v.id }) ? "active" : ""}`}
+              onClick={() => setSelected({ kind: "view", id: v.id })}
+            >
+              <Layers size={14} />
+              {v.name}
+              {n > 0 && <span className="min-tab-alert">{n}</span>}
+            </button>
+          );
+        })}
+        {data.admin && data.ministries.length > 1 && (
+          <button
+            type="button"
+            className="min-tab add"
+            onClick={() => setViewForm("new")}
+            title="Juntar ministérios numa visão"
+          >
+            <Plus size={14} />
+            Nova visão
+          </button>
+        )}
       </nav>
 
       <div className="aid-month">
@@ -354,10 +386,26 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
               ? `${vacancies} ${vacancies === 1 ? "vaga" : "vagas"} em aberto`
               : "Tudo preenchido"}
           </span>
-          <Button variant="outline" size="sm" onClick={share}>
-            <Share2 />
-            Copiar para WhatsApp
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                <Share2 />
+                Compartilhar
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {data.admin && (
+                <DropdownMenuItem onSelect={() => void copyLink()}>
+                  <Link2 />
+                  Copiar link público
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={shareWhatsApp}>
+                <MessageCircle />
+                Copiar texto para WhatsApp
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {data.admin && (
             <>
               <Button size="sm" onClick={() => void fill()} disabled={!vacancies}>
@@ -371,15 +419,43 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  {view && (
+                    <DropdownMenuItem onSelect={() => setViewForm(view)}>
+                      <Pencil />
+                      Editar visão
+                    </DropdownMenuItem>
+                  )}
+                  {view && (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() =>
+                        confirm(
+                          `Excluir a visão “${view.name}”? O link público dela deixa de funcionar.`,
+                        ) &&
+                        void act(
+                          () => deleteRosterView({ data: { id: view.id } }),
+                          "Visão excluída.",
+                          (d) => ({
+                            ...d,
+                            roster_views: d.roster_views.filter((x) => x.id !== view.id),
+                          }),
+                        ).then((ok) => ok && setSelected(null))
+                      }
+                    >
+                      <Trash2 />
+                      Excluir visão
+                    </DropdownMenuItem>
+                  )}
+                  {view && <DropdownMenuSeparator />}
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onSelect={() =>
                       confirm(
-                        `Limpar a escala de ${ministry.name} em ${monthTitle(month).toLowerCase()}?`,
+                        `Limpar a escala de ${title} em ${monthTitle(month).toLowerCase()}?`,
                       ) && void clear()
                     }
                   >
-                    <Trash2 />
+                    <Eraser />
                     Limpar o mês
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -396,105 +472,134 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
             <strong>
               {monthClashes === 1
                 ? "1 pessoa escalada em dois lugares no mesmo dia"
-                : `${monthClashes} pessoas escaladas em dois lugares no mesmo dia`}
+                : `${monthClashes} escalas com a mesma pessoa em dois lugares no mesmo dia`}
             </strong>
             <ul>
-              {dates.flatMap((date) =>
-                rosterSlots(data.rosters, ministry, date)
-                  .flat()
-                  .filter((id) => conflicts.get(date)?.has(id))
-                  .map((id) => (
-                    <li key={`${date}-${id}`}>
-                      {data.volunteers.find((v) => v.id === id)?.name} ·{" "}
-                      {dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}:{" "}
-                      {conflicts.get(date)!.get(id)!.join(" e ")}
-                    </li>
-                  )),
-              )}
+              {[...conflicts]
+                .flatMap(([date, people]) =>
+                  [...people]
+                    .filter(([, places]) =>
+                      ministries.some((m) =>
+                        places.some((p) => p === m.name || p.startsWith(`${m.name} · `)),
+                      ),
+                    )
+                    .map(([id, places]) => ({ date, id, places })),
+                )
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map(({ date, id, places }) => (
+                  <li key={`${date}-${id}`}>
+                    {names.get(id)} ·{" "}
+                    {dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}:{" "}
+                    {places.join(" e ")}
+                  </li>
+                ))}
             </ul>
           </div>
         </div>
       )}
 
-      <div
-        className={`rgrid ${tone}`}
-        style={{
-          gridTemplateColumns: named
-            ? `96px repeat(${count}, minmax(0, 1fr))`
-            : "96px minmax(0, 1fr)",
-        }}
-      >
-        <div className="rgrid-head rgrid-corner">{monthTitle(month).split(" ")[0]}</div>
-        {named ? (
-          ministry.roles.map((role) => (
-            <div key={role} className="rgrid-head">
-              <strong>{role}</strong>
-            </div>
-          ))
-        ) : (
-          <div className="rgrid-head">
-            <span className="rgrid-icon">
-              <Icon size={15} />
-            </span>
-            <span className="min-w-0">
-              <strong>{ministry.name}</strong>
-              <small>
-                {count} {count === 1 ? "pessoa" : "pessoas"} por{" "}
-                {weekdayNames[ministry.weekday]?.toLowerCase().replace("-feira", "")}
-              </small>
-            </span>
-          </div>
-        )}
-        {dates.map((date) => {
-          const slots = rosterSlots(data.rosters, ministry, date);
-          const chip = (slot: string[], i: number) => (
-            <SlotChip
-              key={i}
-              ids={slot}
-              conflicts={conflicts.get(date)}
-              onEdit={data.admin ? () => setEditing({ ministry, date, slot: i }) : undefined}
-            />
-          );
-          return (
-            <div
-              key={date}
-              className={[
-                "rgrid-row",
-                date === next ? "next" : "",
-                date < today ? "past" : "",
-              ].join(" ")}
-            >
-              <div className="rgrid-date">
-                <strong>{Number(date.slice(8))}</strong>
-                <span className="rgrid-day">
-                  {dateLabel(date, { weekday: "short" }).replace(".", "")}
-                </span>
-                <span className="rgrid-day-long first-cap">
-                  {dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}
-                </span>
-                {date === next && (
-                  <span className="rgrid-badge">{date === today ? "Hoje" : "Próximo"}</span>
-                )}
-              </div>
-              {named ? (
-                slots.map((slot, i) => (
-                  <div key={i} className="rgrid-cell">
-                    <span className="rgrid-label">{slotLabel(ministry, i)}</span>
-                    <span className="rgrid-slots">{chip(slot, i)}</span>
-                  </div>
-                ))
-              ) : (
-                <div className="rgrid-cell plain">
-                  <span className="rgrid-slots">{slots.map(chip)}</span>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <RosterGrid
+        ministries={ministries}
+        allMinistries={data.ministries}
+        rosters={data.rosters}
+        names={names}
+        month={month}
+        today={today}
+        conflicts={conflicts}
+        onEdit={
+          data.admin ? (ministry, date, slot) => setEditing({ ministry, date, slot }) : undefined
+        }
+      />
 
       {editing && <SlotForm {...editing} onClose={() => setEditing(null)} />}
+      {viewForm && (
+        <ViewForm
+          view={viewForm === "new" ? null : viewForm}
+          onClose={() => setViewForm(null)}
+          onSaved={(id) => setSelected({ kind: "view", id })}
+        />
+      )}
     </>
+  );
+}
+
+/** Pick the ministries shown together, and name the view. */
+function ViewForm({
+  view,
+  onClose,
+  onSaved,
+}: {
+  view: RosterViewType | null;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const { data, act } = useJunta();
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const values = {
+      name: String(f.get("name")).trim(),
+      ministry_ids: f.getAll("ministry").map(String),
+      kind: "custom" as const,
+    };
+    if (!values.ministry_ids.length) {
+      alert("Escolha pelo menos um ministério.");
+      return;
+    }
+    let id = view?.id ?? `demo-view-${crypto.randomUUID()}`;
+    setBusy(true);
+    const ok = await act(
+      async () => {
+        id = await saveRosterView({ data: { ...values, ...(view ? { id: view.id } : {}) } });
+      },
+      view ? "Visão atualizada." : "Visão criada.",
+      (d) => ({
+        ...d,
+        roster_views: view
+          ? d.roster_views.map((x) => (x.id === view.id ? { ...x, ...values } : x))
+          : [...d.roster_views, { ...values, id, created_at: new Date().toISOString() }],
+      }),
+    );
+    setBusy(false);
+    if (ok) {
+      onSaved(id);
+      onClose();
+    }
+  }
+  return (
+    <Modal
+      title={view ? "Editar visão" : "Nova visão"}
+      description="Junte ministérios para ver (e compartilhar) as escalas lado a lado."
+      open
+      onClose={onClose}
+    >
+      <form onSubmit={submit}>
+        <Field label="Nome da visão">
+          <input
+            name="name"
+            required
+            minLength={2}
+            defaultValue={view?.name}
+            placeholder="Ex.: Domingo: acolhimento"
+          />
+        </Field>
+        <div className="field">Ministérios</div>
+        {data.ministries.map((m) => (
+          <label className="form-check" key={m.id}>
+            <input
+              type="checkbox"
+              name="ministry"
+              value={m.id}
+              defaultChecked={view?.ministry_ids.includes(m.id) ?? false}
+            />
+            <MinistryIcon name={m.name} />
+            {m.name}
+          </label>
+        ))}
+        <Submit busy={busy} onCancel={onClose} />
+      </form>
+    </Modal>
   );
 }
 

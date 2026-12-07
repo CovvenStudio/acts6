@@ -2,7 +2,6 @@ import {
   CalendarDays,
   Clock,
   ArrowRight,
-  Church,
   Wrench,
   TriangleAlert,
   CalendarX,
@@ -12,10 +11,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { findMe } from "@/lib/junta-types";
-import { Avatar, Tag, Empty, DutyLabel } from "./junta-common";
+import { Tag, Empty, DutyLabel } from "./junta-common";
 import { dateLabel, localDate } from "@/lib/junta-types";
 import { Link } from "@tanstack/react-router";
 import { MyVisits } from "./junta-visits";
+import { NextSunday } from "./junta-next-sunday";
 export function Dashboard() {
   const { data, setOpenAvailability, setOpenMaintenance } = useJunta();
   const now = localDate(),
@@ -32,9 +32,6 @@ export function Dashboard() {
         a.date.localeCompare(b.date) || timeOf(a.service_id).localeCompare(timeOf(b.service_id)),
     );
   const mine = upcoming.filter((a) => a.member_id === member?.id);
-  const next = upcoming[0];
-  const service = data.services.find((s) => s.id === next?.service_id);
-  const team = upcoming.filter((a) => a.date === next?.date && a.service_id === next?.service_id);
   const pending = data.maintenance.filter((m) => m.status !== "Concluído");
   const late = pending.filter((m) => m.due_date && m.due_date < now);
   const schedulesTo = "/escalas" as const;
@@ -271,74 +268,7 @@ export function Dashboard() {
           </section>
         </section>
         <section>
-          <div className="section-heading">
-            <h2>
-              <Church />
-              Próximo culto
-            </h2>
-            <Tag>{next?.date === now ? "Hoje" : "Em breve"}</Tag>
-          </div>
-          {next && service ? (
-            <div className="next-service">
-              <div className="next-service-top">
-                <div>
-                  <div className="meta-line mt-0 text-primary">
-                    <CalendarDays />
-                    {dateLabel(next.date, { weekday: "long", day: "numeric", month: "long" })}
-                  </div>
-                  <h3>{service.name}</h3>
-                  <div className="meta-line">
-                    <Clock />
-                    {service.time} <span>·</span> Templo
-                  </div>
-                </div>
-              </div>
-              <div className="next-service-body">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="help-text">Equipe escalada</span>
-                  <div className="avatar-stack">
-                    {team.slice(0, 4).map((a, i) => (
-                      <Avatar
-                        key={a.id}
-                        name={data.members.find((m) => m.id === a.member_id)?.name ?? "Vaga"}
-                        photo={data.members.find((m) => m.id === a.member_id)?.photo_url}
-                        variant={i}
-                      />
-                    ))}
-                  </div>
-                </div>
-                {data.functions
-                  .filter((f) => team.some((a) => a.function_id === f.id))
-                  .map((f) => (
-                    <div className="team-line" key={f.id}>
-                      <div>
-                        <div className="team-line-title">{f.name}</div>
-                        <div className="team-names">
-                          {team
-                            .filter((a) => a.function_id === f.id)
-                            .map(
-                              (a) =>
-                                data.members
-                                  .find((m) => m.id === a.member_id)
-                                  ?.name.split(" ")
-                                  .slice(0, 2)
-                                  .join(" ") ?? "Vaga em aberto",
-                            )
-                            .join(" e ")}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                <Button variant="outline" className="w-full mt-4" asChild>
-                  <Link to={data.demo ? "/demo/escalas" : "/escalas"}>
-                    Ver escala completa <ArrowRight />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Empty title="Aguardando a próxima escala">A equipe aparece depois da publicação</Empty>
-          )}
+          <NextSunday />
           <MyVisits />
         </section>
       </div>

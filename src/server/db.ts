@@ -20,6 +20,7 @@ import type {
   Ministry,
   Volunteer,
   Roster,
+  RosterView,
   Role,
 } from "@/lib/junta-types";
 
@@ -112,6 +113,7 @@ export async function collections() {
     ministries: c<Stored<Ministry>>("ministries"),
     volunteers: c<Stored<Volunteer>>("volunteers"),
     rosters: c<Stored<Roster>>("rosters"),
+    rosterViews: c<Stored<RosterView>>("roster_views"),
   };
 }
 export type Collections = Awaited<ReturnType<typeof collections>>;

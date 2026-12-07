@@ -4120,17 +4120,17 @@ button.slot-chip.vacant:hover {
   font-size: 12px;
 }
 @media (max-width: 850px) {
-  .rgrid-cell:not(.plain) {
+  .rgrid-cell.role {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 7px 0;
   }
-  .rgrid-cell:not(.plain) .rgrid-label {
+  .rgrid-cell.role .rgrid-label {
     min-width: 0;
   }
-  .rgrid-cell:not(.plain) .rgrid-slots {
+  .rgrid-cell.role .rgrid-slots {
     justify-content: flex-end;
   }
 }
@@ -4300,7 +4300,7 @@ button.slot-chip.vacant:hover {
     font-size: 13px;
   }
   .rgrid-cell,
-  .rgrid-cell:not(.plain) {
+  .rgrid-cell.role {
     padding: 5px 0;
   }
   .rgrid-row.next > * {
@@ -4308,5 +4308,192 @@ button.slot-chip.vacant:hover {
   }
   .rgrid-label {
     font-size: 11.5px;
+  }
+}
+
+/* Public roster link */
+.public-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+.public-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+  color: var(--foreground);
+}
+.public-head .brand-wordmark {
+  width: 120px;
+  height: 22px;
+}
+.public-head > span {
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.public-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.public-title h1 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.public-nav {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.public-foot {
+  margin-top: 28px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.public-missing {
+  padding: 60px 0;
+  text-align: center;
+}
+.public-missing h1 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.public-missing p {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+/* Views in the ministry tabs */
+.min-tabs-sep {
+  flex-shrink: 0;
+  width: 1px;
+  margin: 6px 2px;
+  background: #d3d8e0;
+}
+.min-tab.view svg {
+  color: var(--muted-foreground);
+}
+.min-tab.add {
+  color: var(--muted-foreground);
+  border: 1px dashed #c9ced8;
+}
+/* Several ministries side by side */
+.rgrid-head.group-start,
+.rgrid-cell.group-start {
+  border-left: 1px solid #d9dde4;
+}
+.rgrid-head:not(.group-start):not(.rgrid-corner) {
+  border-left: 1px solid #eef0f3;
+}
+.rgrid-cell:not(.group-start) {
+  border-left: 1px solid #f1f2f5;
+}
+.rgrid-group {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--tone) !important;
+}
+.rgrid-off {
+  color: #c9ced8;
+}
+@media (max-width: 850px) {
+  .rgrid-cell.plain {
+    border-top: 1px dashed #eceef2;
+    padding-top: 6px;
+  }
+  .rgrid-row > .rgrid-cell:nth-child(2) {
+    border-top: 0;
+  }
+}
+
+/* Início: next Sunday, diáconos and ministries */
+.sunday {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px #0000000d;
+  overflow: hidden;
+}
+.sunday > .help-text {
+  padding: 16px;
+}
+.sunday-row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid #f0f1f4;
+  font-size: 13px;
+}
+.sunday-row:first-child {
+  border-top: 0;
+}
+.sunday-what strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.sunday-what strong svg {
+  color: var(--muted-foreground);
+}
+.sunday-what small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.sunday-who {
+  color: var(--foreground);
+}
+.sunday-gap {
+  color: #a35a00;
+}
+.sunday-foot {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: #fafbfc;
+}
+.rgrid-scroll {
+  overflow-x: auto;
+  border-radius: 12px;
+}
+.sunday-row {
+  grid-template-columns: 168px 1fr;
+}
+.sunday-what small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgrid-head strong {
+  white-space: nowrap;
+}
+@media (max-width: 850px) {
+  .rgrid-scroll {
+    overflow: visible;
+  }
+}
+@media (max-width: 850px) {
+  .rgrid-head.group-start,
+  .rgrid-cell.group-start,
+  .rgrid-cell:not(.group-start) {
+    border-left: 0;
   }
 }

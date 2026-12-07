@@ -282,6 +282,25 @@ export interface Roster {
   slots: string[][];
   updated_at: string;
 }
+/**
+ * Ministries shown together ("Estacionamento + Recepção"). The id is the
+ * secret of its public link; "ministry" views are the link of one ministry.
+ */
+export interface RosterView {
+  id: string;
+  name: string;
+  ministry_ids: string[];
+  kind: "custom" | "ministry";
+  created_at: string;
+}
+/** What a public roster link shows: names only, nothing else about people. */
+export interface PublicRoster {
+  name: string;
+  month: string;
+  ministries: Ministry[];
+  rosters: Roster[];
+  volunteers: { id: string; name: string }[];
+}
 export const weekdayNames = [
   "Domingo",
   "Segunda-feira",
@@ -423,6 +442,7 @@ export interface JuntaData {
   ministries: Ministry[];
   volunteers: Volunteer[];
   rosters: Roster[];
+  roster_views: RosterView[];
 }
 export interface SessionUser {
   id: string;

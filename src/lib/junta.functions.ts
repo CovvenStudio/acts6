@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth, assertAdmin } from "./auth-middleware";
+import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
-import type { Duty, JuntaData, Member } from "./junta-types";
+import type { Duty, JuntaData, Member, PublicRoster } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
 const newId = () => crypto.randomUUID();
@@ -119,10 +119,11 @@ export const getJunta = createServerFn({ method: "GET" })
       // Baskets of the last months only.
       db.baskets.find({ month: { $gte: monthsAgo(3) } }).toArray(),
     ]);
-    const [ministries, volunteers, rosters] = await Promise.all([
+    const [ministries, volunteers, rosters, rosterViews] = await Promise.all([
       db.ministries.find().sort({ name: 1 }).toArray(),
       db.volunteers.find().sort({ name: 1 }).toArray(),
       db.rosters.find({ date: { $gte: `${monthsAgo(3)}-01` } }).toArray(),
+      db.rosterViews.find().sort({ name: 1 }).toArray(),
     ]);
     // Members who signed in with Google show their Google photo.
     const photos = new Map(
@@ -170,6 +171,8 @@ export const getJunta = createServerFn({ method: "GET" })
       ministries: all(ministries).map((m) => ({ ...m, roles: m.roles ?? [] })),
       volunteers: all(volunteers),
       rosters: all(rosters),
+      // The link secret is only for admins.
+      roster_views: admin ? all(rosterViews) : [],
     } satisfies JuntaData;
   });
 
@@ -1289,4 +1292,69 @@ export const saveRosters = createServerFn({ method: "POST" })
         { upsert: true },
       );
     return true;
+  });
+
+// ---- Ministérios: combined views and their public links ----
+/** A long random id: it is the secret part of the public link. */
+function linkToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+export const saveRosterView = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: z.string().min(16).max(64).optional(),
+      name: z.string().trim().min(2).max(60),
+      ministry_ids: z.array(uuid).min(1, "Escolha pelo menos um ministério."),
+      kind: z.enum(["custom", "ministry"]),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) {
+      await context.db.rosterViews.updateOne({ _id: id }, { $set: values });
+      return id;
+    }
+    const token = linkToken();
+    await context.db.rosterViews.insertOne({ _id: token, ...values, created_at: nowIso() });
+    return token;
+  });
+
+/** Deletes a view; its public link stops working. */
+export const deleteRosterView = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: z.string().min(16).max(64) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.rosterViews.deleteOne({ _id: data.id });
+    return true;
+  });
+
+/** The roster behind a public link, for one month. No sign-in needed. */
+export const getPublicRoster = createServerFn({ method: "GET" })
+  .middleware([withDb])
+  .validator(z.object({ token: z.string().min(16).max(64), month }))
+  .handler(async ({ data, context }): Promise<PublicRoster | null> => {
+    const { db } = context;
+    const view = await db.rosterViews.findOne({ _id: data.token });
+    if (!view) return null;
+    const ministries = (await db.ministries.find({ _id: { $in: view.ministry_ids } }).toArray())
+      .map((m) => ({ ...out(m), roles: m.roles ?? [] }))
+      .sort((a, b) => view.ministry_ids.indexOf(a.id) - view.ministry_ids.indexOf(b.id));
+    const rosters = (
+      await db.rosters
+        .find({ ministry_id: { $in: view.ministry_ids }, date: { $regex: `^${data.month}-` } })
+        .toArray()
+    ).map(out);
+    const ids = [...new Set(rosters.flatMap((r) => r.slots.flat()))];
+    const volunteers = (
+      await db.volunteers.find({ _id: { $in: ids } }, { projection: { name: 1 } }).toArray()
+    ).map((v) => ({ id: v._id, name: v.name }));
+    return { name: view.name, month: data.month, ministries, rosters, volunteers };
   });

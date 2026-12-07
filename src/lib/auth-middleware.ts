@@ -14,3 +14,9 @@ export const requireAuth = createMiddleware({ type: "function" }).server(async (
 export function assertAdmin(context: { admin: boolean }) {
   if (!context.admin) throw new Error("Apenas administradores podem fazer isso.");
 }
+
+/** Public server functions (no sign-in): only the MongoDB collections. */
+export const withDb = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const { collections } = await import("@/server/db");
+  return next({ context: { db: await collections() } });
+});

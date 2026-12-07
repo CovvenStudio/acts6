@@ -423,4 +423,13 @@ export const demoData: JuntaData = {
   ministries: demoMinistries,
   volunteers: demoVolunteers,
   rosters: demoRosters,
+  roster_views: [
+    {
+      id: "demo-view-sunday",
+      name: "Domingo: acolhimento",
+      ministry_ids: ["min-parking", "min-welcome", "min-breakfast"],
+      kind: "custom",
+      created_at: "2026-11-01T12:00:00Z",
+    },
+  ],
 };
