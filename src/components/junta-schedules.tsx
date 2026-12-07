@@ -302,7 +302,7 @@ export function Schedules() {
 
       {!data.services.length && (
         <Empty title="Nenhum culto ou evento cadastrado">
-          Cadastre os cultos e eventos em “Cultos” para vê-los no calendário e gerar as escalas.
+          Cadastre os cultos e eventos em “Eventos” para vê-los no calendário e gerar as escalas.
         </Empty>
       )}
 
@@ -894,7 +894,7 @@ function EventsView({
     .sort((a, b) => (a.weekday ?? 7) - (b.weekday ?? 7) || a.time.localeCompare(b.time));
 
   if (!services.length)
-    return <Empty title="Nenhum culto ou evento neste mês">Cadastre-os em “Cultos”.</Empty>;
+    return <Empty title="Nenhum culto ou evento neste mês">Cadastre-os em “Eventos”.</Empty>;
 
   return (
     <>

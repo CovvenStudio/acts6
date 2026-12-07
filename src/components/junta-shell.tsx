@@ -30,7 +30,7 @@ const nav = [
     mobile: true,
   },
   { label: "Membros", icon: Users, to: "/membros", demo: "/demo/membros", mobile: true },
-  { label: "Cultos", icon: Church, to: "/cultos", demo: "/demo/cultos", mobile: true },
+  { label: "Eventos", icon: Church, to: "/cultos", demo: "/demo/cultos", mobile: true },
   { label: "Perfil", icon: UserRound, to: "/perfil", demo: "/demo/perfil", mobile: true },
 ] as const;
 
