@@ -2816,3 +2816,9 @@ option {
   font-size: 11px;
   line-height: 16px;
 }
+.duty-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}

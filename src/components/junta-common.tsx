@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, DoorOpen, Inbox, UtensilsCrossed } from "lucide-react";
+import { BadgeCheck, BookOpen, DoorOpen, HandHeart, Inbox, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PHONE_PREFIX, groupDigits, localDigits, storedPhone } from "@/lib/phone";
@@ -48,15 +48,32 @@ export function Avatar({
 }
 /** Icon for a responsibility inside a culto: a Bible for devotional/prayer, and so on. */
 export function DutyIcon({ name, size = 14 }: { name: string; size?: number }) {
-  const n = name.toLowerCase();
-  const Icon = /devocional|ora[çc][ãa]o|palavra|leitura|b[íi]blia/.test(n)
-    ? BookOpen
-    : /almo[çc]o|refei|lanche|cozinha/.test(n)
-      ? UtensilsCrossed
-      : /abertura|recep/.test(n)
-        ? DoorOpen
-        : BadgeCheck;
-  return <Icon size={size} strokeWidth={1.75} aria-label={name} className="duty-icon" />;
+  // "Oração de Gratidão / Devocional" gets one icon per part: praying hands, then the Bible.
+  const icons = [
+    ...new Set(
+      name
+        .toLowerCase()
+        .split("/")
+        .map((part) =>
+          /ora[çc][ãa]o|gratid[ãa]o|intercess/.test(part)
+            ? HandHeart
+            : /devocional|palavra|leitura|b[íi]blia/.test(part)
+              ? BookOpen
+              : /almo[çc]o|refei|lanche|cozinha/.test(part)
+                ? UtensilsCrossed
+                : /abertura|recep/.test(part)
+                  ? DoorOpen
+                  : BadgeCheck,
+        ),
+    ),
+  ];
+  return (
+    <span className="duty-icons" aria-label={name} role="img">
+      {icons.map((Icon, i) => (
+        <Icon key={i} size={size} strokeWidth={1.75} aria-hidden="true" className="duty-icon" />
+      ))}
+    </span>
+  );
 }
 /** The duty names after an icon, e.g. "📖 Oração de Gratidão / Devocional". */
 export function DutyLabel({ names }: { names: string[] }) {
