@@ -13,6 +13,7 @@ import {
   LogIn,
   Eye,
   HeartHandshake,
+  ShoppingBasket,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Brand, Avatar } from "./junta-common";
@@ -35,6 +36,13 @@ const nav = [
     icon: HeartHandshake,
     to: "/visitacao",
     demo: "/demo/visitacao",
+    mobile: true,
+  },
+  {
+    label: "Assistências",
+    icon: ShoppingBasket,
+    to: "/assistencias",
+    demo: "/demo/assistencias",
     mobile: true,
   },
   { label: "Membros", icon: Users, to: "/membros", demo: "/demo/membros", mobile: true },

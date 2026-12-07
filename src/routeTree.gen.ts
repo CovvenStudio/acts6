@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PainelRouteImport } from './routes/_painel'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as PainelAssistenciasRouteImport } from './routes/_painel/assistencias'
 import { Route as PainelCultosRouteImport } from './routes/_painel/cultos'
 import { Route as PainelEscalasRouteImport } from './routes/_painel/escalas'
 import { Route as PainelInicioRouteImport } from './routes/_painel/inicio'
@@ -21,6 +22,7 @@ import { Route as PainelMembrosRouteImport } from './routes/_painel/membros'
 import { Route as PainelPerfilRouteImport } from './routes/_painel/perfil'
 import { Route as PainelVisitacaoRouteImport } from './routes/_painel/visitacao'
 import { Route as DemoIndexRouteImport } from './routes/demo/index'
+import { Route as DemoAssistenciasRouteImport } from './routes/demo/assistencias'
 import { Route as DemoCultosRouteImport } from './routes/demo/cultos'
 import { Route as DemoEscalasRouteImport } from './routes/demo/escalas'
 import { Route as DemoManutencoesRouteImport } from './routes/demo/manutencoes'
@@ -48,6 +50,11 @@ const EntrarRoute = EntrarRouteImport.update({
   id: '/entrar',
   path: '/entrar',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PainelAssistenciasRoute = PainelAssistenciasRouteImport.update({
+  id: '/assistencias',
+  path: '/assistencias',
+  getParentRoute: () => PainelRoute,
 } as any)
 const PainelCultosRoute = PainelCultosRouteImport.update({
   id: '/cultos',
@@ -87,6 +94,11 @@ const PainelVisitacaoRoute = PainelVisitacaoRouteImport.update({
 const DemoIndexRoute = DemoIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoAssistenciasRoute = DemoAssistenciasRouteImport.update({
+  id: '/assistencias',
+  path: '/assistencias',
   getParentRoute: () => DemoRoute,
 } as any)
 const DemoCultosRoute = DemoCultosRouteImport.update({
@@ -134,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
+  '/assistencias': typeof PainelAssistenciasRoute
   '/cultos': typeof PainelCultosRoute
   '/escalas': typeof PainelEscalasRoute
   '/inicio': typeof PainelInicioRoute
@@ -141,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/membros': typeof PainelMembrosRoute
   '/perfil': typeof PainelPerfilRoute
   '/visitacao': typeof PainelVisitacaoRoute
+  '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/escalas': typeof DemoEscalasRoute
   '/demo/manutencoes': typeof DemoManutencoesRoute
@@ -154,6 +168,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/assistencias': typeof PainelAssistenciasRoute
   '/cultos': typeof PainelCultosRoute
   '/escalas': typeof PainelEscalasRoute
   '/inicio': typeof PainelInicioRoute
@@ -161,6 +176,7 @@ export interface FileRoutesByTo {
   '/membros': typeof PainelMembrosRoute
   '/perfil': typeof PainelPerfilRoute
   '/visitacao': typeof PainelVisitacaoRoute
+  '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/escalas': typeof DemoEscalasRoute
   '/demo/manutencoes': typeof DemoManutencoesRoute
@@ -177,6 +193,7 @@ export interface FileRoutesById {
   '/_painel': typeof PainelRouteWithChildren
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
+  '/_painel/assistencias': typeof PainelAssistenciasRoute
   '/_painel/cultos': typeof PainelCultosRoute
   '/_painel/escalas': typeof PainelEscalasRoute
   '/_painel/inicio': typeof PainelInicioRoute
@@ -184,6 +201,7 @@ export interface FileRoutesById {
   '/_painel/membros': typeof PainelMembrosRoute
   '/_painel/perfil': typeof PainelPerfilRoute
   '/_painel/visitacao': typeof PainelVisitacaoRoute
+  '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/escalas': typeof DemoEscalasRoute
   '/demo/manutencoes': typeof DemoManutencoesRoute
@@ -200,6 +218,7 @@ export interface FileRouteTypes {
     | '/'
     | '/demo'
     | '/entrar'
+    | '/assistencias'
     | '/cultos'
     | '/escalas'
     | '/inicio'
@@ -207,6 +226,7 @@ export interface FileRouteTypes {
     | '/membros'
     | '/perfil'
     | '/visitacao'
+    | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/escalas'
     | '/demo/manutencoes'
@@ -220,6 +240,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/entrar'
+    | '/assistencias'
     | '/cultos'
     | '/escalas'
     | '/inicio'
@@ -227,6 +248,7 @@ export interface FileRouteTypes {
     | '/membros'
     | '/perfil'
     | '/visitacao'
+    | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/escalas'
     | '/demo/manutencoes'
@@ -242,6 +264,7 @@ export interface FileRouteTypes {
     | '/_painel'
     | '/demo'
     | '/entrar'
+    | '/_painel/assistencias'
     | '/_painel/cultos'
     | '/_painel/escalas'
     | '/_painel/inicio'
@@ -249,6 +272,7 @@ export interface FileRouteTypes {
     | '/_painel/membros'
     | '/_painel/perfil'
     | '/_painel/visitacao'
+    | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/escalas'
     | '/demo/manutencoes'
@@ -298,6 +322,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/entrar'
       preLoaderRoute: typeof EntrarRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_painel/assistencias': {
+      id: '/_painel/assistencias'
+      path: '/assistencias'
+      fullPath: '/assistencias'
+      preLoaderRoute: typeof PainelAssistenciasRouteImport
+      parentRoute: typeof PainelRoute
     }
     '/_painel/cultos': {
       id: '/_painel/cultos'
@@ -353,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/demo/'
       preLoaderRoute: typeof DemoIndexRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/assistencias': {
+      id: '/demo/assistencias'
+      path: '/assistencias'
+      fullPath: '/demo/assistencias'
+      preLoaderRoute: typeof DemoAssistenciasRouteImport
       parentRoute: typeof DemoRoute
     }
     '/demo/cultos': {
@@ -415,6 +453,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface PainelRouteChildren {
+  PainelAssistenciasRoute: typeof PainelAssistenciasRoute
   PainelCultosRoute: typeof PainelCultosRoute
   PainelEscalasRoute: typeof PainelEscalasRoute
   PainelInicioRoute: typeof PainelInicioRoute
@@ -425,6 +464,7 @@ interface PainelRouteChildren {
 }
 
 const PainelRouteChildren: PainelRouteChildren = {
+  PainelAssistenciasRoute: PainelAssistenciasRoute,
   PainelCultosRoute: PainelCultosRoute,
   PainelEscalasRoute: PainelEscalasRoute,
   PainelInicioRoute: PainelInicioRoute,
@@ -438,6 +478,7 @@ const PainelRouteWithChildren =
   PainelRoute._addFileChildren(PainelRouteChildren)
 
 interface DemoRouteChildren {
+  DemoAssistenciasRoute: typeof DemoAssistenciasRoute
   DemoCultosRoute: typeof DemoCultosRoute
   DemoEscalasRoute: typeof DemoEscalasRoute
   DemoManutencoesRoute: typeof DemoManutencoesRoute
@@ -448,6 +489,7 @@ interface DemoRouteChildren {
 }
 
 const DemoRouteChildren: DemoRouteChildren = {
+  DemoAssistenciasRoute: DemoAssistenciasRoute,
   DemoCultosRoute: DemoCultosRoute,
   DemoEscalasRoute: DemoEscalasRoute,
   DemoManutencoesRoute: DemoManutencoesRoute,

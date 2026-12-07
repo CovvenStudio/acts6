@@ -13,6 +13,10 @@ import type {
   SwapRequest,
   Family,
   Visit,
+  AidFamily,
+  Food,
+  BasketType,
+  Basket,
   Role,
 } from "@/lib/junta-types";
 
@@ -75,6 +79,7 @@ async function ensureIndexes(db: Db) {
     db.collection("unavailability").createIndex({ user_id: 1, date: 1 }, { unique: true }),
     db.collection("notifications").createIndex({ user_id: 1, created_at: -1 }),
     db.collection("visits").createIndex({ week_start: 1 }),
+    db.collection("baskets").createIndex({ family_id: 1, month: 1 }, { unique: true }),
   ]);
 }
 
@@ -96,6 +101,10 @@ export async function collections() {
     swaps: c<Stored<SwapRequest>>("swap_requests"),
     families: c<Stored<Family>>("families"),
     visits: c<Stored<Visit>>("visits"),
+    aidFamilies: c<Stored<AidFamily>>("aid_families"),
+    foods: c<Stored<Food>>("foods"),
+    basketTypes: c<Stored<BasketType>>("basket_types"),
+    baskets: c<Stored<Basket>>("baskets"),
   };
 }
 export type Collections = Awaited<ReturnType<typeof collections>>;

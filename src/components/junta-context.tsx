@@ -33,7 +33,8 @@ export function JuntaProvider({ initial, children }: { initial: JuntaData; child
       if (data.demo) {
         if (demoOperation) {
           setDemo(demoOperation);
-          toast.success(message, { description: "Alteração apenas nesta demonstração." });
+          if (message)
+            toast.success(message, { description: "Alteração apenas nesta demonstração." });
           return true;
         }
         toast.info("Entre na sua conta para salvar alterações.");
@@ -42,7 +43,7 @@ export function JuntaProvider({ initial, children }: { initial: JuntaData; child
       }
       await operation();
       await query.invalidateQueries({ queryKey: ["junta"] });
-      toast.success(message);
+      if (message) toast.success(message);
       return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar.");

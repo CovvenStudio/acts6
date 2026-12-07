@@ -175,6 +175,81 @@ export function weekLabel(start: string) {
     : `${Number(start.slice(8))} de ${month(start)} – ${Number(end.slice(8))} de ${month(end)}`;
 }
 
+// ---- Assistências ----
+/** A family the Junta helps, and the basket type it receives. */
+export interface AidFamily {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  people: number | null;
+  basket_type_id: string | null;
+  notes: string;
+  active: boolean;
+  created_at: string;
+}
+/** A food we ask for as a donation: "Arroz", in "kg". */
+export interface Food {
+  id: string;
+  name: string;
+  unit: string;
+  created_at: string;
+}
+export interface BasketItem {
+  food_id: string;
+  quantity: number;
+}
+/** What goes in one kind of basket ("Cabaz pequeno": 2 kg arroz, 1 L azeite...). */
+export interface BasketType {
+  id: string;
+  name: string;
+  description: string;
+  items: BasketItem[];
+  created_at: string;
+}
+/** The basket of one family in one month: how much of each food is already in it. */
+export interface Basket {
+  id: string;
+  family_id: string;
+  month: string;
+  filled: Record<string, number>;
+  delivered_at: string | null;
+  updated_at: string;
+}
+export const foodUnits = ["kg", "g", "L", "un", "pacote", "lata", "caixa"] as const;
+
+/** Basket of a family in a month, empty when nobody filled it yet. */
+export function basketOf(baskets: Basket[], familyId: string, month: string): Basket {
+  return (
+    baskets.find((b) => b.family_id === familyId && b.month === month) ?? {
+      id: `${familyId}:${month}`,
+      family_id: familyId,
+      month,
+      filled: {},
+      delivered_at: null,
+      updated_at: "",
+    }
+  );
+}
+/** Units still missing per food, over all active families' baskets of the month. */
+export function missingFood(
+  data: Pick<JuntaData, "aid_families" | "basket_types" | "baskets">,
+  month: string,
+) {
+  const missing = new Map<string, number>();
+  for (const f of data.aid_families) {
+    if (!f.active || !f.basket_type_id) continue;
+    const type = data.basket_types.find((t) => t.id === f.basket_type_id);
+    const basket = basketOf(data.baskets, f.id, month);
+    if (!type || basket.delivered_at) continue;
+    for (const item of type.items) {
+      const gap = Math.max(0, item.quantity - (basket.filled[item.food_id] ?? 0));
+      if (gap) missing.set(item.food_id, (missing.get(item.food_id) ?? 0) + gap);
+    }
+  }
+  return missing;
+}
+
 export interface JuntaData {
   userId: string;
   admin: boolean;
@@ -192,6 +267,10 @@ export interface JuntaData {
   swaps: SwapRequest[];
   families: Family[];
   visits: Visit[];
+  aid_families: AidFamily[];
+  foods: Food[];
+  basket_types: BasketType[];
+  baskets: Basket[];
 }
 export interface SessionUser {
   id: string;

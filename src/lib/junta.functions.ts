@@ -110,9 +110,14 @@ export const getJunta = createServerFn({ method: "GET" })
       db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
       db.swaps.find().sort({ created_at: -1 }).toArray(),
     ]);
-    const [families, visits] = await Promise.all([
+    const [families, visits, aidFamilies, foods, basketTypes, baskets] = await Promise.all([
       db.families.find().sort({ name: 1 }).toArray(),
       db.visits.find().sort({ week_start: 1 }).toArray(),
+      db.aidFamilies.find().sort({ name: 1 }).toArray(),
+      db.foods.find().sort({ name: 1 }).toArray(),
+      db.basketTypes.find().sort({ name: 1 }).toArray(),
+      // Baskets of the last months only.
+      db.baskets.find({ month: { $gte: monthsAgo(3) } }).toArray(),
     ]);
     // Members who signed in with Google show their Google photo.
     const photos = new Map(
@@ -153,6 +158,10 @@ export const getJunta = createServerFn({ method: "GET" })
       swaps: all(swaps),
       families: all(families),
       visits: all(visits),
+      aid_families: all(aidFamilies),
+      foods: all(foods),
+      basket_types: all(basketTypes),
+      baskets: all(baskets),
     } satisfies JuntaData;
   });
 
@@ -1018,5 +1027,167 @@ export const deleteVisit = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     await context.db.visits.deleteOne({ _id: data.id });
+    return true;
+  });
+
+// ---- Assistências ----
+function monthsAgo(n: number) {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+const month = z.string().regex(/^\d{4}-\d{2}$/);
+
+export const saveAidFamily = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      name: z.string().trim().min(2),
+      address: z.string().trim(),
+      phone: z.string(),
+      people: z.number().int().min(1).max(30).nullable(),
+      basket_type_id: uuid.nullable(),
+      notes: z.string().max(500),
+      active: z.boolean(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.aidFamilies.updateOne({ _id: id }, { $set: values });
+    else await context.db.aidFamilies.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+    return true;
+  });
+
+export const deleteAidFamily = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.baskets.deleteMany({ family_id: data.id });
+    await context.db.aidFamilies.deleteOne({ _id: data.id });
+    return true;
+  });
+
+export const saveFood = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      name: z.string().trim().min(2).max(60),
+      unit: z.string().trim().min(1).max(20),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.foods.updateOne({ _id: id }, { $set: values });
+    else await context.db.foods.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+    return true;
+  });
+
+/** Deletes a food and takes it out of every basket type. */
+export const deleteFood = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.basketTypes.updateMany({}, { $pull: { items: { food_id: data.id } } });
+    await context.db.foods.deleteOne({ _id: data.id });
+    return true;
+  });
+
+export const saveBasketType = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      name: z.string().trim().min(2).max(60),
+      description: z.string().max(300),
+      items: z
+        .array(z.object({ food_id: uuid, quantity: z.number().positive().max(1000) }))
+        .min(1, "Adicione pelo menos um alimento."),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.basketTypes.updateOne({ _id: id }, { $set: values });
+    else await context.db.basketTypes.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+    return true;
+  });
+
+/** Deletes a basket type; families that received it are left without a type. */
+export const deleteBasketType = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.aidFamilies.updateMany(
+      { basket_type_id: data.id },
+      { $set: { basket_type_id: null } },
+    );
+    await context.db.basketTypes.deleteOne({ _id: data.id });
+    return true;
+  });
+
+/** Any member may record how much of a food is already in a family's basket. */
+export const setBasketItem = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({ family_id: uuid, month, food_id: uuid, quantity: z.number().min(0).max(1000) }),
+  )
+  .handler(async ({ data, context }) => {
+    const family = await context.db.aidFamilies.findOne({ _id: data.family_id });
+    if (!family) throw new Error("Família não encontrada.");
+    await context.db.baskets.updateOne(
+      { family_id: data.family_id, month: data.month },
+      {
+        $set: { [`filled.${data.food_id}`]: data.quantity, updated_at: nowIso() },
+        $setOnInsert: { _id: newId(), delivered_at: null },
+      },
+      { upsert: true },
+    );
+    return true;
+  });
+
+/** Fills a whole basket at once, or empties it. */
+export const fillBasket = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ family_id: uuid, month, full: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    const family = await context.db.aidFamilies.findOne({ _id: data.family_id });
+    if (!family) throw new Error("Família não encontrada.");
+    const type = family.basket_type_id
+      ? await context.db.basketTypes.findOne({ _id: family.basket_type_id })
+      : null;
+    const filled = data.full
+      ? Object.fromEntries((type?.items ?? []).map((i) => [i.food_id, i.quantity]))
+      : {};
+    await context.db.baskets.updateOne(
+      { family_id: data.family_id, month: data.month },
+      {
+        $set: { filled, updated_at: nowIso() },
+        $setOnInsert: { _id: newId(), delivered_at: null },
+      },
+      { upsert: true },
+    );
+    return true;
+  });
+
+export const setBasketDelivered = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ family_id: uuid, month, delivered: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    await context.db.baskets.updateOne(
+      { family_id: data.family_id, month: data.month },
+      {
+        $set: { delivered_at: data.delivered ? nowIso() : null, updated_at: nowIso() },
+        $setOnInsert: { _id: newId(), filled: {} },
+      },
+      { upsert: true },
+    );
     return true;
   });
