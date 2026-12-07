@@ -17,6 +17,9 @@ import type {
   Food,
   BasketType,
   Basket,
+  Ministry,
+  Volunteer,
+  Roster,
   Role,
 } from "@/lib/junta-types";
 
@@ -80,6 +83,7 @@ async function ensureIndexes(db: Db) {
     db.collection("notifications").createIndex({ user_id: 1, created_at: -1 }),
     db.collection("visits").createIndex({ week_start: 1 }),
     db.collection("baskets").createIndex({ family_id: 1, month: 1 }, { unique: true }),
+    db.collection("rosters").createIndex({ ministry_id: 1, date: 1 }, { unique: true }),
   ]);
 }
 
@@ -105,6 +109,9 @@ export async function collections() {
     foods: c<Stored<Food>>("foods"),
     basketTypes: c<Stored<BasketType>>("basket_types"),
     baskets: c<Stored<Basket>>("baskets"),
+    ministries: c<Stored<Ministry>>("ministries"),
+    volunteers: c<Stored<Volunteer>>("volunteers"),
+    rosters: c<Stored<Roster>>("rosters"),
   };
 }
 export type Collections = Awaited<ReturnType<typeof collections>>;

@@ -119,6 +119,11 @@ export const getJunta = createServerFn({ method: "GET" })
       // Baskets of the last months only.
       db.baskets.find({ month: { $gte: monthsAgo(3) } }).toArray(),
     ]);
+    const [ministries, volunteers, rosters] = await Promise.all([
+      db.ministries.find().sort({ name: 1 }).toArray(),
+      db.volunteers.find().sort({ name: 1 }).toArray(),
+      db.rosters.find({ date: { $gte: `${monthsAgo(3)}-01` } }).toArray(),
+    ]);
     // Members who signed in with Google show their Google photo.
     const photos = new Map(
       (
@@ -162,6 +167,9 @@ export const getJunta = createServerFn({ method: "GET" })
       foods: all(foods),
       basket_types: all(basketTypes),
       baskets: all(baskets),
+      ministries: all(ministries),
+      volunteers: all(volunteers),
+      rosters: all(rosters),
     } satisfies JuntaData;
   });
 
@@ -1189,5 +1197,95 @@ export const setBasketDelivered = createServerFn({ method: "POST" })
       },
       { upsert: true },
     );
+    return true;
+  });
+
+// ---- Ministérios ----
+export const saveMinistry = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      name: z.string().trim().min(2).max(60),
+      description: z.string().max(300),
+      slots: z.number().int().min(1).max(20),
+      weekday: z.number().int().min(0).max(6),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.ministries.updateOne({ _id: id }, { $set: values });
+    else await context.db.ministries.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+    return true;
+  });
+
+/** Deletes a ministry, its rosters, and takes it out of everyone's ministries. */
+export const deleteMinistry = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.rosters.deleteMany({ ministry_id: data.id });
+    await context.db.volunteers.updateMany({}, { $pull: { ministry_ids: data.id } });
+    await context.db.ministries.deleteOne({ _id: data.id });
+    return true;
+  });
+
+export const saveVolunteer = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      name: z.string().trim().min(2).max(80),
+      phone: z.string(),
+      ministry_ids: z.array(uuid),
+      active: z.boolean(),
+      notes: z.string().max(300),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.volunteers.updateOne({ _id: id }, { $set: values });
+    else await context.db.volunteers.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+    return true;
+  });
+
+/** Deletes a person and takes them out of every roster. */
+export const deleteVolunteer = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const rosters = await context.db.rosters
+      .find({ slots: { $elemMatch: { $elemMatch: { $eq: data.id } } } })
+      .toArray();
+    for (const r of rosters)
+      await context.db.rosters.updateOne(
+        { _id: r._id },
+        { $set: { slots: r.slots.map((s) => s.filter((id) => id !== data.id)) } },
+      );
+    await context.db.volunteers.deleteOne({ _id: data.id });
+    return true;
+  });
+
+const rosterSchema = z.object({
+  ministry_id: uuid,
+  date: day,
+  slots: z.array(z.array(uuid).max(4)).max(20),
+});
+/** Saves the roster of several ministry days at once (one slot edit, or a whole month). */
+export const saveRosters = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ rosters: z.array(rosterSchema).max(200) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    for (const r of data.rosters)
+      await context.db.rosters.updateOne(
+        { ministry_id: r.ministry_id, date: r.date },
+        { $set: { slots: r.slots, updated_at: nowIso() }, $setOnInsert: { _id: newId() } },
+        { upsert: true },
+      );
     return true;
   });

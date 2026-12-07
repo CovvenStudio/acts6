@@ -250,6 +250,115 @@ export function missingFood(
   return missing;
 }
 
+// ---- Ministérios ----
+/** A ministry with a weekly roster: "Estacionamento", 3 people every Sunday. */
+export interface Ministry {
+  id: string;
+  name: string;
+  description: string;
+  /** People per day. */
+  slots: number;
+  /** 0 = Sunday ... 6 = Saturday. */
+  weekday: number;
+  created_at: string;
+}
+/** Someone who serves in one or more ministries (not necessarily an app user). */
+export interface Volunteer {
+  id: string;
+  name: string;
+  phone: string;
+  ministry_ids: string[];
+  active: boolean;
+  notes: string;
+  created_at: string;
+}
+/** Who serves in a ministry on a date; a slot may hold a pair ("Denise/Ana Raquel"). */
+export interface Roster {
+  id: string;
+  ministry_id: string;
+  date: string;
+  slots: string[][];
+  updated_at: string;
+}
+export const weekdayNames = [
+  "Domingo",
+  "Segunda-feira",
+  "Terça-feira",
+  "Quarta-feira",
+  "Quinta-feira",
+  "Sexta-feira",
+  "Sábado",
+];
+
+/** Every date of the month that falls on the weekday. */
+export function datesOn(month: string, weekday: number) {
+  const [y, m] = month.split("-").map(Number);
+  const days = new Date(y ?? 2026, m ?? 1, 0).getDate();
+  const out: string[] = [];
+  for (let d = 1; d <= days; d++) {
+    const date = `${month}-${String(d).padStart(2, "0")}`;
+    if (new Date(`${date}T12:00:00`).getDay() === weekday) out.push(date);
+  }
+  return out;
+}
+/** The slots of a ministry on a date, always `ministry.slots` long. */
+export function rosterSlots(rosters: Roster[], ministry: Ministry, date: string) {
+  const saved = rosters.find((r) => r.ministry_id === ministry.id && r.date === date)?.slots ?? [];
+  return Array.from({ length: ministry.slots }, (_, i) => saved[i] ?? []);
+}
+
+/**
+ * Fills the empty slots of the month, keeping what is already there. Each
+ * person serves at most once per day; whoever served least this month (and
+ * longest ago) goes first.
+ */
+export function autoRoster(
+  data: Pick<JuntaData, "ministries" | "volunteers" | "rosters">,
+  month: string,
+): Pick<Roster, "ministry_id" | "date" | "slots">[] {
+  const result: Pick<Roster, "ministry_id" | "date" | "slots">[] = [];
+  const count = new Map<string, number>();
+  const last = new Map<string, string>();
+  const busy = new Map<string, Set<string>>();
+  const mark = (id: string, date: string) => {
+    count.set(id, (count.get(id) ?? 0) + 1);
+    if ((last.get(id) ?? "") < date) last.set(id, date);
+    if (!busy.has(date)) busy.set(date, new Set());
+    busy.get(date)!.add(id);
+  };
+  // What is already filled, this month and before it, counts.
+  for (const r of data.rosters)
+    if (r.date.slice(0, 7) <= month)
+      for (const id of r.slots.flat()) {
+        if (r.date.startsWith(month)) mark(id, r.date);
+        else if ((last.get(id) ?? "") < r.date) last.set(id, r.date);
+      }
+  const dates = [...new Set(data.ministries.flatMap((m) => datesOn(month, m.weekday)))].sort();
+  for (const date of dates)
+    for (const ministry of data.ministries) {
+      if (!datesOn(month, ministry.weekday).includes(date)) continue;
+      const slots = rosterSlots(data.rosters, ministry, date).map((s) => [...s]);
+      const people = data.volunteers
+        .filter((v) => v.active && v.ministry_ids.includes(ministry.id))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      for (const slot of slots) {
+        if (slot.length) continue;
+        const pick = people
+          .filter((v) => !busy.get(date)?.has(v.id))
+          .sort(
+            (a, b) =>
+              (count.get(a.id) ?? 0) - (count.get(b.id) ?? 0) ||
+              (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""),
+          )[0];
+        if (!pick) continue;
+        slot.push(pick.id);
+        mark(pick.id, date);
+      }
+      result.push({ ministry_id: ministry.id, date, slots });
+    }
+  return result;
+}
+
 export interface JuntaData {
   userId: string;
   admin: boolean;
@@ -271,6 +380,9 @@ export interface JuntaData {
   foods: Food[];
   basket_types: BasketType[];
   baskets: Basket[];
+  ministries: Ministry[];
+  volunteers: Volunteer[];
+  rosters: Roster[];
 }
 export interface SessionUser {
   id: string;

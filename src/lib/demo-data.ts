@@ -1,5 +1,5 @@
 import type { JuntaData, Member } from "./junta-types";
-import { addDays, localDate, weekStart } from "./junta-types";
+import { addDays, autoRoster, localDate, weekStart } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 import { generateSchedule } from "./scheduler";
 
@@ -47,6 +47,64 @@ const assignments = generateSchedule({
   unavailable: [],
   history: [],
 }).map((slot, i) => ({ ...slot, id: `assignment-${i}`, schedule_id: scheduleId }));
+
+const demoMinistries = [
+  {
+    id: "min-parking",
+    name: "Estacionamento",
+    description: "Organizar a entrada e as vagas",
+    slots: 3,
+    weekday: 0,
+    created_at: "2026-11-01T12:00:00Z",
+  },
+  {
+    id: "min-welcome",
+    name: "Recepção",
+    description: "Receber quem chega",
+    slots: 2,
+    weekday: 0,
+    created_at: "2026-11-01T12:00:00Z",
+  },
+  {
+    id: "min-breakfast",
+    name: "Pequeno Almoço",
+    description: "Café antes do culto",
+    slots: 1,
+    weekday: 0,
+    created_at: "2026-11-01T12:00:00Z",
+  },
+];
+const demoVolunteers = (
+  [
+    ["Artur", "min-parking"],
+    ["Bento", "min-parking"],
+    ["Caio", "min-parking"],
+    ["Davi", "min-parking"],
+    ["Elias", "min-parking"],
+    ["Fábio", "min-parking"],
+    ["Hugo", "min-parking"],
+    ["Clara", "min-welcome"],
+    ["Eva", "min-welcome"],
+    ["Lia", "min-welcome"],
+    ["Marta", "min-welcome"],
+    ["Rute", "min-welcome min-breakfast"],
+    ["Ana", "min-breakfast"],
+    ["Joana", "min-breakfast"],
+    ["Sara", "min-breakfast"],
+  ] as const
+).map(([name, ministries], i) => ({
+  id: `vol-${i}`,
+  name,
+  phone: "",
+  ministry_ids: ministries.split(" "),
+  active: true,
+  notes: "",
+  created_at: "2026-11-01T12:00:00Z",
+}));
+const demoRosters = autoRoster(
+  { ministries: demoMinistries, volunteers: demoVolunteers, rosters: [] },
+  month,
+).map((r) => ({ ...r, id: `${r.ministry_id}:${r.date}`, updated_at: "2026-11-30T12:00:00Z" }));
 
 export const demoData: JuntaData = {
   userId: "demo-user",
@@ -336,4 +394,7 @@ export const demoData: JuntaData = {
       updated_at: "2026-12-06T12:00:00Z",
     },
   ],
+  ministries: demoMinistries,
+  volunteers: demoVolunteers,
+  rosters: demoRosters,
 };
