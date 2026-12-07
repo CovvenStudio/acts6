@@ -2540,3 +2540,15 @@ option {
     display: none;
   }
 }
+.auth-logo {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 32px;
+  border-radius: 12px;
+}
+@media (max-width: 850px) {
+  .auth-logo {
+    display: none;
+  }
+}

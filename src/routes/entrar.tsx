@@ -72,6 +72,7 @@ function SignIn() {
           <Brand />
         </div>
         <div className="auth-form">
+          <img className="auth-logo" src="/brand/icon-512.png" alt="acts6" width={48} height={48} />
           <div className="page-eyebrow">Seu espaço de cuidado</div>
           <h1>Bom ter você aqui.</h1>
           <p>
