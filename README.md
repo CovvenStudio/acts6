@@ -1,3 +1,4 @@
-<p align="center">
-  <img src="public/brand/icon-512.png" alt="Diakon" width="128">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/mesa6-wordmark-white.png">
+  <img src="public/brand/mesa6-wordmark.png" alt="mesa6" width="320">
+</picture>
