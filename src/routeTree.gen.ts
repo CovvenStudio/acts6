@@ -10,33 +10,239 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PainelRouteImport } from './routes/_painel'
+import { Route as DemoRouteImport } from './routes/demo'
+import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as PainelCultosRouteImport } from './routes/_painel/cultos'
+import { Route as PainelEscalasRouteImport } from './routes/_painel/escalas'
+import { Route as PainelInicioRouteImport } from './routes/_painel/inicio'
+import { Route as PainelManutencoesRouteImport } from './routes/_painel/manutencoes'
+import { Route as PainelMembrosRouteImport } from './routes/_painel/membros'
+import { Route as PainelPerfilRouteImport } from './routes/_painel/perfil'
+import { Route as DemoIndexRouteImport } from './routes/demo/index'
+import { Route as DemoCultosRouteImport } from './routes/demo/cultos'
+import { Route as DemoEscalasRouteImport } from './routes/demo/escalas'
+import { Route as DemoManutencoesRouteImport } from './routes/demo/manutencoes'
+import { Route as DemoMembrosRouteImport } from './routes/demo/membros'
+import { Route as DemoPerfilRouteImport } from './routes/demo/perfil'
+import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
+import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PainelRoute = PainelRouteImport.update({
+  id: '/_painel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarRoute = EntrarRouteImport.update({
+  id: '/entrar',
+  path: '/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PainelCultosRoute = PainelCultosRouteImport.update({
+  id: '/cultos',
+  path: '/cultos',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelEscalasRoute = PainelEscalasRouteImport.update({
+  id: '/escalas',
+  path: '/escalas',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelInicioRoute = PainelInicioRouteImport.update({
+  id: '/inicio',
+  path: '/inicio',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelManutencoesRoute = PainelManutencoesRouteImport.update({
+  id: '/manutencoes',
+  path: '/manutencoes',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelMembrosRoute = PainelMembrosRouteImport.update({
+  id: '/membros',
+  path: '/membros',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelPerfilRoute = PainelPerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => PainelRoute,
+} as any)
+const DemoIndexRoute = DemoIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoCultosRoute = DemoCultosRouteImport.update({
+  id: '/cultos',
+  path: '/cultos',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoEscalasRoute = DemoEscalasRouteImport.update({
+  id: '/escalas',
+  path: '/escalas',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoManutencoesRoute = DemoManutencoesRouteImport.update({
+  id: '/manutencoes',
+  path: '/manutencoes',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoMembrosRoute = DemoMembrosRouteImport.update({
+  id: '/membros',
+  path: '/membros',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoPerfilRoute = DemoPerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => DemoRoute,
+} as any)
+const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
+  id: '/api/auth/callback',
+  path: '/api/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
+  id: '/api/auth/google',
+  path: '/api/auth/google',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/demo': typeof DemoRouteWithChildren
+  '/entrar': typeof EntrarRoute
+  '/cultos': typeof PainelCultosRoute
+  '/escalas': typeof PainelEscalasRoute
+  '/inicio': typeof PainelInicioRoute
+  '/manutencoes': typeof PainelManutencoesRoute
+  '/membros': typeof PainelMembrosRoute
+  '/perfil': typeof PainelPerfilRoute
+  '/demo/cultos': typeof DemoCultosRoute
+  '/demo/escalas': typeof DemoEscalasRoute
+  '/demo/manutencoes': typeof DemoManutencoesRoute
+  '/demo/membros': typeof DemoMembrosRoute
+  '/demo/perfil': typeof DemoPerfilRoute
+  '/demo/': typeof DemoIndexRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/entrar': typeof EntrarRoute
+  '/cultos': typeof PainelCultosRoute
+  '/escalas': typeof PainelEscalasRoute
+  '/inicio': typeof PainelInicioRoute
+  '/manutencoes': typeof PainelManutencoesRoute
+  '/membros': typeof PainelMembrosRoute
+  '/perfil': typeof PainelPerfilRoute
+  '/demo/cultos': typeof DemoCultosRoute
+  '/demo/escalas': typeof DemoEscalasRoute
+  '/demo/manutencoes': typeof DemoManutencoesRoute
+  '/demo/membros': typeof DemoMembrosRoute
+  '/demo/perfil': typeof DemoPerfilRoute
+  '/demo': typeof DemoIndexRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_painel': typeof PainelRouteWithChildren
+  '/demo': typeof DemoRouteWithChildren
+  '/entrar': typeof EntrarRoute
+  '/_painel/cultos': typeof PainelCultosRoute
+  '/_painel/escalas': typeof PainelEscalasRoute
+  '/_painel/inicio': typeof PainelInicioRoute
+  '/_painel/manutencoes': typeof PainelManutencoesRoute
+  '/_painel/membros': typeof PainelMembrosRoute
+  '/_painel/perfil': typeof PainelPerfilRoute
+  '/demo/cultos': typeof DemoCultosRoute
+  '/demo/escalas': typeof DemoEscalasRoute
+  '/demo/manutencoes': typeof DemoManutencoesRoute
+  '/demo/membros': typeof DemoMembrosRoute
+  '/demo/perfil': typeof DemoPerfilRoute
+  '/demo/': typeof DemoIndexRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/demo'
+    | '/entrar'
+    | '/cultos'
+    | '/escalas'
+    | '/inicio'
+    | '/manutencoes'
+    | '/membros'
+    | '/perfil'
+    | '/demo/cultos'
+    | '/demo/escalas'
+    | '/demo/manutencoes'
+    | '/demo/membros'
+    | '/demo/perfil'
+    | '/demo/'
+    | '/api/auth/callback'
+    | '/api/auth/google'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/entrar'
+    | '/cultos'
+    | '/escalas'
+    | '/inicio'
+    | '/manutencoes'
+    | '/membros'
+    | '/perfil'
+    | '/demo/cultos'
+    | '/demo/escalas'
+    | '/demo/manutencoes'
+    | '/demo/membros'
+    | '/demo/perfil'
+    | '/demo'
+    | '/api/auth/callback'
+    | '/api/auth/google'
+  id:
+    | '__root__'
+    | '/'
+    | '/_painel'
+    | '/demo'
+    | '/entrar'
+    | '/_painel/cultos'
+    | '/_painel/escalas'
+    | '/_painel/inicio'
+    | '/_painel/manutencoes'
+    | '/_painel/membros'
+    | '/_painel/perfil'
+    | '/demo/cultos'
+    | '/demo/escalas'
+    | '/demo/manutencoes'
+    | '/demo/membros'
+    | '/demo/perfil'
+    | '/demo/'
+    | '/api/auth/callback'
+    | '/api/auth/google'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PainelRoute: typeof PainelRouteWithChildren
+  DemoRoute: typeof DemoRouteWithChildren
+  EntrarRoute: typeof EntrarRoute
+  ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
+  ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +254,176 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_painel': {
+      id: '/_painel'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PainelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar': {
+      id: '/entrar'
+      path: '/entrar'
+      fullPath: '/entrar'
+      preLoaderRoute: typeof EntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_painel/cultos': {
+      id: '/_painel/cultos'
+      path: '/cultos'
+      fullPath: '/cultos'
+      preLoaderRoute: typeof PainelCultosRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/_painel/escalas': {
+      id: '/_painel/escalas'
+      path: '/escalas'
+      fullPath: '/escalas'
+      preLoaderRoute: typeof PainelEscalasRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/_painel/inicio': {
+      id: '/_painel/inicio'
+      path: '/inicio'
+      fullPath: '/inicio'
+      preLoaderRoute: typeof PainelInicioRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/_painel/manutencoes': {
+      id: '/_painel/manutencoes'
+      path: '/manutencoes'
+      fullPath: '/manutencoes'
+      preLoaderRoute: typeof PainelManutencoesRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/_painel/membros': {
+      id: '/_painel/membros'
+      path: '/membros'
+      fullPath: '/membros'
+      preLoaderRoute: typeof PainelMembrosRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/_painel/perfil': {
+      id: '/_painel/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof PainelPerfilRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/demo/': {
+      id: '/demo/'
+      path: '/'
+      fullPath: '/demo/'
+      preLoaderRoute: typeof DemoIndexRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/cultos': {
+      id: '/demo/cultos'
+      path: '/cultos'
+      fullPath: '/demo/cultos'
+      preLoaderRoute: typeof DemoCultosRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/escalas': {
+      id: '/demo/escalas'
+      path: '/escalas'
+      fullPath: '/demo/escalas'
+      preLoaderRoute: typeof DemoEscalasRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/manutencoes': {
+      id: '/demo/manutencoes'
+      path: '/manutencoes'
+      fullPath: '/demo/manutencoes'
+      preLoaderRoute: typeof DemoManutencoesRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/membros': {
+      id: '/demo/membros'
+      path: '/membros'
+      fullPath: '/demo/membros'
+      preLoaderRoute: typeof DemoMembrosRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/perfil': {
+      id: '/demo/perfil'
+      path: '/perfil'
+      fullPath: '/demo/perfil'
+      preLoaderRoute: typeof DemoPerfilRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/api/auth/callback': {
+      id: '/api/auth/callback'
+      path: '/api/auth/callback'
+      fullPath: '/api/auth/callback'
+      preLoaderRoute: typeof ApiAuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/google': {
+      id: '/api/auth/google'
+      path: '/api/auth/google'
+      fullPath: '/api/auth/google'
+      preLoaderRoute: typeof ApiAuthGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface PainelRouteChildren {
+  PainelCultosRoute: typeof PainelCultosRoute
+  PainelEscalasRoute: typeof PainelEscalasRoute
+  PainelInicioRoute: typeof PainelInicioRoute
+  PainelManutencoesRoute: typeof PainelManutencoesRoute
+  PainelMembrosRoute: typeof PainelMembrosRoute
+  PainelPerfilRoute: typeof PainelPerfilRoute
+}
+
+const PainelRouteChildren: PainelRouteChildren = {
+  PainelCultosRoute: PainelCultosRoute,
+  PainelEscalasRoute: PainelEscalasRoute,
+  PainelInicioRoute: PainelInicioRoute,
+  PainelManutencoesRoute: PainelManutencoesRoute,
+  PainelMembrosRoute: PainelMembrosRoute,
+  PainelPerfilRoute: PainelPerfilRoute,
+}
+
+const PainelRouteWithChildren =
+  PainelRoute._addFileChildren(PainelRouteChildren)
+
+interface DemoRouteChildren {
+  DemoCultosRoute: typeof DemoCultosRoute
+  DemoEscalasRoute: typeof DemoEscalasRoute
+  DemoManutencoesRoute: typeof DemoManutencoesRoute
+  DemoMembrosRoute: typeof DemoMembrosRoute
+  DemoPerfilRoute: typeof DemoPerfilRoute
+  DemoIndexRoute: typeof DemoIndexRoute
+}
+
+const DemoRouteChildren: DemoRouteChildren = {
+  DemoCultosRoute: DemoCultosRoute,
+  DemoEscalasRoute: DemoEscalasRoute,
+  DemoManutencoesRoute: DemoManutencoesRoute,
+  DemoMembrosRoute: DemoMembrosRoute,
+  DemoPerfilRoute: DemoPerfilRoute,
+  DemoIndexRoute: DemoIndexRoute,
+}
+
+const DemoRouteWithChildren = DemoRoute._addFileChildren(DemoRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PainelRoute: PainelRouteWithChildren,
+  DemoRoute: DemoRouteWithChildren,
+  EntrarRoute: EntrarRoute,
+  ApiAuthCallbackRoute: ApiAuthCallbackRoute,
+  ApiAuthGoogleRoute: ApiAuthGoogleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

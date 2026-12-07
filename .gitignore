@@ -30,3 +30,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets (MongoDB, Google OAuth)
+.env
+.env.*
+!.env.example

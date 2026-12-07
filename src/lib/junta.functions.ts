@@ -1,46 +1,863 @@
-import { createServerFn } from '@tanstack/react-start';
-import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { z } from 'zod';
-import { generateSchedule, assignmentWarnings } from './scheduler';
-import type { JuntaData } from './junta-types';
-export const getJunta = createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
- const {supabase:s,userId}=context;
- const results=await Promise.all([s.from('profiles').select('*').eq('id',userId).single(),s.rpc('has_role',{_user_id:userId,_role:'admin'}),s.from('members').select('*').order('name'),s.from('service_functions').select('*').order('name'),s.from('services').select('*').order('time'),s.from('schedules').select('*').order('month'),s.from('assignments').select('*').order('date'),s.from('unavailability').select('*'),s.from('maintenance').select('*').order('created_at',{ascending:false}),s.from('assets').select('*'),s.from('notifications').select('*').order('created_at',{ascending:false}),s.from('swap_requests').select('*')]);
- for(const r of results) if(r.error) throw new Error(r.error.message);
- const [p,role,m,f,services,sc,a,u,maint,assets,n,swaps]=results;
- if(!p?.data) throw new Error('Perfil não encontrado.');
- return {userId,admin:role?.data===true,demo:false,profile:p.data,members:m?.data??[],functions:f?.data??[],services:services?.data??[],schedules:sc?.data??[],assignments:a?.data??[],availability:u?.data??[],maintenance:maint?.data??[],assets:assets?.data??[],notifications:n?.data??[],swaps:swaps?.data??[]} as JuntaData;
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireAuth, assertAdmin } from "./auth-middleware";
+import type { Collections } from "@/server/db";
+import { generateSchedule, assignmentWarnings } from "./scheduler";
+import type { Duty, JuntaData, Member } from "./junta-types";
+import { juntaTemplate } from "./junta-template";
+
+const newId = () => crypto.randomUUID();
+const nowIso = () => new Date().toISOString();
+/** Maps Mongo's `_id` to the `id` the app uses. */
+function out<T extends { _id: string }>(doc: T): Omit<T, "_id"> & { id: string } {
+  const { _id, ...rest } = doc;
+  return { ...rest, id: _id };
+}
+/** Fills fields added after a document was saved, so older data keeps working. */
+const withServiceDefaults = <
+  T extends {
+    week_of_month?: number | null;
+    duties?: Duty[];
+    fixed_member_id?: string | null;
+    skip_dates?: string[];
+  },
+>(
+  s: T,
+) => ({
+  ...s,
+  week_of_month: s.week_of_month ?? null,
+  duties: s.duties ?? [],
+  fixed_member_id: s.fixed_member_id ?? null,
+  skip_dates: s.skip_dates ?? [],
 });
-const memberSchema=z.object({id:z.string().uuid().optional(),name:z.string().min(2),email:z.email(),phone:z.string(),active:z.boolean(),monthly_limit:z.number().int().positive().nullable(),function_ids:z.array(z.string().uuid()),linked_member_id:z.string().uuid().nullable(),link_rule:z.enum(['together','apart']).nullable()});
-export const saveMember=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(memberSchema).handler(async({data,context})=>{const {id,...values}=data; const r=id?await context.supabase.from('members').update(values).eq('id',id):await context.supabase.from('members').insert(values);if(r.error)throw new Error(r.error.message);return true;});
-export const inviteMember=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),origin:z.url()})).handler(async({data,context})=>{
- const {data:admin}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(!admin)throw new Error('Apenas administradores podem convidar membros.');
- const {data:m,error}=await context.supabase.from('members').select('email,name').eq('id',data.id).single();if(error||!m)throw new Error('Membro não encontrado');
- const {getRequestUrl}=await import('@tanstack/react-start/server'); const origin=new URL(getRequestUrl()).origin;if(new URL(data.origin).origin!==origin)throw new Error('Endereço de retorno inválido');
- const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const r=await supabaseAdmin.auth.admin.inviteUserByEmail(m.email,{data:{name:m.name},redirectTo:origin+'/auth'});if(r.error)throw new Error(r.error.message);return true;
+const withAssignmentDefaults = <T extends { duties?: string[] }>(a: T) => ({
+  ...a,
+  duties: a.duties ?? [],
 });
-export const saveService=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid().optional(),name:z.string().min(2),weekday:z.number().int().min(0).max(6).nullable(),event_date:z.string().nullable(),time:z.string().regex(/^\d{2}:\d{2}$/),demands:z.record(z.string().uuid(),z.number().int().min(0).max(50)),active:z.boolean()})).handler(async({data,context})=>{const {id,...v}=data;const r=id?await context.supabase.from('services').update(v).eq('id',id):await context.supabase.from('services').insert(v);if(r.error)throw new Error(r.error.message);return true;});
-export const saveFunction=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid().optional(),name:z.string().min(2)})).handler(async({data,context})=>{const r=data.id?await context.supabase.from('service_functions').update({name:data.name}).eq('id',data.id):await context.supabase.from('service_functions').insert({name:data.name});if(r.error)throw new Error(r.error.message);return true;});
-export const generateMonth=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({month:z.string().regex(/^\d{4}-\d{2}$/)})).handler(async({data,context})=>{
- const s=context.supabase; const {data:admin}=await s.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(!admin)throw new Error('Apenas administradores podem gerar escalas');
- const [m,v,u,h,existing]=await Promise.all([s.from('members').select('*'),s.from('services').select('*'),s.from('unavailability').select('*'),s.from('assignments').select('*').lt('date',data.month+'-01'),s.from('schedules').select('id').eq('month',data.month).maybeSingle()]);
- for(const r of [m,v,u,h,existing])if(r.error)throw new Error(r.error.message);if(existing.data)throw new Error('Este mês já possui escala. Edite a escala existente.');
- const slots=generateSchedule({month:data.month,members:m.data??[],services:v.data??[],unavailable:u.data??[],history:h.data??[]});
- const {data:sc,error}=await s.from('schedules').insert({month:data.month}).select().single();if(error||!sc)throw new Error(error?.message??'Não foi possível gerar');
- if(slots.length){const {error:e}=await s.from('assignments').insert(slots.map(a=>({...a,schedule_id:sc.id})));if(e){await s.from('schedules').delete().eq('id',sc.id);throw new Error(e.message);}}
- return {vacancies:slots.filter(a=>!a.member_id).length};
+
+const uuid = z.string().uuid();
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const all = <T extends { _id: string }>(docs: T[]) => docs.map(out);
+
+async function notify(db: Collections, userIds: string[], title: string, message: string) {
+  const unique = [...new Set(userIds)];
+  if (unique.length)
+    await db.notifications.insertMany(
+      unique.map((user_id) => ({
+        _id: newId(),
+        user_id,
+        title,
+        message,
+        read: false,
+        created_at: nowIso(),
+      })),
+    );
+}
+async function adminIds(db: Collections) {
+  return (await db.users.find({ role: "admin" }, { projection: { _id: 1 } }).toArray()).map(
+    (u) => u._id,
+  );
+}
+
+// ---- Session ----
+export const getSession = createServerFn({ method: "GET" }).handler(async () => {
+  const { currentUser, toSessionUser } = await import("@/server/session");
+  const user = await currentUser();
+  return user ? toSessionUser(user) : null;
 });
-export const publishMonth=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()})).handler(async({data,context})=>{const r=await context.supabase.from('schedules').update({status:'published'}).eq('id',data.id);if(r.error)throw new Error(r.error.message);return true;});
-export const changeAssignment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),member_id:z.string().uuid().nullable(),confirmed:z.boolean()})).handler(async({data,context})=>{
- const s=context.supabase;const {data:admin}=await s.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(!admin)throw new Error('Apenas administradores podem editar.');
- const {data:a,error}=await s.from('assignments').select('*').eq('id',data.id).single();if(error||!a)throw new Error('Vaga não encontrada');let warnings:string[]=[];
- if(data.member_id){const [m,all,u]=await Promise.all([s.from('members').select('*').eq('id',data.member_id).single(),s.from('assignments').select('*'),s.from('unavailability').select('*')]);if(m.error||all.error||u.error||!m.data)throw new Error('Não foi possível verificar regras');warnings=assignmentWarnings(m.data,a.date,a.function_id,{assignments:all.data??[],availability:u.data??[],assignmentId:a.id});}
- if(warnings.length&&!data.confirmed)return {warnings,saved:false};const r=await s.from('assignments').update({member_id:data.member_id,warning:warnings.join('; ')||null}).eq('id',data.id);if(r.error)throw new Error(r.error.message);return {warnings,saved:true};
+export const signOut = createServerFn({ method: "POST" }).handler(async () => {
+  const { signOut: endSession } = await import("@/server/session");
+  await endSession();
+  return true;
 });
-export const saveAvailability=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({dates:z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1),reason:z.string(),remove:z.boolean()})).handler(async({data,context})=>{const r=data.remove?await context.supabase.from('unavailability').delete().eq('user_id',context.userId).in('date',data.dates):await context.supabase.from('unavailability').upsert(data.dates.map(date=>({date,reason:data.reason,user_id:context.userId})),{onConflict:'user_id,date'});if(r.error)throw new Error(r.error.message);return true;});
-export const saveMaintenance=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({title:z.string().min(3),description:z.string(),asset_id:z.string().uuid().nullable(),priority:z.enum(['Baixa','Média','Alta','Urgente']),due_date:z.string().nullable(),recurrence_months:z.number().int().positive().nullable()})).handler(async({data,context})=>{const r=await context.supabase.from('maintenance').insert({...data,owner_id:context.userId});if(r.error)throw new Error(r.error.message);return true;});
-export const updateMaintenance=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),status:z.enum(['Aberto','Em andamento','Concluído']),responsible_id:z.string().uuid().nullable(),cost:z.number().nonnegative().nullable()})).handler(async({data,context})=>{const{id,...v}=data;const r=await context.supabase.from('maintenance').update(v).eq('id',id);if(r.error)throw new Error(r.error.message);return true;});
-export const saveAsset=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({name:z.string().min(2),location:z.string().min(2),category:z.string(),notes:z.string()})).handler(async({data,context})=>{const r=await context.supabase.from('assets').insert(data);if(r.error)throw new Error(r.error.message);return true;});
-export const saveProfile=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({name:z.string().min(2),phone:z.string()})).handler(async({data,context})=>{const r=await context.supabase.from('profiles').update(data).eq('id',context.userId);if(r.error)throw new Error(r.error.message);return true;});
-export const requestSwap=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({assignment_id:z.string().uuid(),reason:z.string()})).handler(async({data,context})=>{const r=await context.supabase.from('swap_requests').insert({...data,requester_id:context.userId});if(r.error)throw new Error(r.error.message);return true;});
-export const readNotifications=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{const r=await context.supabase.from('notifications').update({read:true}).eq('user_id',context.userId);if(r.error)throw new Error(r.error.message);return true;});
+
+// ---- Everything the app shows, filtered by what this user may see ----
+export const getJunta = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const { db, user, admin } = context;
+    // Link the member record that carries the login e-mail (e.g. e-mail added after first sign-in).
+    if (!(await db.members.findOne({ user_id: user._id })))
+      await db.members.updateOne(
+        { email: user.email, user_id: null },
+        { $set: { user_id: user._id } },
+      );
+    const schedules = await db.schedules
+      .find(admin ? {} : { status: "published" })
+      .sort({ month: 1 })
+      .toArray();
+    const [
+      members,
+      functions,
+      services,
+      assignments,
+      availability,
+      maintenance,
+      assets,
+      notifications,
+      swaps,
+    ] = await Promise.all([
+      db.members.find().sort({ name: 1 }).toArray(),
+      db.functions.find().sort({ name: 1 }).toArray(),
+      db.services.find().sort({ time: 1 }).toArray(),
+      db.assignments
+        .find({ schedule_id: { $in: schedules.map((s) => s._id) } })
+        .sort({ date: 1 })
+        .toArray(),
+      db.unavailability.find(admin ? {} : { user_id: user._id }).toArray(),
+      db.maintenance.find().sort({ created_at: -1 }).toArray(),
+      db.assets.find().sort({ name: 1 }).toArray(),
+      db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
+      db.swaps.find().sort({ created_at: -1 }).toArray(),
+    ]);
+    return {
+      userId: user._id,
+      admin,
+      demo: false,
+      profile: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        photo_url: user.photo_url,
+        created_at: user.created_at,
+      },
+      members: all(members),
+      functions: all(functions),
+      services: all(services).map(withServiceDefaults),
+      schedules: all(schedules),
+      assignments: all(assignments).map(withAssignmentDefaults),
+      availability: all(availability),
+      maintenance: all(maintenance),
+      assets: all(assets),
+      notifications: all(notifications),
+      swaps: all(swaps),
+    } satisfies JuntaData;
+  });
+
+// ---- Members, functions, services (admin) ----
+const memberSchema = z.object({
+  id: uuid.optional(),
+  name: z.string().min(2),
+  email: z.email().nullable(),
+  phone: z.string(),
+  active: z.boolean(),
+  monthly_limit: z.number().int().positive().nullable(),
+  function_ids: z.array(uuid),
+  linked_member_id: uuid.nullable(),
+  link_rule: z.enum(["together", "apart"]).nullable(),
+});
+export const saveMember = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(memberSchema)
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    values.email = values.email?.toLowerCase().trim() || null;
+    if (values.email) {
+      const clash = await context.db.members.findOne({
+        email: values.email,
+        ...(id ? { _id: { $ne: id } } : {}),
+      });
+      if (clash) throw new Error("Já existe um membro com este e-mail.");
+    }
+    const linkedUser = values.email
+      ? await context.db.users.findOne({ email: values.email })
+      : null;
+    if (id) {
+      const r = await context.db.members.updateOne(
+        { _id: id },
+        { $set: { ...values, ...(linkedUser ? { user_id: linkedUser._id } : {}) } },
+      );
+      if (!r.matchedCount) throw new Error("Membro não encontrado.");
+    } else {
+      await context.db.members.insertOne({
+        _id: newId(),
+        ...values,
+        user_id: linkedUser?._id ?? null,
+        photo_url: null,
+        created_at: nowIso(),
+      });
+    }
+    return true;
+  });
+
+const serviceSchema = z
+  .object({
+    id: uuid.optional(),
+    name: z.string().min(2),
+    weekday: z.number().int().min(0).max(6).nullable(),
+    week_of_month: z.number().int().min(1).max(5).nullable(),
+    event_date: day.nullable(),
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+    demands: z.record(uuid, z.number().int().min(0).max(50)),
+    duties: z
+      .array(z.object({ id: uuid, name: z.string().trim().min(2).max(80), optional: z.boolean() }))
+      .max(10),
+    fixed_member_id: uuid.nullable(),
+    active: z.boolean(),
+  })
+  .refine(
+    (s) => s.weekday !== null || s.event_date !== null,
+    "Informe o dia da semana ou a data do evento.",
+  );
+export const saveService = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(serviceSchema)
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.services.updateOne({ _id: id }, { $set: values });
+    else await context.db.services.insertOne({ _id: newId(), ...values, skip_dates: [] });
+    return true;
+  });
+
+/** Deletes a culto/evento for good, with every escala slot it had. */
+export const deleteService = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const ids = (await db.assignments.find({ service_id: data.id }).toArray()).map((a) => a._id);
+    if (ids.length) {
+      await db.swaps.deleteMany({ assignment_id: { $in: ids } });
+      await db.assignments.deleteMany({ _id: { $in: ids } });
+    }
+    await db.services.deleteOne({ _id: data.id });
+    return true;
+  });
+
+/** Cancels a culto on one day only: it leaves the calendar and its escala slots that day go away. */
+export const skipOccurrence = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ service_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const ids = (
+      await db.assignments.find({ service_id: data.service_id, date: data.date }).toArray()
+    ).map((a) => a._id);
+    if (ids.length) {
+      await db.swaps.deleteMany({ assignment_id: { $in: ids } });
+      await db.assignments.deleteMany({ _id: { $in: ids } });
+    }
+    await db.services.updateOne({ _id: data.service_id }, { $addToSet: { skip_dates: data.date } });
+    return true;
+  });
+
+/** Brings back a day that had been cancelled. */
+export const restoreOccurrence = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ service_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.services.updateOne(
+      { _id: data.service_id },
+      { $pull: { skip_dates: data.date } },
+    );
+    return true;
+  });
+
+export const saveFunction = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid.optional(), name: z.string().min(2) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    if (
+      await context.db.functions.findOne({
+        name: data.name,
+        ...(data.id ? { _id: { $ne: data.id } } : {}),
+      })
+    )
+      throw new Error("Essa função já existe.");
+    if (data.id)
+      await context.db.functions.updateOne({ _id: data.id }, { $set: { name: data.name } });
+    else await context.db.functions.insertOne({ _id: newId(), name: data.name });
+    return true;
+  });
+
+/** Removes a function from members and cultos. Refused while an escala still uses it. */
+export const deleteFunction = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    if (await db.assignments.findOne({ function_id: data.id }))
+      throw new Error(
+        "Essa função já aparece em escalas. Apague os rascunhos que a usam primeiro.",
+      );
+    await db.members.updateMany({}, { $pull: { function_ids: data.id } });
+    await db.services.updateMany({}, { $unset: { [`demands.${data.id}`]: "" } });
+    await db.functions.deleteOne({ _id: data.id });
+    return true;
+  });
+
+/** Sets up the Junta's usual cultos and events on an empty database. */
+export const seedTemplate = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    if (await db.services.countDocuments()) throw new Error("Já existem cultos cadastrados.");
+    const template = juntaTemplate();
+    const functionIds = new Map<string, string>();
+    for (const f of template.functions) {
+      const existing = await db.functions.findOne({ name: f.name });
+      if (existing) functionIds.set(f.id, existing._id);
+      else {
+        await db.functions.insertOne({ _id: f.id, name: f.name });
+        functionIds.set(f.id, f.id);
+      }
+    }
+    await db.services.insertMany(
+      template.services.map(({ id, demands, ...s }) => ({
+        _id: id,
+        ...s,
+        demands: Object.fromEntries(
+          Object.entries(demands).map(([f, n]) => [functionIds.get(f) ?? f, n]),
+        ),
+      })),
+    );
+    return true;
+  });
+
+// ---- Schedules ----
+export const generateMonth = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    if (await db.schedules.findOne({ month: data.month }))
+      throw new Error("Este mês já possui escala. Edite a escala existente.");
+    const [members, services, unavailable, history] = await Promise.all([
+      db.members.find().toArray(),
+      db.services.find().toArray(),
+      db.unavailability.find().toArray(),
+      db.assignments.find({ date: { $lt: `${data.month}-01` } }).toArray(),
+    ]);
+    const slots = generateSchedule({
+      month: data.month,
+      members: all(members),
+      services: all(services).map(withServiceDefaults),
+      unavailable,
+      history,
+    });
+    const scheduleId = newId();
+    await db.schedules.insertOne({
+      _id: scheduleId,
+      month: data.month,
+      status: "draft",
+      public_enabled: false,
+      public_token: newId(),
+      created_at: nowIso(),
+    });
+    try {
+      if (slots.length)
+        await db.assignments.insertMany(
+          slots.map((a) => ({ _id: newId(), ...a, schedule_id: scheduleId })),
+        );
+    } catch (error) {
+      await db.schedules.deleteOne({ _id: scheduleId });
+      throw error;
+    }
+    return { vacancies: slots.filter((a) => !a.member_id).length };
+  });
+
+/** Deletes a month's escala (draft or published) with its vagas and swap requests. */
+export const deleteSchedule = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const schedule = await db.schedules.findOne({ _id: data.id });
+    if (!schedule) throw new Error("Escala não encontrada.");
+    const ids = (
+      await db.assignments.find({ schedule_id: data.id }, { projection: { _id: 1 } }).toArray()
+    ).map((a) => a._id);
+    await db.swaps.deleteMany({ assignment_id: { $in: ids } });
+    await db.assignments.deleteMany({ schedule_id: data.id });
+    await db.schedules.deleteOne({ _id: data.id });
+    return true;
+  });
+
+/** Empty draft escala for a month, to be filled by hand. */
+async function ensureSchedule(db: Collections, month: string) {
+  const existing = await db.schedules.findOne({ month });
+  if (existing) return existing._id;
+  const _id = newId();
+  await db.schedules.insertOne({
+    _id,
+    month,
+    status: "draft",
+    public_enabled: false,
+    public_token: newId(),
+    created_at: nowIso(),
+  });
+  return _id;
+}
+export const createSchedule = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    if (await context.db.schedules.findOne({ month: data.month }))
+      throw new Error("Este mês já tem escala.");
+    await ensureSchedule(context.db, data.month);
+    return true;
+  });
+
+export const unpublishMonth = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const r = await context.db.schedules.updateOne({ _id: data.id }, { $set: { status: "draft" } });
+    if (!r.matchedCount) throw new Error("Escala não encontrada.");
+    return true;
+  });
+
+/** Adds one person (or an open vaga) to a culto on a date; creates the month's draft escala if needed. */
+export const addAssignment = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      service_id: uuid,
+      date: day,
+      function_id: uuid,
+      member_id: uuid.nullable(),
+      duties: z.array(uuid).max(10),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    if (!(await db.services.findOne({ _id: data.service_id })))
+      throw new Error("Culto não encontrado.");
+    const scheduleId = await ensureSchedule(db, data.date.slice(0, 7));
+    let warnings: string[] = [];
+    if (data.member_id) {
+      const member = await db.members.findOne({ _id: data.member_id });
+      if (!member) throw new Error("Membro não encontrado.");
+      const [assignments, availability] = await Promise.all([
+        db.assignments.find({ date: { $regex: `^${data.date.slice(0, 7)}` } }).toArray(),
+        db.unavailability.find({ date: data.date }).toArray(),
+      ]);
+      warnings = assignmentWarnings(out(member), data.date, data.function_id, {
+        assignments: all(assignments),
+        availability,
+      });
+    }
+    const _id = newId();
+    await db.assignments.insertOne({
+      _id,
+      schedule_id: scheduleId,
+      service_id: data.service_id,
+      date: data.date,
+      function_id: data.function_id,
+      member_id: data.member_id,
+      warning: warnings.join("; ") || null,
+      duties: data.member_id ? data.duties : [],
+    });
+    if (data.duties.length && data.member_id)
+      await db.assignments.updateMany(
+        {
+          schedule_id: scheduleId,
+          service_id: data.service_id,
+          date: data.date,
+          _id: { $ne: _id },
+        },
+        { $pull: { duties: { $in: data.duties } } },
+      );
+    return { warnings };
+  });
+
+export const removeAssignment = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.swaps.deleteMany({ assignment_id: data.id });
+    const r = await context.db.assignments.deleteOne({ _id: data.id });
+    if (!r.deletedCount) throw new Error("Vaga não encontrada.");
+    return true;
+  });
+
+/** Fills one culto on one date automatically, using the same rules as the monthly generation. */
+export const fillOccurrence = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ service_id: uuid, date: day }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const month = data.date.slice(0, 7);
+    const service = await db.services.findOne({ _id: data.service_id });
+    if (!service) throw new Error("Culto não encontrado.");
+    const [members, unavailable, history] = await Promise.all([
+      db.members.find().toArray(),
+      db.unavailability.find().toArray(),
+      db.assignments.find({ date: { $lte: `${month}-31` } }).toArray(),
+    ]);
+    if (history.some((a) => a.service_id === data.service_id && a.date === data.date))
+      throw new Error("Este evento já tem pessoas escaladas.");
+    const slots = generateSchedule({
+      month,
+      members: all(members),
+      services: [withServiceDefaults(out(service))],
+      unavailable,
+      history,
+    }).filter((s) => s.date === data.date);
+    if (!slots.length)
+      throw new Error("Este culto não acontece nesta data ou não precisa de equipe.");
+    const scheduleId = await ensureSchedule(db, month);
+    await db.assignments.insertMany(
+      slots.map((a) => ({ _id: newId(), ...a, schedule_id: scheduleId })),
+    );
+    return { vacancies: slots.filter((a) => !a.member_id).length };
+  });
+
+export const publishMonth = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const schedule = await db.schedules.findOneAndUpdate(
+      { _id: data.id, status: "draft" },
+      { $set: { status: "published" } },
+    );
+    if (!schedule) throw new Error("Escala não encontrada ou já publicada.");
+    const memberIds = (await db.assignments.distinct("member_id", { schedule_id: data.id })).filter(
+      (v): v is string => Boolean(v),
+    );
+    const users = (
+      await db.members.find({ _id: { $in: memberIds }, user_id: { $ne: null } }).toArray()
+    ).map((m) => m.user_id as string);
+    await notify(
+      db,
+      users,
+      "Escala publicada",
+      `A escala de ${schedule.month} já está disponível.`,
+    );
+    return true;
+  });
+
+export const changeAssignment = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid,
+      member_id: uuid.nullable(),
+      confirmed: z.boolean(),
+      duties: z.array(uuid).max(10).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const a = await db.assignments.findOne({ _id: data.id });
+    if (!a) throw new Error("Vaga não encontrada");
+    let warnings: string[] = [];
+    if (data.member_id) {
+      const member = await db.members.findOne({ _id: data.member_id });
+      if (!member) throw new Error("Membro não encontrado");
+      const [assignments, availability] = await Promise.all([
+        db.assignments.find({ date: { $regex: `^${a.date.slice(0, 7)}` } }).toArray(),
+        db.unavailability.find({ date: a.date }).toArray(),
+      ]);
+      warnings = assignmentWarnings(out(member), a.date, a.function_id, {
+        assignments: all(assignments).map(withAssignmentDefaults),
+        availability,
+        assignmentId: a._id,
+      });
+    }
+    if (warnings.length && !data.confirmed) return { warnings, saved: false };
+    await db.assignments.updateOne(
+      { _id: data.id },
+      {
+        $set: {
+          member_id: data.member_id,
+          warning: warnings.join("; ") || null,
+          ...(data.duties ? { duties: data.member_id ? data.duties : [] } : {}),
+        },
+      },
+    );
+    // A duty belongs to one person per culto: taking it here removes it from the rest of the team.
+    if (data.duties?.length && data.member_id)
+      await db.assignments.updateMany(
+        { schedule_id: a.schedule_id, service_id: a.service_id, date: a.date, _id: { $ne: a._id } },
+        { $pull: { duties: { $in: data.duties } } },
+      );
+    return { warnings, saved: true };
+  });
+
+// ---- Availability ----
+export const saveAvailability = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      dates: z.array(day).min(1).max(62),
+      reason: z.string().max(200),
+      remove: z.boolean(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    if (data.remove)
+      await db.unavailability.deleteMany({ user_id: user._id, date: { $in: data.dates } });
+    else
+      await db.unavailability.bulkWrite(
+        data.dates.map((date) => ({
+          updateOne: {
+            filter: { user_id: user._id, date },
+            update: { $set: { reason: data.reason }, $setOnInsert: { _id: newId() } },
+            upsert: true,
+          },
+        })),
+      );
+    return true;
+  });
+
+// ---- Maintenance and assets ----
+const priority = z.enum(["Baixa", "Média", "Alta", "Urgente"]);
+export const saveMaintenance = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      title: z.string().min(3),
+      description: z.string(),
+      asset_id: uuid.nullable(),
+      priority,
+      due_date: day.nullable(),
+      recurrence_months: z.number().int().positive().nullable(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    await db.maintenance.insertOne({
+      _id: newId(),
+      ...data,
+      status: "Aberto",
+      owner_id: user._id,
+      responsible_id: null,
+      before_photos: [],
+      after_photos: [],
+      cost: null,
+      created_at: nowIso(),
+      completed_at: null,
+    });
+    await notify(
+      db,
+      (await adminIds(db)).filter((id) => id !== user._id),
+      "Novo chamado de manutenção",
+      `${user.name}: ${data.title}`,
+    );
+    return true;
+  });
+
+export const updateMaintenance = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid,
+      status: z.enum(["Aberto", "Em andamento", "Concluído"]),
+      responsible_id: uuid.nullable(),
+      cost: z.number().nonnegative().nullable(),
+      priority: priority.optional(),
+      due_date: day.nullable().optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const { id, ...values } = data;
+    const before = await db.maintenance.findOne({ _id: id });
+    if (!before) throw new Error("Chamado não encontrado.");
+    const completing = values.status === "Concluído" && before.status !== "Concluído";
+    await db.maintenance.updateOne(
+      { _id: id },
+      {
+        $set: {
+          status: values.status,
+          responsible_id: values.responsible_id,
+          cost: values.cost,
+          ...(values.priority ? { priority: values.priority } : {}),
+          ...(values.due_date !== undefined ? { due_date: values.due_date } : {}),
+          completed_at: completing
+            ? nowIso()
+            : values.status === "Concluído"
+              ? before.completed_at
+              : null,
+        },
+      },
+    );
+    // Preventive maintenance: completing a recurring task schedules the next one.
+    if (completing && before.recurrence_months) {
+      const base = new Date(`${before.due_date ?? nowIso().slice(0, 10)}T12:00:00`);
+      base.setMonth(base.getMonth() + before.recurrence_months);
+      await db.maintenance.insertOne({
+        ...before,
+        _id: newId(),
+        status: "Aberto",
+        cost: null,
+        before_photos: [],
+        after_photos: [],
+        due_date: base.toISOString().slice(0, 10),
+        created_at: nowIso(),
+        completed_at: null,
+        responsible_id: values.responsible_id,
+      });
+    }
+    if (values.responsible_id && values.responsible_id !== before.responsible_id) {
+      const member = await db.members.findOne({ _id: values.responsible_id });
+      if (member?.user_id)
+        await notify(db, [member.user_id], "Você é responsável por um chamado", before.title);
+    }
+    return true;
+  });
+
+export const saveAsset = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      name: z.string().min(2),
+      location: z.string().min(2),
+      category: z.string(),
+      notes: z.string(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.assets.updateOne({ _id: id }, { $set: values });
+    else await context.db.assets.insertOne({ _id: newId(), ...values, photo_url: null });
+    return true;
+  });
+
+// ---- Profile and notifications ----
+export const saveProfile = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ name: z.string().min(2), phone: z.string() }))
+  .handler(async ({ data, context }) => {
+    await context.db.users.updateOne({ _id: context.user._id }, { $set: data });
+    await context.db.members.updateOne({ user_id: context.user._id }, { $set: data });
+    return true;
+  });
+export const readNotifications = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    await context.db.notifications.updateMany(
+      { user_id: context.user._id, read: false },
+      { $set: { read: true } },
+    );
+    return true;
+  });
+
+// ---- Swaps: request → someone volunteers → admin approves ----
+async function myMember(db: Collections, userId: string): Promise<Member | null> {
+  const m = await db.members.findOne({ user_id: userId });
+  return m ? out(m) : null;
+}
+export const requestSwap = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ assignment_id: uuid, reason: z.string().max(300) }))
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    const member = await myMember(db, user._id);
+    const a = await db.assignments.findOne({ _id: data.assignment_id });
+    if (!a || !member || a.member_id !== member.id)
+      throw new Error("Você só pode pedir troca das suas escalas.");
+    if (!(await db.schedules.findOne({ _id: a.schedule_id, status: "published" })))
+      throw new Error("A escala ainda não foi publicada.");
+    if (
+      await db.swaps.findOne({
+        assignment_id: a._id,
+        status: { $in: ["Pendente", "Aguardando aprovação"] },
+      })
+    )
+      throw new Error("Já existe um pedido de troca para esta escala.");
+    await db.swaps.insertOne({
+      _id: newId(),
+      assignment_id: a._id,
+      requester_id: user._id,
+      volunteer_id: null,
+      reason: data.reason,
+      status: "Pendente",
+      created_at: nowIso(),
+    });
+    const others = (
+      await db.members
+        .find({ active: true, user_id: { $nin: [null, user._id] }, function_ids: a.function_id })
+        .toArray()
+    ).map((m) => m.user_id as string);
+    await notify(
+      db,
+      others,
+      "Pedido de troca de escala",
+      `${user.name} precisa de alguém para ${a.date.split("-").reverse().join("/")}.`,
+    );
+    return true;
+  });
+
+export const volunteerSwap = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    const swap = await db.swaps.findOne({ _id: data.id, status: "Pendente" });
+    if (!swap) throw new Error("Pedido não está mais disponível.");
+    if (swap.requester_id === user._id)
+      throw new Error("Você não pode assumir a sua própria troca.");
+    const member = await myMember(db, user._id);
+    const a = await db.assignments.findOne({ _id: swap.assignment_id });
+    if (!member || !a || !member.function_ids.includes(a.function_id))
+      throw new Error("Você não está habilitado para esta função.");
+    await db.swaps.updateOne(
+      { _id: swap._id },
+      { $set: { volunteer_id: user._id, status: "Aguardando aprovação" } },
+    );
+    await notify(
+      db,
+      [swap.requester_id, ...(await adminIds(db))],
+      "Troca aguardando aprovação",
+      `${user.name} se ofereceu para assumir a escala.`,
+    );
+    return true;
+  });
+
+export const resolveSwap = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid, approve: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const swap = await db.swaps.findOne({
+      _id: data.id,
+      status: { $in: ["Pendente", "Aguardando aprovação"] },
+    });
+    if (!swap) throw new Error("Pedido não encontrado.");
+    if (data.approve) {
+      if (!swap.volunteer_id) throw new Error("Ninguém se ofereceu ainda.");
+      const volunteer = await db.members.findOne({ user_id: swap.volunteer_id });
+      if (!volunteer) throw new Error("Voluntário não é membro.");
+      await db.assignments.updateOne(
+        { _id: swap.assignment_id },
+        { $set: { member_id: volunteer._id, warning: null } },
+      );
+    }
+    await db.swaps.updateOne(
+      { _id: swap._id },
+      { $set: { status: data.approve ? "Aprovada" : "Recusada" } },
+    );
+    await notify(
+      db,
+      [swap.requester_id, ...(swap.volunteer_id ? [swap.volunteer_id] : [])],
+      data.approve ? "Troca aprovada" : "Troca recusada",
+      data.approve ? "A escala foi atualizada." : "A escala original foi mantida.",
+    );
+    return true;
+  });

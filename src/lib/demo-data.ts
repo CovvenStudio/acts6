@@ -1,12 +1,166 @@
-import type { JuntaData, Member } from './junta-types';
-const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555'];
-const names=['Gabriel Oliveira','Ana Paula Santos','Marcos Almeida','Juliana Costa','Paulo Ferreira','Débora Lima','Lucas Ribeiro','Helena Martins'];
-const members:Member[]=names.map((name,i)=>({id:`demo-${i}`,user_id:i===0?'demo-user':null,name,email:`membro${i+1}@exemplo.com`,phone:'',photo_url:null,active:true,monthly_limit:4,function_ids:ids,linked_member_id:null,link_rule:null,created_at:'2026-12-01T12:00:00Z'}));
-export const demoData:JuntaData={userId:'demo-user',admin:true,demo:true,profile:{id:'demo-user',name:'Gabriel Oliveira',phone:'',photo_url:null,created_at:'2026-12-01T12:00:00Z'},members,
-functions:['Recepção / Porta','Santa Ceia','Ofertório','Estacionamento','Apoio'].map((name,i)=>({id:ids[i]??'',name})),
-services:[{id:'morning',name:'Culto da manhã',weekday:0,event_date:null,time:'10:00',active:true,demands:{[ids[0]??'']:2,[ids[2]??'']:2}},{id:'evening',name:'Culto da noite',weekday:0,event_date:null,time:'18:00',active:true,demands:{[ids[0]??'']:2,[ids[2]??'']:2,[ids[4]??'']:1}},{id:'prayer',name:'Culto de oração',weekday:3,event_date:null,time:'20:00',active:true,demands:{[ids[0]??'']:2,[ids[4]??'']:1}}],
-schedules:[{id:'demo-month',month:'2026-12',status:'published',public_enabled:false,public_token:'demo',created_at:'2026-12-01T12:00:00Z'}],
-assignments:[['2026-12-06','evening',0,0],['2026-12-06','evening',0,1],['2026-12-06','evening',2,2],['2026-12-06','evening',2,3],['2026-12-06','evening',4,4],['2026-12-09','prayer',0,0],['2026-12-09','prayer',0,5],['2026-12-09','prayer',4,6],['2026-12-13','morning',2,0],['2026-12-13','morning',0,1],['2026-12-13','morning',0,7],['2026-12-13','morning',2,3],['2026-12-20','evening',4,0]].map((a,i)=>({id:`assignment-${i}`,schedule_id:'demo-month',date:String(a[0]),service_id:String(a[1]),function_id:ids[Number(a[2])]??'',member_id:members[Number(a[3])]?.id??null,warning:null})),
-availability:[],assets:[{id:'ac',name:'Ar-condicionado do templo',location:'Templo',category:'Ar-condicionado',notes:'',photo_url:null},{id:'sound',name:'Mesa de som',location:'Templo',category:'Som',notes:'',photo_url:null},{id:'kitchen',name:'Pia da cozinha',location:'Cozinha',category:'Hidráulica',notes:'',photo_url:null}],
-maintenance:[{id:'maintenance-1',title:'Revisar ar-condicionado',description:'Verificar ruído e limpar os filtros.',asset_id:'ac',priority:'Alta',status:'Aberto',owner_id:'demo-user',responsible_id:'demo-2',due_date:'2026-12-04',before_photos:[],after_photos:[],cost:null,recurrence_months:3,created_at:'2026-12-01T12:00:00Z',completed_at:null},{id:'maintenance-2',title:'Verificar vazamento na cozinha',description:'Vazamento na conexão da torneira.',asset_id:'kitchen',priority:'Média',status:'Em andamento',owner_id:'demo-user',responsible_id:'demo-4',due_date:'2026-12-08',before_photos:[],after_photos:[],cost:null,recurrence_months:null,created_at:'2026-12-02T12:00:00Z',completed_at:null},{id:'maintenance-3',title:'Revisar cabos da mesa de som',description:'Inspecionar conexões.',asset_id:'sound',priority:'Baixa',status:'Aberto',owner_id:'demo-user',responsible_id:null,due_date:'2026-12-12',before_photos:[],after_photos:[],cost:null,recurrence_months:null,created_at:'2026-12-02T12:00:00Z',completed_at:null}],
-notifications:[{id:'notice',user_id:'demo-user',title:'Escala de dezembro publicada',message:'Confira seus próximos compromissos.',read:false,created_at:'2026-12-01T12:00:00Z'}],swaps:[]};
+import type { JuntaData, Member } from "./junta-types";
+import { localDate } from "./junta-types";
+import { juntaTemplate } from "./junta-template";
+import { generateSchedule } from "./scheduler";
+
+// Deterministic ids: the demo is rendered on the server and again in the browser.
+let counter = 0;
+const demoId = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`;
+const { functions, services: templateServices } = juntaTemplate(demoId);
+const [diacono] = functions;
+// In the demo, Marcos always leads the Curso de Teologia.
+const services = templateServices.map((s) =>
+  s.name === "Curso de Teologia" ? { ...s, fixed_member_id: "demo-1" } : s,
+);
+
+const names = [
+  "Gabriel Oliveira",
+  "Marcos Almeida",
+  "Paulo Ferreira",
+  "Lucas Ribeiro",
+  "André Souza",
+  "Tiago Moreira",
+];
+const members: Member[] = names.map((name, i) => ({
+  id: `demo-${i}`,
+  user_id: i === 0 ? "demo-user" : null,
+  name,
+  email: `membro${i + 1}@exemplo.com`,
+  phone: "",
+  photo_url: null,
+  active: true,
+  monthly_limit: null,
+  function_ids: [diacono!.id],
+  linked_member_id: null,
+  link_rule: null,
+  created_at: "2026-12-01T12:00:00Z",
+}));
+
+const month = localDate().slice(0, 7);
+const scheduleId = "demo-month";
+const assignments = generateSchedule({
+  month,
+  members,
+  services,
+  unavailable: [],
+  history: [],
+}).map((slot, i) => ({ ...slot, id: `assignment-${i}`, schedule_id: scheduleId }));
+
+export const demoData: JuntaData = {
+  userId: "demo-user",
+  admin: true,
+  demo: true,
+  profile: {
+    id: "demo-user",
+    name: "Gabriel Oliveira",
+    email: "membro1@exemplo.com",
+    phone: "",
+    photo_url: null,
+    created_at: "2026-12-01T12:00:00Z",
+  },
+  members,
+  functions,
+  services,
+  schedules: [
+    {
+      id: scheduleId,
+      month,
+      status: "published",
+      public_enabled: false,
+      public_token: "demo",
+      created_at: "2026-12-01T12:00:00Z",
+    },
+  ],
+  assignments,
+  availability: [],
+  assets: [
+    {
+      id: "ac",
+      name: "Ar-condicionado do templo",
+      location: "Templo",
+      category: "Ar-condicionado",
+      notes: "",
+      photo_url: null,
+    },
+    {
+      id: "sound",
+      name: "Mesa de som",
+      location: "Templo",
+      category: "Som",
+      notes: "",
+      photo_url: null,
+    },
+    {
+      id: "kitchen",
+      name: "Pia da cozinha",
+      location: "Cozinha",
+      category: "Hidráulica",
+      notes: "",
+      photo_url: null,
+    },
+  ],
+  maintenance: [
+    {
+      id: "maintenance-1",
+      title: "Revisar ar-condicionado",
+      description: "Verificar ruído e limpar os filtros.",
+      asset_id: "ac",
+      priority: "Alta",
+      status: "Aberto",
+      owner_id: "demo-user",
+      responsible_id: "demo-2",
+      due_date: "2026-12-04",
+      before_photos: [],
+      after_photos: [],
+      cost: null,
+      recurrence_months: 3,
+      created_at: "2026-12-01T12:00:00Z",
+      completed_at: null,
+    },
+    {
+      id: "maintenance-2",
+      title: "Verificar vazamento na cozinha",
+      description: "Vazamento na conexão da torneira.",
+      asset_id: "kitchen",
+      priority: "Média",
+      status: "Em andamento",
+      owner_id: "demo-user",
+      responsible_id: "demo-4",
+      due_date: "2026-12-08",
+      before_photos: [],
+      after_photos: [],
+      cost: null,
+      recurrence_months: null,
+      created_at: "2026-12-02T12:00:00Z",
+      completed_at: null,
+    },
+    {
+      id: "maintenance-3",
+      title: "Revisar cabos da mesa de som",
+      description: "Inspecionar conexões.",
+      asset_id: "sound",
+      priority: "Baixa",
+      status: "Aberto",
+      owner_id: "demo-user",
+      responsible_id: null,
+      due_date: "2026-12-12",
+      before_photos: [],
+      after_photos: [],
+      cost: null,
+      recurrence_months: null,
+      created_at: "2026-12-02T12:00:00Z",
+      completed_at: null,
+    },
+  ],
+  notifications: [
+    {
+      id: "notice",
+      user_id: "demo-user",
+      title: "Escala de dezembro publicada",
+      message: "Confira seus próximos compromissos.",
+      read: false,
+      created_at: "2026-12-01T12:00:00Z",
+    },
+  ],
+  swaps: [],
+};
