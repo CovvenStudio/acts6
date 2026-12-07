@@ -1,18 +1,8 @@
 import { useState, type FormEvent } from "react";
-import {
-  Plus,
-  Pencil,
-  CalendarDays,
-  Clock,
-  Users,
-  Sparkles,
-  Trash2,
-  HandHeart,
-  Tags,
-} from "lucide-react";
+import { Plus, Pencil, CalendarDays, Sparkles, Trash2, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Tag, Empty, Modal, Field, Submit } from "./junta-common";
+import { Empty, Modal, Field, Submit, DutyIcon } from "./junta-common";
 import {
   saveService,
   deleteService,
@@ -119,7 +109,7 @@ export function Services() {
               </h2>
               <span className="help-text">{hint}</span>
             </div>
-            <div className="maintenance-grid">
+            <div className="svc-grid">
               {list.map((s) => (
                 <ServiceCard key={s.id} service={s} today={today} onEdit={() => setEditing(s)} />
               ))}
@@ -267,82 +257,72 @@ function ServiceCard({
   const { data } = useJunta();
   const next = s.active ? nextOccurrence(s, today) : null;
   const team = Object.entries(s.demands).filter(([, n]) => n > 0);
+  const fixed = s.fixed_member_id
+    ? (data.members.find((m) => m.id === s.fixed_member_id)?.name ?? "Membro removido")
+    : null;
+  const status = !s.active
+    ? "Inativo"
+    : !next
+      ? "Já aconteceu"
+      : next === today
+        ? "Hoje"
+        : `Próximo: ${dateLabel(next, { weekday: "short", day: "numeric", month: "short" }).replaceAll(".", "")}`;
   return (
-    <article className={`maintenance-card ${s.active ? "" : "opacity-60"}`}>
-      <div className="flex justify-between items-center gap-2">
-        {s.active ? (
-          next ? (
-            <Tag>
-              {next === today
-                ? "Hoje"
-                : `Próximo: ${dateLabel(next, { weekday: "short", day: "numeric", month: "short" })}`}
-            </Tag>
-          ) : (
-            <Tag tone="neutral">Já aconteceu</Tag>
-          )
-        ) : (
-          <Tag tone="neutral">Inativo</Tag>
+    <article className={`svc-card ${s.active ? "" : "inactive"}`}>
+      <div className="svc-top">
+        <div className="min-w-0">
+          <h3>{s.name}</h3>
+          <p className="svc-when">
+            {recurrenceLabel(s)} · {s.time}
+          </p>
+        </div>
+        {data.admin && (
+          <Button size="icon" variant="ghost" title="Editar" onClick={onEdit}>
+            <Pencil />
+          </Button>
         )}
       </div>
-      <h3>{s.name}</h3>
-      <div className="meta-line">
-        <CalendarDays />
-        {recurrenceLabel(s)}
-        <span>·</span>
-        <Clock />
-        {s.time}
-      </div>
 
-      <div className="mt-4">
-        <div className="team-line-title flex items-center gap-1.5">
-          <Users size={13} /> Equipe de serviço
+      <dl className="svc-facts">
+        <div>
+          <dt>Equipe</dt>
+          <dd>
+            {team.length
+              ? team.map(([id, n]) => (
+                  <span key={id} className="svc-team">
+                    {data.functions.find((f) => f.id === id)?.name ?? "Função removida"}
+                    <b>{n}</b>
+                  </span>
+                ))
+              : "Ninguém escalado"}
+          </dd>
         </div>
-        {s.fixed_member_id && (
-          <div className="team-line">
-            <span className="text-sm">Sempre</span>
-            <strong className="text-sm">
-              {data.members.find((m) => m.id === s.fixed_member_id)?.name ?? "Membro removido"}
-            </strong>
+        {fixed && (
+          <div>
+            <dt>Sempre</dt>
+            <dd>{fixed}</dd>
           </div>
         )}
-        {team.length ? (
-          team.map(([id, n]) => (
-            <div key={id} className="team-line">
-              <span className="text-sm">
-                {data.functions.find((f) => f.id === id)?.name ?? "Função removida"}
-              </span>
-              <strong className="text-sm">
-                {n} {n === 1 ? "pessoa" : "pessoas"}
-              </strong>
-            </div>
-          ))
-        ) : (
-          <p className="help-text mt-2">Ninguém é escalado para este encontro.</p>
-        )}
-      </div>
-
-      {s.duties.length > 0 && (
-        <div className="mt-3">
-          <div className="team-line-title flex items-center gap-1.5">
-            <HandHeart size={13} /> Responsabilidades
+        {s.duties.length > 0 && (
+          <div>
+            <dt>Tarefas</dt>
+            <dd className="svc-duties">
+              {s.duties.map((d) => (
+                <span key={d.id} className="svc-duty">
+                  <DutyIcon name={d.name} size={13} />
+                  {d.name}
+                  {d.optional && <small>quando houver</small>}
+                </span>
+              ))}
+            </dd>
           </div>
-          {s.duties.map((d) => (
-            <div key={d.id} className="team-line">
-              <span className="text-sm">{d.name}</span>
-              <Tag tone={d.optional ? "neutral" : ""}>
-                {d.optional ? "Quando houver" : "Rodízio"}
-              </Tag>
-            </div>
-          ))}
-        </div>
-      )}
+        )}
+      </dl>
 
-      {data.admin && (
-        <Button variant="outline" className="w-full mt-4" onClick={onEdit}>
-          <Pencil />
-          Editar
-        </Button>
-      )}
+      <footer className="svc-foot">
+        <CalendarDays size={14} />
+        {status}
+      </footer>
     </article>
   );
 }

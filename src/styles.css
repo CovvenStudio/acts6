@@ -2696,3 +2696,111 @@ option {
 .ev-date .cal-event-people {
   margin-top: 0;
 }
+/* Cultos e eventos: compact, uniform cards */
+.svc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.svc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px 12px 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px #0000000d;
+}
+.svc-card.inactive {
+  opacity: 0.6;
+}
+.svc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.svc-top h3 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.svc-when {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.svc-when::first-letter {
+  text-transform: uppercase;
+}
+.svc-top button {
+  margin: -4px -4px 0 0;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.svc-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.svc-facts > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.svc-facts dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.svc-facts dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.svc-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.svc-team b {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.svc-duties {
+  flex-direction: column;
+}
+.svc-duty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.svc-duty .duty-icon {
+  color: #a4660b;
+}
+.svc-duty small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.svc-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
