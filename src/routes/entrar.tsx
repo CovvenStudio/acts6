@@ -1,6 +1,5 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, Brand, DutyLabel } from "@/components/junta-common";
 import { getSession } from "@/lib/junta.functions";
@@ -86,14 +85,6 @@ function SignIn() {
               )}
             </div>
           )}
-          <div className="auth-divider">
-            <span>Conheça o espaço</span>
-          </div>
-          <Button asChild variant="outline" className="auth-demo w-full">
-            <Link to="/demo">
-              Explorar demonstração <ArrowUpRight />
-            </Link>
-          </Button>
         </div>
       </div>
     </div>
