@@ -149,7 +149,8 @@ export function Dashboard() {
         return {
           title: `${dateLabel(a.date, { day: "numeric", month: "short" }).replace(".", "")} · ${s?.name ?? "Culto"}`,
           sub: `${dateLabel(a.date, { weekday: "long" })}, ${s?.time ?? ""}${role ? ` · ${role}` : ""}${drafts.has(a.schedule_id) ? " · rascunho" : ""}`,
-          tone: a.id === myNext?.id ? ("info" as const) : undefined,
+          tone: a.id === myNext?.id ? ("mine" as const) : ("info" as const),
+          tag: a.id === myNext?.id ? "Próxima" : undefined,
         };
       }),
       empty: "Sem escalas à frente.",
@@ -186,7 +187,8 @@ export function Dashboard() {
         ...sunday.services.map((s) => ({
           title: `${s.name} · ${s.time}`,
           sub: `Diáconos: ${s.people.join(", ")}`,
-          tone: "info" as const,
+          tone: member && s.member_ids.includes(member.id) ? ("mine" as const) : ("info" as const),
+          tag: member && s.member_ids.includes(member.id) ? "Você" : undefined,
         })),
         ...sunday.ministries.map((m) => ({
           title: m.name,

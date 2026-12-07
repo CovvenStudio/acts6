@@ -4,7 +4,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 export interface OrbitPoint {
   title: ReactNode;
   sub?: ReactNode;
-  tone?: "danger" | "warn" | "info" | undefined;
+  /** "mine" marks what the signed-in person serves in. */
+  tone?: "danger" | "warn" | "info" | "mine" | undefined;
+  /** A small label at the end of the row, e.g. "Você". */
+  tag?: string | undefined;
   onClick?: (() => void) | undefined;
 }
 export interface OrbitAction {
@@ -127,12 +130,18 @@ export function OrbitStage({
               <li key={i} className={p.tone ?? ""} style={{ animationDelay: `${120 + i * 45}ms` }}>
                 {p.onClick ? (
                   <button type="button" onClick={p.onClick}>
-                    <strong>{p.title}</strong>
+                    <strong>
+                      <span className="orbit-pt">{p.title}</span>
+                      {p.tag && <em className="orbit-tag">{p.tag}</em>}
+                    </strong>
                     {p.sub && <small>{p.sub}</small>}
                   </button>
                 ) : (
                   <span>
-                    <strong>{p.title}</strong>
+                    <strong>
+                      <span className="orbit-pt">{p.title}</span>
+                      {p.tag && <em className="orbit-tag">{p.tag}</em>}
+                    </strong>
                     {p.sub && <small>{p.sub}</small>}
                   </span>
                 )}

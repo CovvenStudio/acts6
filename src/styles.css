@@ -5707,3 +5707,47 @@ body {
     font-size: 22px;
   }
 }
+
+/* Orbit points: what you serve in stands out */
+.orbit-points li.mine {
+  margin: 4px 0;
+  padding: 10px 12px;
+  border-bottom-color: transparent;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #82a6ff33, #82a6ff0d);
+  box-shadow:
+    inset 0 0 0 1px #82a6ff4d,
+    0 8px 22px -12px #82a6ffa6;
+}
+.orbit-points li.mine::before {
+  border-color: #b9ccff;
+  background: #82a6ff;
+  box-shadow: 0 0 10px #82a6ffcc;
+}
+.orbit-points li.mine strong {
+  color: #ffffff;
+}
+.orbit-points li.mine small {
+  color: #c3d3ff;
+}
+.orbit-points strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.orbit-tag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #0d1526;
+  background: #b9ccff;
+}
+.orbit-pt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

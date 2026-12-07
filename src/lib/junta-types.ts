@@ -504,6 +504,12 @@ export function sundayLineup(
       id: s.id,
       name: s.name,
       time: s.time,
+      member_ids: data.assignments
+        .filter(
+          (a) =>
+            a.date === date && a.service_id === s.id && a.member_id && visible.has(a.schedule_id),
+        )
+        .map((a) => a.member_id!),
       people: data.assignments
         .filter(
           (a) =>
