@@ -5128,9 +5128,13 @@ body {
     transform: translateY(8px);
   }
 }
+/* In time order: down the first column, then the second. */
 .orbit-points {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 1), auto);
+  grid-auto-flow: column;
+  align-content: start;
   column-gap: 28px;
   max-width: 620px;
   margin: 22px 0 0;
@@ -5655,6 +5659,8 @@ body {
   }
   .orbit-points {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-flow: row;
   }
 }
 @media (max-width: 900px) {
@@ -5699,6 +5705,8 @@ body {
   }
   .orbit-points {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-flow: row;
   }
   .orbit-facts {
     gap: 22px;

@@ -125,7 +125,10 @@ export function OrbitStage({
         <h2 className="orbit-title">{current.label}</h2>
         <p className="orbit-lead">{current.lead}</p>
         {current.points.length ? (
-          <ul className="orbit-points">
+          <ul
+            className="orbit-points"
+            style={{ "--rows": Math.ceil(current.points.length / 2) } as CSSProperties}
+          >
             {current.points.map((p, i) => (
               <li key={i} className={p.tone ?? ""} style={{ animationDelay: `${120 + i * 45}ms` }}>
                 {p.onClick ? (
