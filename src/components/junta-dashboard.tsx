@@ -7,6 +7,8 @@ import {
   CalendarX,
   Plus,
   CheckCircle2,
+  Users,
+  AlarmClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
@@ -16,6 +18,9 @@ import { dateLabel, localDate } from "@/lib/junta-types";
 import { Link } from "@tanstack/react-router";
 import { MyVisits } from "./junta-visits";
 import { NextSunday } from "./junta-next-sunday";
+/** part / whole, 0 when there is no whole. */
+const share = (part: number, whole: number) => (whole ? Math.min(1, part / whole) : 0);
+
 export function Dashboard() {
   const { data, setOpenAvailability, setOpenMaintenance } = useJunta();
   const now = localDate(),
@@ -49,24 +54,36 @@ export function Dashboard() {
       value: mineThisMonth.length,
       detail: `${mineThisMonth.filter((a) => a.date >= now).length} ainda por vir`,
       alert: false,
+      icon: CalendarDays,
+      tone: "blue",
+      progress: share(mineThisMonth.filter((a) => a.date < now).length, mineThisMonth.length),
     },
     {
       label: "Membros ativos",
       value: data.members.filter((m) => m.active).length,
       detail: inactive ? `${inactive} inativo${inactive > 1 ? "s" : ""}` : "Nenhum inativo",
       alert: false,
+      icon: Users,
+      tone: "teal",
+      progress: share(data.members.length - inactive, data.members.length),
     },
     {
       label: "Manutenções abertas",
       value: pending.length,
       detail: `${pending.filter((m) => m.status === "Em andamento").length} em andamento`,
       alert: false,
+      icon: Wrench,
+      tone: "amber",
+      progress: share(pending.filter((m) => m.status === "Em andamento").length, pending.length),
     },
     {
       label: "Manutenções atrasadas",
       value: late.length,
       detail: late.length ? "Prazo vencido" : "Nenhuma com prazo vencido",
       alert: late.length > 0,
+      icon: AlarmClock,
+      tone: late.length ? "red" : "green",
+      progress: share(late.length, pending.length),
     },
   ];
   const myNext = mine[0];
@@ -156,12 +173,18 @@ export function Dashboard() {
         )}
       </section>
       <div className="stat-grid">
-        {stats.map(({ label, value, detail, alert }) => (
+        {stats.map(({ label, value, detail, alert, icon: Icon, tone, progress }) => (
           <div className="stat" key={label}>
             <div className="stat-top">
               <span>{label}</span>
+              <span className={`stat-icon icon-${tone}`}>
+                <Icon size={14} strokeWidth={2} />
+              </span>
             </div>
             <div className={`stat-number ${alert ? "alert" : ""}`}>{value}</div>
+            <div className={`stat-meter icon-${tone}`} aria-hidden="true">
+              <span style={{ width: `${Math.round(progress * 100)}%` }} />
+            </div>
             <div className="stat-bottom">{detail}</div>
           </div>
         ))}
