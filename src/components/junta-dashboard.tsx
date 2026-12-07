@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Users,
   AlarmClock,
+  Church,
+  HeartHandshake,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
@@ -18,6 +20,7 @@ import { dateLabel, localDate } from "@/lib/junta-types";
 import { Link } from "@tanstack/react-router";
 import { MyVisits } from "./junta-visits";
 import { NextSunday } from "./junta-next-sunday";
+import { OrbitStage } from "./junta-orbit";
 /** part / whole, 0 when there is no whole. */
 const share = (part: number, whole: number) => (whole ? Math.min(1, part / whole) : 0);
 
@@ -39,6 +42,12 @@ export function Dashboard() {
   const mine = upcoming.filter((a) => a.member_id === member?.id);
   const pending = data.maintenance.filter((m) => m.status !== "Concluído");
   const late = pending.filter((m) => m.due_date && m.due_date < now);
+  const myVisits = data.visits.filter(
+    (v) =>
+      member &&
+      v.member_ids.includes(member.id) &&
+      (v.status === "pending" || (v.status === "scheduled" && (v.date ?? "") >= now)),
+  ).length;
   const schedulesTo = "/escalas" as const;
   const demoSchedulesTo = "/demo/escalas" as const;
   const monthName = new Date(`${month}-15T12:00:00`).toLocaleDateString("pt-BR", {
@@ -189,112 +198,162 @@ export function Dashboard() {
           </div>
         ))}
       </div>
-      <div className="dashboard-grid">
-        <section>
-          <div className="section-heading">
-            <h2>
-              <CalendarDays />
-              Depois disso
-            </h2>
-            <Button variant="link" asChild className="px-0">
-              <Link to={data.demo ? demoSchedulesTo : schedulesTo}>
-                Ver todas <ArrowRight size={14} />
-              </Link>
-            </Button>
-          </div>
-          {mine.length > 1 ? (
-            mine.slice(1, 4).map((a) => {
-              const s = data.services.find((v) => v.id === a.service_id),
-                fn = data.functions.find((f) => f.id === a.function_id);
-              return (
-                <div className="commitment" key={a.id}>
-                  <div className="date-tile">
-                    <strong>{Number(a.date.slice(8))}</strong>
-                    <span>{dateLabel(a.date, { month: "short" }).replace(".", "")}</span>
-                  </div>
-                  <div className="commitment-body">
-                    <h3>{s?.name}</h3>
-                    <div className="meta-line">
-                      <Clock />
-                      {s?.time} <span>·</span> {dateLabel(a.date, { weekday: "long" })}
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    {(() => {
-                      const duties = (s?.duties ?? []).filter((d) => a.duties.includes(d.id));
-                      return duties.length ? (
-                        <Tag tone="info">
-                          <DutyLabel names={duties.map((d) => d.name)} />
-                        </Tag>
-                      ) : (
-                        <Tag>{fn?.name}</Tag>
-                      );
-                    })()}
-                    {drafts.has(a.schedule_id) && <Tag tone="warning">Rascunho</Tag>}
-                  </div>
+      <OrbitStage
+        label="Sua semana"
+        items={[
+          {
+            id: "after",
+            label: "Depois disso",
+            icon: <CalendarDays size={20} strokeWidth={1.9} />,
+            tone: "blue",
+            badge: Math.max(0, mine.length - 1),
+            hint:
+              mine.length > 1
+                ? `${mine.length - 1} ${mine.length > 2 ? "escalas" : "escala"} depois da próxima`
+                : "Nenhuma outra escala",
+            content: (
+              <>
+                <div className="section-heading">
+                  <h2>
+                    <CalendarDays />
+                    Depois disso
+                  </h2>
+                  <Button variant="link" asChild className="px-0">
+                    <Link to={data.demo ? demoSchedulesTo : schedulesTo}>
+                      Ver todas <ArrowRight size={14} />
+                    </Link>
+                  </Button>
                 </div>
-              );
-            })
-          ) : (
-            <Empty title="Nenhuma outra escala sua por enquanto">
-              As próximas aparecem aqui quando forem publicadas
-            </Empty>
-          )}
-          <div className="quick-actions">
-            <Button variant="outline" onClick={() => setOpenAvailability(true)}>
-              <CalendarX />
-              Marcar indisponibilidade
-            </Button>
-            <Button variant="outline" onClick={() => setOpenMaintenance(true)}>
-              <Plus />
-              Abrir chamado
-            </Button>
-          </div>
-          <section className="mt-8">
-            <div className="section-heading">
-              <h2>
-                <TriangleAlert />
-                Cuidados com a igreja
-              </h2>
-              <Button variant="link" asChild className="px-0">
-                <Link to={data.demo ? "/demo/manutencoes" : "/manutencoes"}>
-                  Ver todos <ArrowRight size={14} />
-                </Link>
-              </Button>
-            </div>
-            {pending.length ? (
-              pending.slice(0, 3).map((m) => {
-                const overdue = Boolean(m.due_date && m.due_date < now);
-                return (
-                  <div className="alert-row" key={m.id}>
-                    <span className="alert-symbol">
-                      <Wrench size={17} />
-                    </span>
-                    <div className="flex-1">
-                      <h3>{m.title}</h3>
-                      <small>
-                        {data.assets.find((a) => a.id === m.asset_id)?.location ?? "Igreja"} ·{" "}
-                        {m.due_date ? `Prazo: ${dateLabel(m.due_date)}` : "Sem prazo definido"}
-                      </small>
-                    </div>
-                    <Tag tone={overdue ? "danger" : "warning"}>
-                      {overdue ? "Atrasada" : m.priority}
-                    </Tag>
-                  </div>
-                );
-              })
-            ) : (
-              <Empty title="Tudo em dia">
-                <CheckCircle2 className="inline-block mr-1" size={16} /> Nenhum chamado aberto
-              </Empty>
-            )}
-          </section>
-        </section>
-        <section>
-          <NextSunday />
-          <MyVisits />
-        </section>
-      </div>
+                {mine.length > 1 ? (
+                  mine.slice(1, 4).map((a) => {
+                    const s = data.services.find((v) => v.id === a.service_id),
+                      fn = data.functions.find((f) => f.id === a.function_id);
+                    return (
+                      <div className="commitment" key={a.id}>
+                        <div className="date-tile">
+                          <strong>{Number(a.date.slice(8))}</strong>
+                          <span>{dateLabel(a.date, { month: "short" }).replace(".", "")}</span>
+                        </div>
+                        <div className="commitment-body">
+                          <h3>{s?.name}</h3>
+                          <div className="meta-line">
+                            <Clock />
+                            {s?.time} <span>·</span> {dateLabel(a.date, { weekday: "long" })}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          {(() => {
+                            const duties = (s?.duties ?? []).filter((d) => a.duties.includes(d.id));
+                            return duties.length ? (
+                              <Tag tone="info">
+                                <DutyLabel names={duties.map((d) => d.name)} />
+                              </Tag>
+                            ) : (
+                              <Tag>{fn?.name}</Tag>
+                            );
+                          })()}
+                          {drafts.has(a.schedule_id) && <Tag tone="warning">Rascunho</Tag>}
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <Empty title="Nenhuma outra escala sua por enquanto">
+                    As próximas aparecem aqui quando forem publicadas
+                  </Empty>
+                )}
+                <div className="quick-actions">
+                  <Button variant="outline" onClick={() => setOpenAvailability(true)}>
+                    <CalendarX />
+                    Marcar indisponibilidade
+                  </Button>
+                  <Button variant="outline" onClick={() => setOpenMaintenance(true)}>
+                    <Plus />
+                    Abrir chamado
+                  </Button>
+                </div>
+              </>
+            ),
+          },
+          {
+            id: "sunday",
+            label: "No próximo domingo",
+            short: "Domingo",
+            icon: <Church size={20} strokeWidth={1.9} />,
+            tone: "violet",
+            hint: "Diáconos e ministérios",
+            content: <NextSunday />,
+          },
+          {
+            id: "care",
+            label: "Cuidados com a igreja",
+            short: "Cuidados",
+            icon: <Wrench size={20} strokeWidth={1.9} />,
+            tone: late.length ? "red" : "amber",
+            badge: pending.length,
+            hint: late.length
+              ? `${late.length} com prazo vencido`
+              : `${pending.length} ${pending.length === 1 ? "chamado aberto" : "chamados abertos"}`,
+            content: (
+              <>
+                <div className="section-heading">
+                  <h2>
+                    <TriangleAlert />
+                    Cuidados com a igreja
+                  </h2>
+                  <Button variant="link" asChild className="px-0">
+                    <Link to={data.demo ? "/demo/manutencoes" : "/manutencoes"}>
+                      Ver todos <ArrowRight size={14} />
+                    </Link>
+                  </Button>
+                </div>
+                {pending.length ? (
+                  pending.slice(0, 3).map((m) => {
+                    const overdue = Boolean(m.due_date && m.due_date < now);
+                    return (
+                      <div className="alert-row" key={m.id}>
+                        <span className="alert-symbol">
+                          <Wrench size={17} />
+                        </span>
+                        <div className="flex-1">
+                          <h3>{m.title}</h3>
+                          <small>
+                            {data.assets.find((a) => a.id === m.asset_id)?.location ?? "Igreja"} ·{" "}
+                            {m.due_date ? `Prazo: ${dateLabel(m.due_date)}` : "Sem prazo definido"}
+                          </small>
+                        </div>
+                        <Tag tone={overdue ? "danger" : "warning"}>
+                          {overdue ? "Atrasada" : m.priority}
+                        </Tag>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <Empty title="Tudo em dia">
+                    <CheckCircle2 className="inline-block mr-1" size={16} /> Nenhum chamado aberto
+                  </Empty>
+                )}
+              </>
+            ),
+          },
+          ...(member
+            ? [
+                {
+                  id: "visits",
+                  label: "Minhas visitas",
+                  short: "Visitas",
+                  icon: <HeartHandshake size={20} strokeWidth={1.9} />,
+                  tone: "rose",
+                  badge: myVisits,
+                  hint: myVisits
+                    ? `${myVisits} ${myVisits === 1 ? "visita" : "visitas"} por fazer`
+                    : "Nenhuma visita sua",
+                  content: <MyVisits />,
+                },
+              ]
+            : []),
+        ]}
+      />
     </>
   );
 }

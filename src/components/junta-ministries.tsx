@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
+import { OrbitStage } from "./junta-orbit";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
@@ -86,6 +87,94 @@ function withRosters(d: JuntaData, changes: RosterInput[]): JuntaData {
 }
 function namesOf(data: JuntaData, ids: string[]) {
   return ids.map((id) => data.volunteers.find((v) => v.id === id)?.name ?? "?").join("/");
+}
+
+const orbitTones = ["orange", "blue", "green", "violet", "rose", "teal"];
+
+/** One ministry at a glance: its people, vacancies and the month's roster. */
+function MinistryPreview({
+  ministry: m,
+  month,
+  tone,
+  onOpen,
+}: {
+  ministry: Ministry;
+  month: string;
+  tone: number;
+  onOpen: () => void;
+}) {
+  const { data } = useJunta();
+  const today = localDate();
+  const dates = datesOn(month, m.weekday);
+  const next = dates.find((d) => d >= today);
+  const conflicts = rosterConflicts(data, month);
+  const people = data.volunteers.filter((v) => v.active && v.ministry_ids.includes(m.id));
+  const all = dates.map((date) => ({ date, slots: rosterSlots(data.rosters, m, date) }));
+  const vacancies = all.reduce((n, d) => n + d.slots.filter((s) => !s.length).length, 0);
+  const clashes = all.reduce(
+    (n, d) => n + d.slots.filter((s) => s.some((id) => conflicts.get(d.date)?.has(id))).length,
+    0,
+  );
+  return (
+    <div className="mp">
+      <div className="mp-head">
+        <span className={`mp-icon tone-${tone}`}>
+          <MinistryIcon name={m.name} size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3>{m.name}</h3>
+          <small>
+            {m.description ||
+              `${weekdayNames[m.weekday]} · ${slotCount(m)} ${slotCount(m) === 1 ? "lugar" : "lugares"}`}
+          </small>
+        </div>
+        <Button size="sm" variant="outline" onClick={onOpen}>
+          Abrir escala
+          <ChevronRight />
+        </Button>
+      </div>
+      <div className="mp-stats">
+        <span>
+          <strong>{people.length}</strong>
+          {people.length === 1 ? "pessoa" : "pessoas"}
+        </span>
+        <span className={vacancies ? "warn" : ""}>
+          <strong>{vacancies}</strong>
+          {vacancies === 1 ? "vaga no mês" : "vagas no mês"}
+        </span>
+        <span className={clashes ? "bad" : ""}>
+          <strong>{clashes}</strong>
+          {clashes === 1 ? "conflito" : "conflitos"}
+        </span>
+      </div>
+      <div className="mp-month">
+        {all.map(({ date, slots }) => (
+          <div
+            key={date}
+            className={`mp-row ${date === next ? "next" : ""} ${date < today ? "past" : ""}`}
+          >
+            <span className="mp-date">
+              <strong>{Number(date.slice(8))}</strong>
+              <small>
+                {date === next ? "próximo" : dateLabel(date, { weekday: "short" }).replace(".", "")}
+              </small>
+            </span>
+            <span className="mp-who">
+              {slots.map((s, i) => (
+                <span
+                  key={i}
+                  className={`mp-chip ${s.length ? "" : "vacant"} ${s.some((id) => conflicts.get(date)?.has(id)) ? "conflict" : ""}`}
+                >
+                  {m.roles.length > 0 && <em>{slotLabel(m, i)}</em>}
+                  {s.length ? namesOf(data, s) : "Vaga"}
+                </span>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function Ministries() {
@@ -309,8 +398,42 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
     );
   };
 
+  const openRoster = (id: string) => {
+    setSelected({ kind: "ministry", id });
+    document.querySelector(".min-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <>
+      {data.ministries.length > 1 && (
+        <OrbitStage
+          label="Ministérios"
+          initial={ministries[0]?.id}
+          items={data.ministries.map((m, i) => {
+            const n = clashes([m]);
+            const people = data.volunteers.filter(
+              (v) => v.active && v.ministry_ids.includes(m.id),
+            ).length;
+            return {
+              id: m.id,
+              label: m.name,
+              short: m.name.length > 14 ? m.name.split(" ")[0] : m.name,
+              icon: <MinistryIcon name={m.name} size={22} />,
+              tone: orbitTones[i % orbitTones.length]!,
+              badge: n || undefined,
+              hint: `${people} ${people === 1 ? "pessoa" : "pessoas"} · ${weekdayNames[m.weekday]?.toLowerCase()}`,
+              content: (
+                <MinistryPreview
+                  ministry={m}
+                  month={month}
+                  tone={i % 6}
+                  onOpen={() => openRoster(m.id)}
+                />
+              ),
+            };
+          })}
+        />
+      )}
       <nav className="min-tabs" aria-label="Ministérios e visões">
         {data.ministries.map((m, i) => {
           const n = clashes([m]);
