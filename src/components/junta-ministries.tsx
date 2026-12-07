@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
-import { OrbitStage } from "./junta-orbit";
+import { OrbitStage, type OrbitItem } from "./junta-orbit";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
@@ -91,19 +91,14 @@ function namesOf(data: JuntaData, ids: string[]) {
 
 const orbitTones = ["orange", "blue", "green", "violet", "rose", "teal"];
 
-/** One ministry at a glance: its people, vacancies and the month's roster. */
-function MinistryPreview({
-  ministry: m,
-  month,
-  tone,
-  onOpen,
-}: {
-  ministry: Ministry;
-  month: string;
-  tone: number;
-  onOpen: () => void;
-}) {
-  const { data } = useJunta();
+/** One ministry at a glance, for the orbit stage: people, vacancies and the month. */
+function ministryOrbit(
+  data: JuntaData,
+  m: Ministry,
+  month: string,
+  tone: string,
+  onOpen: () => void,
+): OrbitItem {
   const today = localDate();
   const dates = datesOn(month, m.weekday);
   const next = dates.find((d) => d >= today);
@@ -115,66 +110,56 @@ function MinistryPreview({
     (n, d) => n + d.slots.filter((s) => s.some((id) => conflicts.get(d.date)?.has(id))).length,
     0,
   );
-  return (
-    <div className="mp">
-      <div className="mp-head">
-        <span className={`mp-icon tone-${tone}`}>
-          <MinistryIcon name={m.name} size={18} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3>{m.name}</h3>
-          <small>
-            {m.description ||
-              `${weekdayNames[m.weekday]} · ${slotCount(m)} ${slotCount(m) === 1 ? "lugar" : "lugares"}`}
-          </small>
-        </div>
-        <Button size="sm" variant="outline" onClick={onOpen}>
-          Abrir escala
-          <ChevronRight />
-        </Button>
-      </div>
-      <div className="mp-stats">
-        <span>
-          <strong>{people.length}</strong>
-          {people.length === 1 ? "pessoa" : "pessoas"}
-        </span>
-        <span className={vacancies ? "warn" : ""}>
-          <strong>{vacancies}</strong>
-          {vacancies === 1 ? "vaga no mês" : "vagas no mês"}
-        </span>
-        <span className={clashes ? "bad" : ""}>
-          <strong>{clashes}</strong>
-          {clashes === 1 ? "conflito" : "conflitos"}
-        </span>
-      </div>
-      <div className="mp-month">
-        {all.map(({ date, slots }) => (
-          <div
-            key={date}
-            className={`mp-row ${date === next ? "next" : ""} ${date < today ? "past" : ""}`}
-          >
-            <span className="mp-date">
-              <strong>{Number(date.slice(8))}</strong>
-              <small>
-                {date === next ? "próximo" : dateLabel(date, { weekday: "short" }).replace(".", "")}
-              </small>
-            </span>
-            <span className="mp-who">
-              {slots.map((s, i) => (
-                <span
-                  key={i}
-                  className={`mp-chip ${s.length ? "" : "vacant"} ${s.some((id) => conflicts.get(date)?.has(id)) ? "conflict" : ""}`}
-                >
-                  {m.roles.length > 0 && <em>{slotLabel(m, i)}</em>}
-                  {s.length ? namesOf(data, s) : "Vaga"}
-                </span>
-              ))}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  return {
+    id: m.id,
+    label: m.name,
+    short: m.name.length > 14 ? m.name.split(" ")[0] : m.name,
+    icon: <MinistryIcon name={m.name} size={22} />,
+    tone,
+    badge: clashes || undefined,
+    lead:
+      m.description ||
+      `${weekdayNames[m.weekday]} · ${slotCount(m)} ${slotCount(m) === 1 ? "lugar" : "lugares"} por dia`,
+    points: all.map(({ date, slots }) => {
+      const clash = slots.some((s) => s.some((id) => conflicts.get(date)?.has(id)));
+      const gaps = slots.filter((s) => !s.length).length;
+      return {
+        title: `${dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}${date === next ? " · próximo" : ""}`,
+        sub:
+          (m.roles.length
+            ? slots
+                .map((s, i) => `${slotLabel(m, i)}: ${s.length ? namesOf(data, s) : "vaga"}`)
+                .join(" · ")
+            : slots
+                .filter((s) => s.length)
+                .map((s) => namesOf(data, s))
+                .join(", ") || "Sem escala") +
+          (!m.roles.length && gaps && gaps < slots.length
+            ? ` · ${gaps} ${gaps === 1 ? "vaga" : "vagas"}`
+            : ""),
+        tone: clash
+          ? ("danger" as const)
+          : gaps
+            ? ("warn" as const)
+            : date === next
+              ? ("info" as const)
+              : undefined,
+      };
+    }),
+    empty: "Nenhum dia neste mês.",
+    facts: [
+      { label: "Pessoas", value: people.length },
+      { label: "Vagas no mês", value: vacancies },
+      { label: "Conflitos", value: clashes },
+    ],
+    actions: [{ label: "Abrir escala", primary: true, onClick: onOpen }],
+    preview: {
+      value: next ? Number(next.slice(8)) : people.length,
+      caption: next
+        ? `próximo · ${rosterSlots(data.rosters, m, next).filter((s) => s.length).length}/${slotCount(m)} lugares`
+        : "pessoas",
+    },
+  };
 }
 
 export function Ministries() {
@@ -409,29 +394,11 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
         <OrbitStage
           label="Ministérios"
           initial={ministries[0]?.id}
-          items={data.ministries.map((m, i) => {
-            const n = clashes([m]);
-            const people = data.volunteers.filter(
-              (v) => v.active && v.ministry_ids.includes(m.id),
-            ).length;
-            return {
-              id: m.id,
-              label: m.name,
-              short: m.name.length > 14 ? m.name.split(" ")[0] : m.name,
-              icon: <MinistryIcon name={m.name} size={22} />,
-              tone: orbitTones[i % orbitTones.length]!,
-              badge: n || undefined,
-              hint: `${people} ${people === 1 ? "pessoa" : "pessoas"} · ${weekdayNames[m.weekday]?.toLowerCase()}`,
-              content: (
-                <MinistryPreview
-                  ministry={m}
-                  month={month}
-                  tone={i % 6}
-                  onOpen={() => openRoster(m.id)}
-                />
-              ),
-            };
-          })}
+          items={data.ministries.map((m, i) =>
+            ministryOrbit(data, m, month, orbitTones[i % orbitTones.length]!, () =>
+              openRoster(m.id),
+            ),
+          )}
         />
       )}
       <nav className="min-tabs" aria-label="Ministérios e visões">

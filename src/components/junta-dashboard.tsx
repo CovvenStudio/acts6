@@ -1,12 +1,9 @@
 import {
   CalendarDays,
-  Clock,
   ArrowRight,
   Wrench,
-  TriangleAlert,
   CalendarX,
   Plus,
-  CheckCircle2,
   Users,
   AlarmClock,
   Church,
@@ -15,17 +12,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { findMe } from "@/lib/junta-types";
-import { Tag, Empty, DutyLabel } from "./junta-common";
-import { dateLabel, localDate } from "@/lib/junta-types";
-import { Link } from "@tanstack/react-router";
-import { MyVisits } from "./junta-visits";
-import { NextSunday } from "./junta-next-sunday";
-import { OrbitStage } from "./junta-orbit";
+import { Tag, DutyLabel } from "./junta-common";
+import { dateLabel, localDate, sundayLineup, weekLabel } from "@/lib/junta-types";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { OrbitStage, type OrbitItem } from "./junta-orbit";
 /** part / whole, 0 when there is no whole. */
 const share = (part: number, whole: number) => (whole ? Math.min(1, part / whole) : 0);
 
 export function Dashboard() {
   const { data, setOpenAvailability, setOpenMaintenance } = useJunta();
+  const navigate = useNavigate();
   const now = localDate(),
     month = now.slice(0, 7);
   const member = findMe(data);
@@ -42,12 +38,6 @@ export function Dashboard() {
   const mine = upcoming.filter((a) => a.member_id === member?.id);
   const pending = data.maintenance.filter((m) => m.status !== "Concluído");
   const late = pending.filter((m) => m.due_date && m.due_date < now);
-  const myVisits = data.visits.filter(
-    (v) =>
-      member &&
-      v.member_ids.includes(member.id) &&
-      (v.status === "pending" || (v.status === "scheduled" && (v.date ?? "") >= now)),
-  ).length;
   const schedulesTo = "/escalas" as const;
   const demoSchedulesTo = "/demo/escalas" as const;
   const monthName = new Date(`${month}-15T12:00:00`).toLocaleDateString("pt-BR", {
@@ -120,6 +110,213 @@ export function Dashboard() {
     day: "numeric",
     month: "long",
   });
+  const go = (to: string) => void navigate({ to });
+  const route = <T extends string, D extends string>(real: T, demo: D) => (data.demo ? demo : real);
+  const sunday = sundayLineup(data);
+  const sundayPeople =
+    sunday.services.reduce((n, s) => n + s.people.length, 0) +
+    sunday.ministries.reduce((n, m) => n + m.people.length, 0);
+  const sundayGaps = sunday.ministries.reduce((n, m) => n + m.vacancies, 0);
+  const myVisitList = data.visits
+    .filter(
+      (v) =>
+        member &&
+        v.member_ids.includes(member.id) &&
+        (v.status === "pending" || (v.status === "scheduled" && (v.date ?? "") >= now)),
+    )
+    .sort((a, b) =>
+      `${a.date ?? a.week_start}${a.time ?? ""}`.localeCompare(
+        `${b.date ?? b.week_start}${b.time ?? ""}`,
+      ),
+    );
+  const orbitItems: OrbitItem[] = [
+    {
+      id: "upcoming",
+      label: "Próximas Escalas",
+      short: "Escalas",
+      icon: <CalendarDays size={22} strokeWidth={1.8} />,
+      tone: "blue",
+      badge: mine.length,
+      lead: mine.length
+        ? `Você tem ${mine.length} ${mine.length === 1 ? "escala marcada" : "escalas marcadas"} daqui para frente.`
+        : "Nenhuma escala sua por enquanto. As próximas aparecem aqui quando forem publicadas.",
+      points: mine.slice(0, 6).map((a) => {
+        const s = data.services.find((v) => v.id === a.service_id);
+        const duties = (s?.duties ?? []).filter((d) => a.duties.includes(d.id));
+        const role = duties.length
+          ? duties.map((d) => d.name).join(" / ")
+          : data.functions.find((f) => f.id === a.function_id)?.name;
+        return {
+          title: `${dateLabel(a.date, { day: "numeric", month: "short" }).replace(".", "")} · ${s?.name ?? "Culto"}`,
+          sub: `${dateLabel(a.date, { weekday: "long" })}, ${s?.time ?? ""}${role ? ` · ${role}` : ""}${drafts.has(a.schedule_id) ? " · rascunho" : ""}`,
+          tone: a.id === myNext?.id ? ("info" as const) : undefined,
+        };
+      }),
+      empty: "Sem escalas à frente.",
+      facts: [
+        { label: `Em ${monthName}`, value: `${mineThisMonth.length}×` },
+        { label: "A próxima", value: myNext ? whenLabel : "—" },
+      ],
+      actions: [
+        {
+          label: "Ver escalas",
+          primary: true,
+          icon: <ArrowRight size={14} />,
+          onClick: () => go(route("/escalas", "/demo/escalas")),
+        },
+        {
+          label: "Marcar indisponibilidade",
+          icon: <CalendarX size={14} />,
+          onClick: () => setOpenAvailability(true),
+        },
+      ],
+      preview: {
+        value: mine.length,
+        caption: mine.length === 1 ? "escala à frente" : "escalas à frente",
+      },
+    },
+    {
+      id: "sunday",
+      label: "No próximo domingo",
+      short: "Domingo",
+      icon: <Church size={22} strokeWidth={1.8} />,
+      tone: "violet",
+      lead: `Quem serve ${sunday.date === now ? "hoje" : `no domingo, ${dateLabel(sunday.date, { day: "numeric", month: "long" })}`}: diáconos e ministérios.`,
+      points: [
+        ...sunday.services.map((s) => ({
+          title: `Diáconos · ${s.time}`,
+          sub: s.people.join(", "),
+        })),
+        ...sunday.ministries.map((m) => ({
+          title: m.name,
+          sub: m.people.length
+            ? `${m.people.join(", ")}${m.vacancies ? ` · ${m.vacancies} ${m.vacancies === 1 ? "vaga" : "vagas"}` : ""}`
+            : "Sem escala",
+          tone: m.vacancies ? ("warn" as const) : undefined,
+        })),
+      ],
+      empty: "Ninguém escalado ainda para este domingo.",
+      facts: [
+        {
+          label: "Data",
+          value: dateLabel(sunday.date, { day: "numeric", month: "short" }).replace(".", ""),
+        },
+        { label: "Servindo", value: sundayPeople },
+        { label: "Vagas", value: sundayGaps },
+      ],
+      actions: [
+        {
+          label: "Ministérios",
+          primary: true,
+          icon: <ArrowRight size={14} />,
+          onClick: () => go(route("/ministerios", "/demo/ministerios")),
+        },
+        {
+          label: "Escala dos diáconos",
+          onClick: () => go(route("/escalas", "/demo/escalas")),
+        },
+      ],
+      preview: { value: sundayPeople, caption: "pessoas servindo" },
+    },
+    {
+      id: "care",
+      label: "Cuidados com a igreja",
+      short: "Cuidados",
+      icon: <Wrench size={22} strokeWidth={1.8} />,
+      tone: late.length ? "red" : "amber",
+      badge: pending.length,
+      lead: pending.length
+        ? "Os chamados de manutenção que ainda estão abertos."
+        : "Tudo em dia: nenhum chamado aberto.",
+      points: pending.slice(0, 6).map((m) => {
+        const overdue = Boolean(m.due_date && m.due_date < now);
+        return {
+          title: m.title,
+          sub: `${data.assets.find((a) => a.id === m.asset_id)?.location ?? "Igreja"} · ${
+            m.due_date ? `${overdue ? "venceu" : "prazo"} ${dateLabel(m.due_date)}` : "sem prazo"
+          }`,
+          tone: overdue ? ("danger" as const) : undefined,
+        };
+      }),
+      empty: "Nenhum chamado aberto.",
+      facts: [
+        { label: "Abertos", value: pending.length },
+        { label: "Em andamento", value: pending.filter((m) => m.status === "Em andamento").length },
+        { label: "Atrasados", value: late.length },
+      ],
+      actions: [
+        {
+          label: "Ver todos",
+          primary: true,
+          icon: <ArrowRight size={14} />,
+          onClick: () => go(route("/manutencoes", "/demo/manutencoes")),
+        },
+        {
+          label: "Abrir chamado",
+          icon: <Plus size={14} />,
+          onClick: () => setOpenMaintenance(true),
+        },
+      ],
+      preview: {
+        value: late.length || pending.length,
+        caption: late.length ? "com prazo vencido" : "chamados abertos",
+      },
+    },
+    ...(member
+      ? [
+          {
+            id: "visits",
+            label: "Minhas visitas",
+            short: "Visitas",
+            icon: <HeartHandshake size={22} strokeWidth={1.8} />,
+            tone: "rose",
+            badge: myVisitList.length,
+            lead: myVisitList.length
+              ? "As famílias que você vai visitar."
+              : "Quando você for escolhido para uma visita, ela aparece aqui.",
+            points: myVisitList.slice(0, 6).map((v) => {
+              const partners = v.member_ids
+                .filter((id) => id !== member.id)
+                .map((id) => data.members.find((m) => m.id === id)?.name.split(" ")[0])
+                .filter(Boolean);
+              return {
+                title: data.families.find((f) => f.id === v.family_id)?.name ?? "Família",
+                sub: `${
+                  v.date
+                    ? `${dateLabel(v.date, { weekday: "short", day: "numeric", month: "short" }).replaceAll(".", "")} · ${v.time ?? ""}`
+                    : `A agendar · semana de ${weekLabel(v.week_start)}`
+                }${partners.length ? ` · com ${partners.join(" e ")}` : ""}`,
+                tone: v.status === "pending" ? ("warn" as const) : ("info" as const),
+                onClick: () => go(route("/visitacao", "/demo/visitacao")),
+              };
+            }),
+            empty: "Nenhuma visita sua por enquanto.",
+            facts: [
+              {
+                label: "A agendar",
+                value: myVisitList.filter((v) => v.status === "pending").length,
+              },
+              {
+                label: "Agendadas",
+                value: myVisitList.filter((v) => v.status === "scheduled").length,
+              },
+            ],
+            actions: [
+              {
+                label: "Visitação",
+                primary: true,
+                icon: <ArrowRight size={14} />,
+                onClick: () => go(route("/visitacao", "/demo/visitacao")),
+              },
+            ],
+            preview: {
+              value: myVisitList.length,
+              caption: myVisitList.length === 1 ? "visita por fazer" : "visitas por fazer",
+            },
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <div className="page-heading">
@@ -198,162 +395,7 @@ export function Dashboard() {
           </div>
         ))}
       </div>
-      <OrbitStage
-        label="Sua semana"
-        items={[
-          {
-            id: "after",
-            label: "Depois disso",
-            icon: <CalendarDays size={20} strokeWidth={1.9} />,
-            tone: "blue",
-            badge: Math.max(0, mine.length - 1),
-            hint:
-              mine.length > 1
-                ? `${mine.length - 1} ${mine.length > 2 ? "escalas" : "escala"} depois da próxima`
-                : "Nenhuma outra escala",
-            content: (
-              <>
-                <div className="section-heading">
-                  <h2>
-                    <CalendarDays />
-                    Depois disso
-                  </h2>
-                  <Button variant="link" asChild className="px-0">
-                    <Link to={data.demo ? demoSchedulesTo : schedulesTo}>
-                      Ver todas <ArrowRight size={14} />
-                    </Link>
-                  </Button>
-                </div>
-                {mine.length > 1 ? (
-                  mine.slice(1, 4).map((a) => {
-                    const s = data.services.find((v) => v.id === a.service_id),
-                      fn = data.functions.find((f) => f.id === a.function_id);
-                    return (
-                      <div className="commitment" key={a.id}>
-                        <div className="date-tile">
-                          <strong>{Number(a.date.slice(8))}</strong>
-                          <span>{dateLabel(a.date, { month: "short" }).replace(".", "")}</span>
-                        </div>
-                        <div className="commitment-body">
-                          <h3>{s?.name}</h3>
-                          <div className="meta-line">
-                            <Clock />
-                            {s?.time} <span>·</span> {dateLabel(a.date, { weekday: "long" })}
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                          {(() => {
-                            const duties = (s?.duties ?? []).filter((d) => a.duties.includes(d.id));
-                            return duties.length ? (
-                              <Tag tone="info">
-                                <DutyLabel names={duties.map((d) => d.name)} />
-                              </Tag>
-                            ) : (
-                              <Tag>{fn?.name}</Tag>
-                            );
-                          })()}
-                          {drafts.has(a.schedule_id) && <Tag tone="warning">Rascunho</Tag>}
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <Empty title="Nenhuma outra escala sua por enquanto">
-                    As próximas aparecem aqui quando forem publicadas
-                  </Empty>
-                )}
-                <div className="quick-actions">
-                  <Button variant="outline" onClick={() => setOpenAvailability(true)}>
-                    <CalendarX />
-                    Marcar indisponibilidade
-                  </Button>
-                  <Button variant="outline" onClick={() => setOpenMaintenance(true)}>
-                    <Plus />
-                    Abrir chamado
-                  </Button>
-                </div>
-              </>
-            ),
-          },
-          {
-            id: "sunday",
-            label: "No próximo domingo",
-            short: "Domingo",
-            icon: <Church size={20} strokeWidth={1.9} />,
-            tone: "violet",
-            hint: "Diáconos e ministérios",
-            content: <NextSunday />,
-          },
-          {
-            id: "care",
-            label: "Cuidados com a igreja",
-            short: "Cuidados",
-            icon: <Wrench size={20} strokeWidth={1.9} />,
-            tone: late.length ? "red" : "amber",
-            badge: pending.length,
-            hint: late.length
-              ? `${late.length} com prazo vencido`
-              : `${pending.length} ${pending.length === 1 ? "chamado aberto" : "chamados abertos"}`,
-            content: (
-              <>
-                <div className="section-heading">
-                  <h2>
-                    <TriangleAlert />
-                    Cuidados com a igreja
-                  </h2>
-                  <Button variant="link" asChild className="px-0">
-                    <Link to={data.demo ? "/demo/manutencoes" : "/manutencoes"}>
-                      Ver todos <ArrowRight size={14} />
-                    </Link>
-                  </Button>
-                </div>
-                {pending.length ? (
-                  pending.slice(0, 3).map((m) => {
-                    const overdue = Boolean(m.due_date && m.due_date < now);
-                    return (
-                      <div className="alert-row" key={m.id}>
-                        <span className="alert-symbol">
-                          <Wrench size={17} />
-                        </span>
-                        <div className="flex-1">
-                          <h3>{m.title}</h3>
-                          <small>
-                            {data.assets.find((a) => a.id === m.asset_id)?.location ?? "Igreja"} ·{" "}
-                            {m.due_date ? `Prazo: ${dateLabel(m.due_date)}` : "Sem prazo definido"}
-                          </small>
-                        </div>
-                        <Tag tone={overdue ? "danger" : "warning"}>
-                          {overdue ? "Atrasada" : m.priority}
-                        </Tag>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <Empty title="Tudo em dia">
-                    <CheckCircle2 className="inline-block mr-1" size={16} /> Nenhum chamado aberto
-                  </Empty>
-                )}
-              </>
-            ),
-          },
-          ...(member
-            ? [
-                {
-                  id: "visits",
-                  label: "Minhas visitas",
-                  short: "Visitas",
-                  icon: <HeartHandshake size={20} strokeWidth={1.9} />,
-                  tone: "rose",
-                  badge: myVisits,
-                  hint: myVisits
-                    ? `${myVisits} ${myVisits === 1 ? "visita" : "visitas"} por fazer`
-                    : "Nenhuma visita sua",
-                  content: <MyVisits />,
-                },
-              ]
-            : []),
-        ]}
-      />
+      <OrbitStage label="Sua semana" autoplay={9} items={orbitItems} />
     </>
   );
 }

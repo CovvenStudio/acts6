@@ -487,3 +487,44 @@ export function monthVisits(visits: Visit[], month: string) {
     .filter((v) => v.status !== "pending" && v.date?.startsWith(month))
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }
+
+/** Who serves next Sunday (today, if it is Sunday): diáconos per service and each Sunday ministry. */
+export function sundayLineup(
+  data: Pick<
+    JuntaData,
+    "assignments" | "schedules" | "services" | "members" | "ministries" | "rosters" | "volunteers"
+  >,
+) {
+  const today = localDate();
+  const date = addDays(today, (7 - new Date(`${today}T12:00:00`).getDay()) % 7);
+  const visible = new Set(data.schedules.map((s) => s.id));
+  const names = new Map(data.volunteers.map((v) => [v.id, v.name]));
+  const services = data.services
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      time: s.time,
+      people: data.assignments
+        .filter(
+          (a) =>
+            a.date === date && a.service_id === s.id && a.member_id && visible.has(a.schedule_id),
+        )
+        .map((a) => data.members.find((m) => m.id === a.member_id)?.name.split(" ")[0])
+        .filter((n): n is string => Boolean(n)),
+    }))
+    .filter((x) => x.people.length)
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const ministries = data.ministries
+    .filter((m) => m.weekday === 0)
+    .map((m) => {
+      const slots = rosterSlots(data.rosters, m, date);
+      const filled = slots.filter((s) => s.length);
+      return {
+        id: m.id,
+        name: m.name,
+        people: filled.map((s) => s.map((id) => names.get(id) ?? "?").join(" & ")),
+        vacancies: slots.length - filled.length,
+      };
+    });
+  return { date, services, ministries };
+}
