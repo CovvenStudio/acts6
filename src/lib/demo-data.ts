@@ -1,4 +1,4 @@
-import type { JuntaData, Member } from "./junta-types";
+import type { JuntaData, Member, Ministry } from "./junta-types";
 import { addDays, autoRoster, localDate, weekStart } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 import { generateSchedule } from "./scheduler";
@@ -48,12 +48,13 @@ const assignments = generateSchedule({
   history: [],
 }).map((slot, i) => ({ ...slot, id: `assignment-${i}`, schedule_id: scheduleId }));
 
-const demoMinistries = [
+const demoMinistries: Ministry[] = [
   {
     id: "min-parking",
     name: "Estacionamento",
     description: "Organizar a entrada e as vagas",
     slots: 3,
+    roles: [],
     weekday: 0,
     created_at: "2026-11-01T12:00:00Z",
   },
@@ -62,6 +63,7 @@ const demoMinistries = [
     name: "Recepção",
     description: "Receber quem chega",
     slots: 2,
+    roles: [],
     weekday: 0,
     created_at: "2026-11-01T12:00:00Z",
   },
@@ -70,6 +72,16 @@ const demoMinistries = [
     name: "Pequeno Almoço",
     description: "Café antes do culto",
     slots: 1,
+    roles: [],
+    weekday: 0,
+    created_at: "2026-11-01T12:00:00Z",
+  },
+  {
+    id: "min-media",
+    name: "Mídia",
+    description: "Projeção, transmissão e equipamentos",
+    slots: 4,
+    roles: ["Holyrics", "Transmissão/Gravação", "Equipamentos/Processos", "Classe Novos Membros"],
     weekday: 0,
     created_at: "2026-11-01T12:00:00Z",
   },
@@ -82,7 +94,6 @@ const demoVolunteers = (
     ["Davi", "min-parking"],
     ["Elias", "min-parking"],
     ["Fábio", "min-parking"],
-    ["Hugo", "min-parking"],
     ["Clara", "min-welcome"],
     ["Eva", "min-welcome"],
     ["Lia", "min-welcome"],
@@ -91,6 +102,12 @@ const demoVolunteers = (
     ["Ana", "min-breakfast"],
     ["Joana", "min-breakfast"],
     ["Sara", "min-breakfast"],
+    ["Gael", "min-media"],
+    ["Ivo", "min-media"],
+    ["Lucas", "min-media"],
+    ["Nina", "min-media"],
+    ["Otto", "min-media"],
+    ["Hugo", "min-parking min-media"],
   ] as const
 ).map(([name, ministries], i) => ({
   id: `vol-${i}`,
@@ -104,7 +121,16 @@ const demoVolunteers = (
 const demoRosters = autoRoster(
   { ministries: demoMinistries, volunteers: demoVolunteers, rosters: [] },
   month,
-).map((r) => ({ ...r, id: `${r.ministry_id}:${r.date}`, updated_at: "2026-11-30T12:00:00Z" }));
+)
+  .map((r) => ({ ...r, id: `${r.ministry_id}:${r.date}`, updated_at: "2026-11-30T12:00:00Z" }))
+  // One conflict to show the alert: the person of Estacionamento's first slot
+  // on the third Sunday is also put on Mídia's equipment that day.
+  .map((r, _, all) => {
+    const parking = all.filter((x) => x.ministry_id === "min-parking")[2];
+    return r.ministry_id === "min-media" && r.date === parking?.date
+      ? { ...r, slots: r.slots.map((s, i) => (i === 2 ? (parking.slots[0] ?? s) : s)) }
+      : r;
+  });
 
 export const demoData: JuntaData = {
   userId: "demo-user",

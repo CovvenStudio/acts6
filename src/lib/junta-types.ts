@@ -256,8 +256,10 @@ export interface Ministry {
   id: string;
   name: string;
   description: string;
-  /** People per day. */
+  /** People per day (when there are no named roles). */
   slots: number;
+  /** Named roles, one slot each ("Holyrics", "Transmissão"); empty for plain slots. */
+  roles: string[];
   /** 0 = Sunday ... 6 = Saturday. */
   weekday: number;
   created_at: string;
@@ -301,10 +303,40 @@ export function datesOn(month: string, weekday: number) {
   }
   return out;
 }
-/** The slots of a ministry on a date, always `ministry.slots` long. */
+/** How many people serve per day: one per named role, or `slots`. */
+export function slotCount(ministry: Ministry) {
+  return ministry.roles.length || ministry.slots;
+}
+/** "Holyrics", or "Vaga 2" for plain slots. */
+export function slotLabel(ministry: Ministry, index: number) {
+  return ministry.roles[index] ?? `Vaga ${index + 1}`;
+}
+/** The slots of a ministry on a date, always `slotCount(ministry)` long. */
 export function rosterSlots(rosters: Roster[], ministry: Ministry, date: string) {
   const saved = rosters.find((r) => r.ministry_id === ministry.id && r.date === date)?.slots ?? [];
-  return Array.from({ length: ministry.slots }, (_, i) => saved[i] ?? []);
+  return Array.from({ length: slotCount(ministry) }, (_, i) => saved[i] ?? []);
+}
+/**
+ * People who are in more than one place on the same day, across all
+ * ministries: date → person → where ("Mídia · Holyrics").
+ */
+export function rosterConflicts(data: Pick<JuntaData, "ministries" | "rosters">, month: string) {
+  const where = new Map<string, Map<string, string[]>>();
+  for (const m of data.ministries)
+    for (const date of datesOn(month, m.weekday))
+      rosterSlots(data.rosters, m, date).forEach((slot, i) =>
+        slot.forEach((id) => {
+          if (!where.has(date)) where.set(date, new Map());
+          const day = where.get(date)!;
+          day.set(id, [
+            ...(day.get(id) ?? []),
+            m.roles.length ? `${m.name} · ${slotLabel(m, i)}` : m.name,
+          ]);
+        }),
+      );
+  for (const day of where.values())
+    for (const [id, places] of day) if (places.length < 2) day.delete(id);
+  return where;
 }
 
 /**
@@ -341,19 +373,27 @@ export function autoRoster(
       const people = data.volunteers
         .filter((v) => v.active && v.ministry_ids.includes(ministry.id))
         .sort((a, b) => a.name.localeCompare(b.name));
-      for (const slot of slots) {
-        if (slot.length) continue;
-        const pick = people
-          .filter((v) => !busy.get(date)?.has(v.id))
-          .sort(
-            (a, b) =>
-              (count.get(a.id) ?? 0) - (count.get(b.id) ?? 0) ||
-              (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""),
-          )[0];
-        if (!pick) continue;
+      slots.forEach((slot, index) => {
+        if (slot.length) return;
+        // For named roles, prefer people who have done this role before.
+        const experienced = new Set(
+          ministry.roles.length
+            ? data.rosters
+                .filter((r) => r.ministry_id === ministry.id)
+                .flatMap((r) => r.slots[index] ?? [])
+            : [],
+        );
+        const pool = people.filter((v) => !busy.get(date)?.has(v.id));
+        const fit = pool.filter((v) => experienced.has(v.id));
+        const pick = (fit.length ? fit : pool).sort(
+          (a, b) =>
+            (count.get(a.id) ?? 0) - (count.get(b.id) ?? 0) ||
+            (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""),
+        )[0];
+        if (!pick) return;
         slot.push(pick.id);
         mark(pick.id, date);
-      }
+      });
       result.push({ ministry_id: ministry.id, date, slots });
     }
   return result;

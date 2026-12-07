@@ -3705,147 +3705,6 @@ option {
 .roster-actions .help-text {
   margin-right: 4px;
 }
-.roster-wrap {
-  overflow-x: auto;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 1px 2px #0000000d;
-}
-.roster {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.roster th,
-.roster td {
-  border-top: 1px solid var(--border);
-  text-align: left;
-}
-.roster thead th {
-  border-top: 0;
-  padding: 12px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-  background: #fafafa;
-  white-space: nowrap;
-}
-.roster .roster-min {
-  border-left: 1px solid var(--border);
-  color: var(--foreground);
-}
-.roster-date-h {
-  width: 76px;
-  padding-left: 16px !important;
-}
-.roster td.first {
-  border-left: 1px solid var(--border);
-}
-.roster td {
-  padding: 4px;
-  min-width: 110px;
-}
-.roster-date {
-  padding: 10px 10px 10px 16px;
-  white-space: nowrap;
-  font-weight: 400;
-}
-.roster-date strong {
-  font-size: 18px;
-  font-weight: 600;
-  margin-right: 6px;
-}
-.roster-date span {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.roster tr.today {
-  background: #f4f8ff;
-}
-.roster tr.today .roster-date strong {
-  color: var(--highlight);
-}
-.roster tr.past {
-  opacity: 0.55;
-}
-.roster-cell {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-}
-button.roster-cell {
-  cursor: pointer;
-}
-button.roster-cell:hover {
-  background: #f1f3f6;
-}
-.roster-cell.empty-slot {
-  color: #b5bcc8;
-}
-button.roster-cell.empty-slot {
-  justify-content: center;
-  border: 1px dashed #dfe3ea;
-}
-.roster-cards {
-  display: none;
-}
-.roster-card {
-  margin-bottom: 10px;
-  padding: 14px 16px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-}
-.roster-card.today {
-  border-color: var(--highlight);
-}
-.roster-card.past {
-  opacity: 0.55;
-}
-.roster-card h3 {
-  margin-bottom: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.roster-card-row {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 8px;
-  padding: 6px 0;
-  border-top: 1px dashed #eceef2;
-  font-size: 13px;
-}
-.roster-card-row > span:first-child {
-  color: var(--muted-foreground);
-  padding-top: 3px;
-}
-.roster-card-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.roster-chip {
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--card);
-  font: inherit;
-  font-size: 12px;
-  color: inherit;
-}
-.roster-chip.empty-slot {
-  border-style: dashed;
-  color: #9aa3b2;
-}
 .slot-person {
   display: flex;
   align-items: center;
@@ -3878,10 +3737,9 @@ button.roster-cell.empty-slot {
 }
 .people-row {
   display: grid;
-  grid-template-columns: minmax(160px, 1.2fr) minmax(200px, 2fr) minmax(130px, 1fr) minmax(
-      110px,
-      0.8fr
-    ) 48px;
+  grid-template-columns:
+    minmax(160px, 1.2fr) minmax(200px, 2fr) minmax(130px, 1fr) minmax(110px, 0.8fr)
+    48px;
   align-items: center;
   gap: 16px;
   padding: 10px 12px 10px 16px;
@@ -3913,12 +3771,6 @@ button.roster-cell.empty-slot {
   font-size: 12px;
 }
 @media (max-width: 850px) {
-  .roster-wrap {
-    display: none;
-  }
-  .roster-cards {
-    display: block;
-  }
   .people-row {
     grid-template-columns: 1fr auto;
     gap: 4px 12px;
@@ -3933,5 +3785,352 @@ button.roster-cell.empty-slot {
   .people-row > .visit-actions {
     grid-column: 2;
     grid-row: 1;
+  }
+}
+
+/* Ministry roster: one row per day, people as chips per ministry */
+.rgrid {
+  display: grid;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px #0000000d;
+  overflow: hidden;
+}
+.rgrid-row {
+  display: contents;
+}
+.rgrid-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px;
+  background: #fafafa;
+  border-bottom: 1px solid var(--border);
+}
+.rgrid-head + .rgrid-head {
+  border-left: 1px solid var(--border);
+}
+.rgrid-corner {
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.rgrid-head strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rgrid-head small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.rgrid-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.rgrid-date,
+.rgrid-cell {
+  border-top: 1px solid var(--border);
+}
+.rgrid-row:nth-child(n) > * {
+  transition: background-color 150ms;
+}
+.rgrid-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 10px 12px 18px;
+}
+.rgrid-date strong {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.rgrid-day {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.rgrid-day-long,
+.rgrid-label {
+  display: none;
+}
+.rgrid-badge {
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--highlight);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+}
+.rgrid-cell {
+  padding: 10px 12px;
+  border-left: 1px solid var(--border);
+}
+.rgrid-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rgrid-row.next > * {
+  background: #f5f8ff;
+}
+.rgrid-row.next .rgrid-date strong {
+  color: var(--highlight);
+}
+.rgrid-row.past > * {
+  background: #fcfcfd;
+}
+.rgrid-row.past .slot-chip,
+.rgrid-row.past .rgrid-date {
+  opacity: 0.5;
+}
+.slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 3px 11px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--tone-soft);
+  font: inherit;
+  font-size: 13px;
+  color: var(--foreground);
+  text-align: left;
+}
+button.slot-chip {
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+button.slot-chip:hover {
+  border-color: var(--tone);
+  box-shadow: 0 1px 4px #0000000f;
+}
+button.slot-chip:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 1px;
+}
+.slot-avatars {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.slot-avatars .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+  border: 2px solid var(--tone-soft);
+  box-sizing: content-box;
+}
+.slot-avatars .avatar + .avatar {
+  margin-left: -9px;
+}
+.slot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot-chip.vacant {
+  padding: 3px 12px;
+  gap: 4px;
+  background: transparent;
+  border: 1px dashed #d3d8e0;
+  color: #98a1b0;
+}
+button.slot-chip.vacant:hover {
+  border-color: var(--tone);
+  border-style: dashed;
+  color: var(--tone);
+  box-shadow: none;
+}
+@media (max-width: 850px) {
+  .rgrid {
+    display: block;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .rgrid-head {
+    display: none;
+  }
+  .rgrid-row {
+    display: block;
+    margin-bottom: 10px;
+    padding: 14px 16px 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .rgrid-row > *,
+  .rgrid-row.next > *,
+  .rgrid-row.past > * {
+    background: none;
+  }
+  .rgrid-row.next {
+    border-color: var(--highlight);
+    box-shadow: 0 0 0 3px #4278f514;
+  }
+  .rgrid-date {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0 0 8px;
+    border: 0;
+  }
+  .rgrid-date strong,
+  .rgrid-day {
+    display: none;
+  }
+  .rgrid-day-long {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .rgrid-badge {
+    margin-top: 0;
+  }
+  .rgrid-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 0;
+    border-left: 0;
+    border-top: 1px dashed #eceef2;
+  }
+  .rgrid-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .rgrid-label svg {
+    color: var(--tone);
+  }
+}
+/* One ministry at a time, with conflict alerts */
+.min-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.min-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.min-tab svg {
+  color: var(--tone);
+}
+.min-tab:hover {
+  color: var(--foreground);
+}
+.min-tab.active {
+  border-color: var(--tone);
+  background: var(--tone-soft);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.min-tab-alert {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--destructive);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.roster-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #f5c2cd;
+  border-radius: 12px;
+  background: #fff4f6;
+  color: #8f1d3b;
+  font-size: 13px;
+}
+.roster-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.slot-chip.conflict {
+  background: #ffedf1;
+  border-color: #e0627f;
+  color: #8f1d3b;
+}
+.slot-chip.conflict .slot-avatars .avatar {
+  border-color: #ffedf1;
+}
+.slot-warn {
+  flex-shrink: 0;
+  color: #c8264d;
+}
+.min-roles {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.rgrid-cell.plain .rgrid-slots {
+  gap: 8px;
+}
+@media (max-width: 850px) {
+  .rgrid-cell.plain {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+.roster-alert ul {
+  margin-top: 4px;
+}
+.roster-alert li {
+  font-size: 12px;
+}
+@media (max-width: 850px) {
+  .rgrid-cell:not(.plain) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+  }
+  .rgrid-cell:not(.plain) .rgrid-label {
+    min-width: 0;
+  }
+  .rgrid-cell:not(.plain) .rgrid-slots {
+    justify-content: flex-end;
   }
 }

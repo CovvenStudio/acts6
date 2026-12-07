@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from "react";
 import {
+  Baby,
+  Car,
+  Coffee,
+  DoorOpen,
+  MonitorSpeaker,
+  Music,
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
@@ -9,6 +15,7 @@ import {
   Share2,
   Sparkles,
   Trash2,
+  TriangleAlert,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,13 +28,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
-import { Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
+import { Avatar, Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import {
   autoRoster,
   dateLabel,
   datesOn,
   localDate,
+  rosterConflicts,
   rosterSlots,
+  slotCount,
+  slotLabel,
   weekdayNames,
   type JuntaData,
   type Ministry,
@@ -73,6 +83,67 @@ function withRosters(d: JuntaData, changes: RosterInput[]): JuntaData {
 }
 function namesOf(data: JuntaData, ids: string[]) {
   return ids.map((id) => data.volunteers.find((v) => v.id === id)?.name ?? "?").join("/");
+}
+
+/** An icon that fits the ministry's name. */
+function ministryIcon(name: string) {
+  const n = name.toLowerCase();
+  if (n.includes("estacion")) return Car;
+  if (n.includes("recep") || n.includes("acolh")) return DoorOpen;
+  if (n.includes("almoço") || n.includes("café") || n.includes("lanche")) return Coffee;
+  if (n.includes("louvor") || n.includes("música")) return Music;
+  if (n.includes("infantil") || n.includes("crian")) return Baby;
+  if (n.includes("som") || n.includes("mídia") || n.includes("projeç")) return MonitorSpeaker;
+  return Users;
+}
+
+/** One slot of the roster: the person (or pair) with initials, or a dashed vacancy. */
+function SlotChip({
+  ids,
+  conflicts,
+  onEdit,
+}: {
+  ids: string[];
+  /** Person → the other places they serve that day. */
+  conflicts?: Map<string, string[]> | undefined;
+  onEdit?: (() => void) | undefined;
+}) {
+  const { data } = useJunta();
+  const people = ids
+    .map((id) => ({ id, v: data.volunteers.find((x) => x.id === id) }))
+    .filter((p) => p.v);
+  const clash = people.filter(({ id }) => conflicts?.has(id));
+  const warning = clash.length
+    ? clash
+        .map(({ id, v }) => `${v!.name} também está em: ${conflicts!.get(id)!.join(", ")}`)
+        .join("\n")
+    : undefined;
+  const content = people.length ? (
+    <>
+      <span className="slot-avatars">
+        {people.map(({ id, v }) => (
+          <Avatar key={id} name={v!.name} variant={data.volunteers.findIndex((x) => x.id === id)} />
+        ))}
+      </span>
+      <span className="slot-name">{people.map(({ v }) => v!.name).join(" & ")}</span>
+      {warning && <TriangleAlert size={14} className="slot-warn" aria-label="Conflito" />}
+    </>
+  ) : (
+    <>
+      {onEdit && <Plus size={13} />}
+      <span className="slot-name">Vaga</span>
+    </>
+  );
+  const className = `slot-chip ${people.length ? "" : "vacant"} ${warning ? "conflict" : ""}`;
+  return onEdit ? (
+    <button type="button" className={className} onClick={onEdit} title={warning ?? "Editar vaga"}>
+      {content}
+    </button>
+  ) : (
+    <span className={className} title={warning}>
+      {content}
+    </span>
+  );
 }
 
 export function Ministries() {
@@ -141,27 +212,34 @@ export function Ministries() {
   );
 }
 
-// ---- Escala: one row per day, one column per slot, grouped by ministry ----
+// ---- Escala: one ministry at a time, one row per day ----
 function RosterView({ onMinistries }: { onMinistries: () => void }) {
   const { data, act } = useJunta();
   const [month, setMonth] = useState(localDate().slice(0, 7));
+  const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ ministry: Ministry; date: string; slot: number } | null>(
     null,
   );
   const today = localDate();
   const ministries = data.ministries;
-  const dates = [...new Set(ministries.flatMap((m) => datesOn(month, m.weekday)))].sort();
-  const vacancies = ministries.reduce(
-    (sum, m) =>
-      sum +
-      datesOn(month, m.weekday).reduce(
-        (n, date) => n + rosterSlots(data.rosters, m, date).filter((s) => !s.length).length,
-        0,
-      ),
+  const index = Math.max(
     0,
+    ministries.findIndex((m) => m.id === selected),
   );
+  const ministry = ministries[index];
+  const conflicts = rosterConflicts(data, month);
+  // How many conflicting slots each ministry has this month.
+  const clashes = (m: Ministry) =>
+    datesOn(month, m.weekday).reduce(
+      (n, date) =>
+        n +
+        rosterSlots(data.rosters, m, date).filter((s) =>
+          s.some((id) => conflicts.get(date)?.has(id)),
+        ).length,
+      0,
+    );
 
-  if (!ministries.length)
+  if (!ministry)
     return (
       <Empty title="Nenhum ministério cadastrado">
         Cadastre os ministérios e as pessoas de cada um; a escala do mês aparece aqui.
@@ -176,8 +254,20 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
       </Empty>
     );
 
+  const dates = datesOn(month, ministry.weekday);
+  const next = dates.find((d) => d >= today);
+  const count = slotCount(ministry);
+  const vacancies = dates.reduce(
+    (n, date) => n + rosterSlots(data.rosters, ministry, date).filter((s) => !s.length).length,
+    0,
+  );
+  const named = ministry.roles.length > 0;
+  const Icon = ministryIcon(ministry.name);
+  const tone = `tone-${index % 6}`;
+  const monthClashes = clashes(ministry);
+
   const fill = () => {
-    const changes = autoRoster(data, month);
+    const changes = autoRoster(data, month).filter((c) => c.ministry_id === ministry.id);
     return act(
       () => saveRosters({ data: { rosters: changes } }),
       "Vagas preenchidas.",
@@ -185,13 +275,11 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
     );
   };
   const clear = () => {
-    const changes = ministries.flatMap((m) =>
-      datesOn(month, m.weekday).map((date) => ({
-        ministry_id: m.id,
-        date,
-        slots: Array.from({ length: m.slots }, () => []),
-      })),
-    );
+    const changes = dates.map((date) => ({
+      ministry_id: ministry.id,
+      date,
+      slots: Array.from({ length: count }, () => []),
+    }));
     return act(
       () => saveRosters({ data: { rosters: changes } }),
       "Escala do mês limpa.",
@@ -199,15 +287,18 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
     );
   };
   const share = () => {
-    const lines = [`*Escala dos ministérios · ${monthTitle(month)}*`];
+    const lines = [`*${ministry.name} · ${monthTitle(month)}*`];
     for (const date of dates) {
-      lines.push("", `*${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}*`);
-      for (const m of ministries) {
-        if (!datesOn(month, m.weekday).includes(date)) continue;
-        const names = rosterSlots(data.rosters, m, date)
-          .filter((s) => s.length)
-          .map((s) => namesOf(data, s));
-        lines.push(`${m.name}: ${names.length ? names.join(", ") : "—"}`);
+      const slots = rosterSlots(data.rosters, ministry, date);
+      const day = dateLabel(date, { weekday: "long", day: "numeric", month: "long" });
+      if (named) {
+        lines.push("", `*${day}*`);
+        slots.forEach((s, i) =>
+          lines.push(`${slotLabel(ministry, i)}: ${s.length ? namesOf(data, s) : "—"}`),
+        );
+      } else {
+        const names = slots.filter((s) => s.length).map((s) => namesOf(data, s));
+        lines.push(`${day}: ${names.length ? names.join(", ") : "—"}`);
       }
     }
     const text = lines.join("\n");
@@ -219,6 +310,29 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
 
   return (
     <>
+      <nav className="min-tabs" aria-label="Ministérios">
+        {ministries.map((m, i) => {
+          const MIcon = ministryIcon(m.name);
+          const n = clashes(m);
+          return (
+            <button
+              key={m.id}
+              type="button"
+              className={`min-tab tone-${i % 6} ${m.id === ministry.id ? "active" : ""}`}
+              onClick={() => setSelected(m.id)}
+            >
+              <MIcon size={15} />
+              {m.name}
+              {n > 0 && (
+                <span className="min-tab-alert" title={`${n} conflito${n > 1 ? "s" : ""}`}>
+                  {n}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
       <div className="aid-month">
         <div className="aid-month-nav">
           <Button
@@ -265,8 +379,9 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onSelect={() =>
-                      confirm(`Limpar toda a escala de ${monthTitle(month).toLowerCase()}?`) &&
-                      void clear()
+                      confirm(
+                        `Limpar a escala de ${ministry.name} em ${monthTitle(month).toLowerCase()}?`,
+                      ) && void clear()
                     }
                   >
                     <Trash2 />
@@ -279,93 +394,108 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
         </div>
       </div>
 
-      <div className="roster-wrap">
-        <table className="roster">
-          <thead>
-            <tr>
-              <th rowSpan={2} className="roster-date-h">
-                {monthTitle(month).split(" ")[0]}
-              </th>
-              {ministries.map((m) => (
-                <th key={m.id} colSpan={m.slots} className="roster-min">
-                  {m.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {dates.map((date) => (
-              <tr
-                key={date}
-                className={[date === today ? "today" : "", date < today ? "past" : ""].join(" ")}
-              >
-                <th scope="row" className="roster-date">
-                  <strong>{Number(date.slice(8))}</strong>
-                  <span>{dateLabel(date, { weekday: "short" }).replace(".", "")}</span>
-                </th>
-                {ministries.map((m) => {
-                  const on = datesOn(month, m.weekday).includes(date);
-                  return rosterSlots(data.rosters, m, date).map((slot, i) => (
-                    <td key={`${m.id}-${i}`} className={i === 0 ? "first" : ""}>
-                      {!on ? null : data.admin ? (
-                        <button
-                          type="button"
-                          className={`roster-cell ${slot.length ? "" : "empty-slot"}`}
-                          onClick={() => setEditing({ ministry: m, date, slot: i })}
-                        >
-                          {slot.length ? namesOf(data, slot) : <Plus size={14} />}
-                        </button>
-                      ) : (
-                        <span className={`roster-cell ${slot.length ? "" : "empty-slot"}`}>
-                          {slot.length ? namesOf(data, slot) : "—"}
-                        </span>
-                      )}
-                    </td>
-                  ));
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {monthClashes > 0 && (
+        <div className="roster-alert" role="alert">
+          <TriangleAlert size={16} />
+          <div>
+            <strong>
+              {monthClashes === 1
+                ? "1 pessoa escalada em dois lugares no mesmo dia"
+                : `${monthClashes} pessoas escaladas em dois lugares no mesmo dia`}
+            </strong>
+            <ul>
+              {dates.flatMap((date) =>
+                rosterSlots(data.rosters, ministry, date)
+                  .flat()
+                  .filter((id) => conflicts.get(date)?.has(id))
+                  .map((id) => (
+                    <li key={`${date}-${id}`}>
+                      {data.volunteers.find((v) => v.id === id)?.name} ·{" "}
+                      {dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}:{" "}
+                      {conflicts.get(date)!.get(id)!.join(" e ")}
+                    </li>
+                  )),
+              )}
+            </ul>
+          </div>
+        </div>
+      )}
 
-      {/* Phone: one card per day */}
-      <div className="roster-cards">
-        {dates.map((date) => (
-          <section
-            key={date}
-            className={`roster-card ${date === today ? "today" : ""} ${date < today ? "past" : ""}`}
-          >
-            <h3 className="first-cap">
-              {dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}
-            </h3>
-            {ministries
-              .filter((m) => datesOn(month, m.weekday).includes(date))
-              .map((m) => (
-                <div className="roster-card-row" key={m.id}>
-                  <span>{m.name}</span>
-                  <span className="roster-card-people">
-                    {rosterSlots(data.rosters, m, date).map((slot, i) =>
-                      data.admin ? (
-                        <button
-                          type="button"
-                          key={i}
-                          className={`roster-chip ${slot.length ? "" : "empty-slot"}`}
-                          onClick={() => setEditing({ ministry: m, date, slot: i })}
-                        >
-                          {slot.length ? namesOf(data, slot) : "vaga"}
-                        </button>
-                      ) : (
-                        <span key={i} className={`roster-chip ${slot.length ? "" : "empty-slot"}`}>
-                          {slot.length ? namesOf(data, slot) : "vaga"}
-                        </span>
-                      ),
-                    )}
-                  </span>
+      <div
+        className={`rgrid ${tone}`}
+        style={{
+          gridTemplateColumns: named
+            ? `96px repeat(${count}, minmax(0, 1fr))`
+            : "96px minmax(0, 1fr)",
+        }}
+      >
+        <div className="rgrid-head rgrid-corner">{monthTitle(month).split(" ")[0]}</div>
+        {named ? (
+          ministry.roles.map((role) => (
+            <div key={role} className="rgrid-head">
+              <strong>{role}</strong>
+            </div>
+          ))
+        ) : (
+          <div className="rgrid-head">
+            <span className="rgrid-icon">
+              <Icon size={15} />
+            </span>
+            <span className="min-w-0">
+              <strong>{ministry.name}</strong>
+              <small>
+                {count} {count === 1 ? "pessoa" : "pessoas"} por{" "}
+                {weekdayNames[ministry.weekday]?.toLowerCase().replace("-feira", "")}
+              </small>
+            </span>
+          </div>
+        )}
+        {dates.map((date) => {
+          const slots = rosterSlots(data.rosters, ministry, date);
+          const chip = (slot: string[], i: number) => (
+            <SlotChip
+              key={i}
+              ids={slot}
+              conflicts={conflicts.get(date)}
+              onEdit={data.admin ? () => setEditing({ ministry, date, slot: i }) : undefined}
+            />
+          );
+          return (
+            <div
+              key={date}
+              className={[
+                "rgrid-row",
+                date === next ? "next" : "",
+                date < today ? "past" : "",
+              ].join(" ")}
+            >
+              <div className="rgrid-date">
+                <strong>{Number(date.slice(8))}</strong>
+                <span className="rgrid-day">
+                  {dateLabel(date, { weekday: "short" }).replace(".", "")}
+                </span>
+                <span className="rgrid-day-long first-cap">
+                  {dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}
+                </span>
+                {date === next && (
+                  <span className="rgrid-badge">{date === today ? "Hoje" : "Próximo"}</span>
+                )}
+              </div>
+              {named ? (
+                slots.map((slot, i) => (
+                  <div key={i} className="rgrid-cell">
+                    <span className="rgrid-label">{slotLabel(ministry, i)}</span>
+                    <span className="rgrid-slots">{chip(slot, i)}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="rgrid-cell plain">
+                  <span className="rgrid-slots">{slots.map(chip)}</span>
                 </div>
-              ))}
-          </section>
-        ))}
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {editing && <SlotForm {...editing} onClose={() => setEditing(null)} />}
@@ -395,7 +525,8 @@ function SlotForm({
   for (const m of data.ministries)
     rosterSlots(data.rosters, m, date).forEach((s, i) =>
       s.forEach((id) => {
-        if (!(m.id === ministry.id && i === slot)) servingAt.set(id, m.name);
+        if (!(m.id === ministry.id && i === slot))
+          servingAt.set(id, m.roles.length ? `${m.name} · ${slotLabel(m, i)}` : m.name);
       }),
     );
   const active = data.volunteers.filter((v) => v.active);
@@ -425,8 +556,8 @@ function SlotForm({
   );
   return (
     <Modal
-      title={`${ministry.name} · vaga ${slot + 1}`}
-      description={`${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}. Marque duas pessoas para uma dupla.`}
+      title={`${ministry.name} · ${slotLabel(ministry, slot)}`}
+      description={`${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}. Marque duas pessoas para uma dupla. Em laranja, quem já serve noutro lugar nesse dia.`}
       open
       onClose={onClose}
     >
@@ -500,10 +631,13 @@ function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
               <div className="min-w-0">
                 <h3>{m.name}</h3>
                 <p>
-                  {m.slots} {m.slots === 1 ? "pessoa" : "pessoas"} por{" "}
-                  {weekdayNames[m.weekday]?.toLowerCase().replace("-feira", "")}
+                  {m.roles.length
+                    ? `${m.roles.length} funções`
+                    : `${m.slots} ${m.slots === 1 ? "pessoa" : "pessoas"}`}{" "}
+                  por {weekdayNames[m.weekday]?.toLowerCase().replace("-feira", "")}
                   {m.description ? ` · ${m.description}` : ""}
                 </p>
+                {m.roles.length > 0 && <p className="min-roles">{m.roles.join(" · ")}</p>}
               </div>
               {data.admin && (
                 <DropdownMenu>
@@ -573,6 +707,10 @@ function MinistryForm({ ministry, onClose }: { ministry: Ministry | null; onClos
       name: String(f.get("name")).trim(),
       description: String(f.get("description")).trim(),
       slots: Number(f.get("slots")) || 1,
+      roles: String(f.get("roles") ?? "")
+        .split("\n")
+        .map((r) => r.trim())
+        .filter(Boolean),
       weekday: Number(f.get("weekday")),
     };
     setBusy(true);
@@ -606,6 +744,18 @@ function MinistryForm({ ministry, onClose }: { ministry: Ministry | null; onClos
         </Field>
         <Field label="Descrição (opcional)">
           <input name="description" defaultValue={ministry?.description} />
+        </Field>
+        <Field label="Funções de cada domingo (opcional)">
+          <textarea
+            name="roles"
+            rows={4}
+            defaultValue={ministry?.roles.join("\n")}
+            placeholder={"Uma por linha, ex.:\nHolyrics\nTransmissão/Gravação"}
+          />
+          <span className="help-text font-normal">
+            Com funções, cada uma vira uma coluna da escala com uma pessoa. Sem funções, vale o
+            número de pessoas por dia.
+          </span>
         </Field>
         <div className="form-grid">
           <Field label="Pessoas por dia">

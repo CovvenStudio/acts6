@@ -167,7 +167,7 @@ export const getJunta = createServerFn({ method: "GET" })
       foods: all(foods),
       basket_types: all(basketTypes),
       baskets: all(baskets),
-      ministries: all(ministries),
+      ministries: all(ministries).map((m) => ({ ...m, roles: m.roles ?? [] })),
       volunteers: all(volunteers),
       rosters: all(rosters),
     } satisfies JuntaData;
@@ -1209,6 +1209,7 @@ export const saveMinistry = createServerFn({ method: "POST" })
       name: z.string().trim().min(2).max(60),
       description: z.string().max(300),
       slots: z.number().int().min(1).max(20),
+      roles: z.array(z.string().trim().min(1).max(40)).max(20),
       weekday: z.number().int().min(0).max(6),
     }),
   )
