@@ -4134,3 +4134,179 @@ button.slot-chip.vacant:hover {
     justify-content: flex-end;
   }
 }
+
+/* Ministérios, refined: denser, quieter */
+.min-tabs {
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 3px;
+  width: fit-content;
+  max-width: 100%;
+  background: #eef0f3;
+  border-radius: 10px;
+}
+.min-tab {
+  gap: 6px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: 12.5px;
+}
+.min-tab.active {
+  background: var(--card);
+  box-shadow: 0 1px 2px #0000001a;
+  font-weight: 600;
+}
+.min-tab-alert {
+  min-width: 16px;
+  height: 16px;
+  font-size: 9.5px;
+}
+.aid-month {
+  margin-bottom: 12px;
+}
+.aid-month-nav {
+  gap: 4px;
+}
+.aid-month-nav button {
+  width: 30px;
+  height: 30px;
+}
+.aid-month-nav strong {
+  min-width: 132px;
+  font-size: 14px;
+}
+.roster-actions {
+  gap: 6px;
+}
+.roster-actions .help-text {
+  font-size: 12px;
+}
+.roster-actions button {
+  height: 30px;
+  font-size: 12.5px;
+}
+.roster-alert {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.rgrid {
+  border-radius: 12px;
+}
+.rgrid-head {
+  padding: 9px 12px;
+  gap: 8px;
+}
+.rgrid-head strong {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.rgrid-head small {
+  font-size: 11px;
+}
+.rgrid-corner {
+  padding-left: 16px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rgrid-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.rgrid-icon svg {
+  width: 13px;
+  height: 13px;
+}
+.rgrid-date {
+  position: relative;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 8px 10px 8px 16px;
+}
+.rgrid-date strong {
+  font-size: 15px;
+}
+.rgrid-day {
+  font-size: 11.5px;
+}
+.rgrid-badge {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0 3px 3px 0;
+  font-size: 0;
+}
+.rgrid-row.next > * {
+  background: #f7f9ff;
+}
+.rgrid-cell {
+  padding: 6px 10px;
+}
+.rgrid-slots {
+  gap: 4px;
+}
+.rgrid-cell.plain .rgrid-slots {
+  gap: 4px;
+}
+.slot-chip {
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.slot-chip.vacant {
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.rgrid-row.past .slot-chip,
+.rgrid-row.past .rgrid-date {
+  opacity: 0.45;
+}
+@media (max-width: 850px) {
+  .min-tabs {
+    width: auto;
+  }
+  .rgrid-row {
+    padding: 10px 14px 4px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+  }
+  .rgrid-badge {
+    position: static;
+    width: auto;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+  }
+  .rgrid-date {
+    padding: 0 0 6px;
+  }
+  .rgrid-day-long {
+    font-size: 13px;
+  }
+  .rgrid-cell,
+  .rgrid-cell:not(.plain) {
+    padding: 5px 0;
+  }
+  .rgrid-row.next > * {
+    background: none;
+  }
+  .rgrid-label {
+    font-size: 11.5px;
+  }
+}

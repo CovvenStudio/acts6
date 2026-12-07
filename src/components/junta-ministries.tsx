@@ -120,17 +120,12 @@ function SlotChip({
     : undefined;
   const content = people.length ? (
     <>
-      <span className="slot-avatars">
-        {people.map(({ id, v }) => (
-          <Avatar key={id} name={v!.name} variant={data.volunteers.findIndex((x) => x.id === id)} />
-        ))}
-      </span>
       <span className="slot-name">{people.map(({ v }) => v!.name).join(" & ")}</span>
-      {warning && <TriangleAlert size={14} className="slot-warn" aria-label="Conflito" />}
+      {warning && <TriangleAlert size={12} className="slot-warn" aria-label="Conflito" />}
     </>
   ) : (
     <>
-      {onEdit && <Plus size={13} />}
+      {onEdit && <Plus size={12} />}
       <span className="slot-name">Vaga</span>
     </>
   );
@@ -321,7 +316,7 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
               className={`min-tab tone-${i % 6} ${m.id === ministry.id ? "active" : ""}`}
               onClick={() => setSelected(m.id)}
             >
-              <MIcon size={15} />
+              <MIcon size={14} />
               {m.name}
               {n > 0 && (
                 <span className="min-tab-alert" title={`${n} conflito${n > 1 ? "s" : ""}`}>
