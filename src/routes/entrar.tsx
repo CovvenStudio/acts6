@@ -54,13 +54,16 @@ function SignIn() {
         <Brand />
         <PurposeVisual />
         <div className="auth-story-copy">
-          <div className="eyebrow">Juntos no mesmo propósito</div>
+          <div className="eyebrow">Soli Deo Gloria</div>
           <h2>
-            O cuidado nos une.
+            Servimos pela graça.
             <br />
-            <span>O propósito nos move.</span>
+            <span>Para a glória de Deus.</span>
           </h2>
-          <p>Um espaço para organizar o serviço e cuidar de quem faz parte da nossa comunidade.</p>
+          <p>
+            Um espaço para organizar o ministério diaconal e cuidar do povo da aliança, servindo
+            como Cristo nos serviu (Mc&nbsp;10.45).
+          </p>
         </div>
         <div className="auth-story-footer">
           <span>DIAKON6</span>
