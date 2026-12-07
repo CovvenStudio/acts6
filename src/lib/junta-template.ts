@@ -29,7 +29,7 @@ export function juntaTemplate(id: () => string = () => crypto.randomUUID()): {
         week_of_month: null,
         time: "10:00",
         demands: { [diacono.id]: 2 },
-        duties: [duty("Oração do ofertório / Devocional")],
+        duties: [duty("Oração de Gratidão / Devocional")],
       }),
       service({
         name: "Reunião de Oração",

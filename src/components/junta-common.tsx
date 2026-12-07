@@ -58,7 +58,7 @@ export function DutyIcon({ name, size = 14 }: { name: string; size?: number }) {
         : BadgeCheck;
   return <Icon size={size} strokeWidth={1.75} aria-label={name} className="duty-icon" />;
 }
-/** The duty names after an icon, e.g. "📖 Oração do ofertório / Devocional". */
+/** The duty names after an icon, e.g. "📖 Oração de Gratidão / Devocional". */
 export function DutyLabel({ names }: { names: string[] }) {
   if (!names.length) return null;
   return (

@@ -557,7 +557,7 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
 
         <h3 className="text-sm font-bold mt-6 mb-1">Responsabilidades</h3>
         <p className="help-text mb-3">
-          Tarefas que ficam com uma das pessoas escaladas, em rodízio. Ex.: Oração do ofertório,
+          Tarefas que ficam com uma das pessoas escaladas, em rodízio. Ex.: Oração de Gratidão,
           Devocional. Marque “nem sempre” quando ela não acontece toda vez: aí você escolhe na
           escala.
         </p>

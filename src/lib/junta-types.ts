@@ -30,7 +30,7 @@ export interface ServiceFunction {
   id: string;
   name: string;
 }
-/** A responsibility carried by one of the people already serving (e.g. "Oração do ofertório"). */
+/** A responsibility carried by one of the people already serving (e.g. "Oração de Gratidão"). */
 export interface Duty {
   id: string;
   name: string;
