@@ -2822,3 +2822,62 @@ option {
   gap: 2px;
   flex-shrink: 0;
 }
+/* Membros: same card language as Eventos */
+.mem-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.mem-who .avatar {
+  width: 40px;
+  height: 40px;
+  border: 0;
+}
+.mem-who h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mem-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mem-inactive {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--secondary);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.mem-card .svc-facts > div {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+.mem-limit {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--secondary);
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.mem-foot {
+  min-height: 45px;
+}
+.mem-ok {
+  color: #16a34a;
+}
+.mem-invite {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.mem-invite svg {
+  width: 14px;
+  height: 14px;
+}
+.mem-email::first-letter {
+  text-transform: none;
+}

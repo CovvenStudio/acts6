@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Plus, Search, Mail, Pencil, Users, Church } from "lucide-react";
+import { Plus, Search, Pencil, CheckCircle2, Clock, Send, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Avatar, Tag, Empty, Modal, Field, Submit, PhoneInput } from "./junta-common";
+import { Avatar, Empty, Modal, Field, Submit, PhoneInput } from "./junta-common";
 import { saveMember, saveService, saveFunction } from "@/lib/junta.functions";
 import { toast } from "sonner";
-import type { Member, Service } from "@/lib/junta-types";
+import { localDate, type Member, type Service } from "@/lib/junta-types";
 import { whatsappNumber } from "@/lib/phone";
 function invite(m: Member) {
   const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no acts6, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
@@ -32,6 +32,8 @@ export function Members() {
       m.name.toLowerCase().includes(search.toLowerCase()) &&
       (filter === "all" || (filter === "active" ? m.active : !m.active)),
   );
+  const month = localDate().slice(0, 7);
+  const monthName = new Date().toLocaleDateString("pt-BR", { month: "long" });
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -116,60 +118,97 @@ export function Members() {
           ))}
         </div>
       </div>
-      <p className="help-text mb-5">
-        <Users size={14} className="inline mr-1" />
-        {members.length} membros · {data.functions.length} funções
+      <p className="help-text mb-4">
+        {members.length} {members.length === 1 ? "membro" : "membros"}
       </p>
-      <div className="member-grid">
-        {members.map((m, i) => (
-          <article className="member-card" key={m.id}>
-            <div className="member-card-top">
-              <Avatar name={m.name} variant={i} photo={m.photo_url} />
-              <div>
-                <h3>{m.name}</h3>
-                <Tag tone={m.active ? "" : "neutral"}>{m.active ? "Ativo" : "Inativo"}</Tag>
+      <div className="svc-grid">
+        {members.map((m, i) => {
+          const functions = data.functions.filter((f) => m.function_ids.includes(f.id));
+          const served = data.assignments.filter(
+            (a) => a.member_id === m.id && a.date.startsWith(month),
+          ).length;
+          return (
+            <article className={`svc-card mem-card ${m.active ? "" : "inactive"}`} key={m.id}>
+              <div className="svc-top">
+                <div className="mem-who">
+                  <Avatar name={m.name} variant={i} photo={m.photo_url} />
+                  <div className="min-w-0">
+                    <h3>
+                      {m.name}
+                      {!m.active && <span className="mem-inactive">Inativo</span>}
+                    </h3>
+                    <p className="svc-when mem-email">{m.email ?? "Sem e-mail"}</p>
+                  </div>
+                </div>
+                {data.admin && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Editar membro"
+                    onClick={() => {
+                      setEditing(m);
+                      setOpen(true);
+                    }}
+                  >
+                    <Pencil />
+                  </Button>
+                )}
               </div>
-            </div>
-            <div className="meta-line">
-              <Mail />
-              {m.email ?? "Sem e-mail (não acessa o app)"}
-            </div>
-            {m.phone && <div className="meta-line">WhatsApp: {m.phone}</div>}
-            <div className="tags">
-              {data.functions
-                .filter((f) => m.function_ids.includes(f.id))
-                .map((f) => (
-                  <Tag tone="neutral" key={f.id}>
-                    {f.name}
-                  </Tag>
-                ))}
-            </div>
-            <div className="member-card-foot">
-              <span>
-                {m.monthly_limit ? `Até ${m.monthly_limit} escalas / mês` : "Sem limite mensal"}
-              </span>
-              {data.admin && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Editar membro"
-                  onClick={() => {
-                    setEditing(m);
-                    setOpen(true);
-                  }}
-                >
-                  <Pencil />
-                </Button>
-              )}
-            </div>
-            {data.admin && !m.user_id && m.email && (
-              <Button variant="outline" className="w-full mt-3" onClick={() => invite(m)}>
-                <Mail />
-                Enviar convite
-              </Button>
-            )}
-          </article>
-        ))}
+
+              <dl className="svc-facts">
+                <div>
+                  <dt>Funções</dt>
+                  <dd>{functions.length ? functions.map((f) => f.name).join(", ") : "Nenhuma"}</dd>
+                </div>
+                {m.phone && (
+                  <div>
+                    <dt>WhatsApp</dt>
+                    <dd className="tabular-nums">{m.phone}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Escalas</dt>
+                  <dd>
+                    {served} em {monthName}
+                    {m.monthly_limit ? (
+                      <small className="mem-limit">máx. {m.monthly_limit}</small>
+                    ) : null}
+                  </dd>
+                </div>
+              </dl>
+
+              <footer className="svc-foot mem-foot">
+                {m.user_id ? (
+                  <>
+                    <CheckCircle2 size={14} className="mem-ok" />
+                    Já entrou no app
+                  </>
+                ) : m.email ? (
+                  <>
+                    <Clock size={14} />
+                    Ainda não entrou
+                    {data.admin && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="mem-invite"
+                        onClick={() => invite(m)}
+                      >
+                        <Send />
+                        Convidar
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <MailX size={14} />
+                    Sem e-mail, não acessa o app
+                  </>
+                )}
+              </footer>
+            </article>
+          );
+        })}
       </div>
       {!members.length && (
         <Empty title="Nenhum membro encontrado">Cadastre os membros para montar as escalas</Empty>
