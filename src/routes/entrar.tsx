@@ -1,13 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import {
-  CalendarDays,
-  HandHelping,
-  HeartHandshake,
-  ShoppingBasket,
-  Users,
-  Wrench,
-} from "lucide-react";
+import { CalendarDays, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/junta-common";
 import { getSession } from "@/lib/junta.functions";
@@ -72,7 +65,6 @@ function SignIn() {
             como Cristo nos serviu (Mc&nbsp;10.45).
           </p>
         </div>
-        <span className="auth-giant brand-wordmark" aria-hidden="true" />
         <div className="auth-story-footer">
           <span>DIAKON6</span>
           <span>Feito para servir.</span>
@@ -135,37 +127,17 @@ function SignIn() {
   );
 }
 
-const floating = [
-  { Icon: CalendarDays, label: "Escalas", x: 14, y: 30, d: 0 },
-  { Icon: HeartHandshake, label: "Visitação", x: 78, y: 18, d: 1.2 },
-  { Icon: ShoppingBasket, label: "Assistências", x: 86, y: 58, d: 2.1 },
-  { Icon: HandHelping, label: "Ministérios", x: 24, y: 74, d: 0.6 },
-  { Icon: Wrench, label: "Manutenções", x: 6, y: 52, d: 1.8 },
-  { Icon: Users, label: "Membros", x: 64, y: 84, d: 2.7 },
-];
-
-/** The diakon6 symbol in a glowing glass tile, with light rays and the app's
- * areas floating around it. */
+/** The diakon6 symbol inside soft orbits: the visual of the sign-in page. */
 function PurposeVisual() {
   return (
     <div className="purpose-visual" aria-hidden="true">
-      <div className="purpose-rays" />
-      <span className="purpose-bokeh b1" />
-      <span className="purpose-bokeh b2" />
-      <span className="purpose-bokeh b3" />
-      <span className="purpose-bokeh b4" />
-      {floating.map(({ Icon, label, x, y, d }) => (
-        <span
-          key={label}
-          className="purpose-tile"
-          style={{ left: `${x}%`, top: `${y}%`, animationDelay: `-${d}s` }}
-        >
-          <Icon size={18} strokeWidth={1.8} />
-        </span>
-      ))}
+      <div className="purpose-orbit purpose-orbit-outer" />
+      <div className="purpose-orbit purpose-orbit-middle" />
+      <div className="purpose-orbit purpose-orbit-inner" />
       <div className="purpose-core">
         <span className="brand-symbol-mark" />
       </div>
+      <span className="purpose-star" />
     </div>
   );
 }
