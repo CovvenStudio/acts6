@@ -2,10 +2,16 @@ import { useState, type FormEvent } from "react";
 import { Plus, Search, Pencil, CheckCircle2, Clock, Send, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Avatar, Empty, Modal, Field, Submit, PhoneInput } from "./junta-common";
+import { Avatar, Empty, Modal, Field, Submit, PhoneInput, LevelTag } from "./junta-common";
 import { saveMember, saveService, saveFunction } from "@/lib/junta.functions";
 import { toast } from "sonner";
-import { localDate, type Member, type Service } from "@/lib/junta-types";
+import {
+  levelLabel,
+  localDate,
+  type Member,
+  type MemberLevel,
+  type Service,
+} from "@/lib/junta-types";
 import { whatsappNumber } from "@/lib/phone";
 function invite(m: Member) {
   const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no acts6, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
@@ -42,6 +48,7 @@ export function Members() {
       email: String(f.get("email")).toLowerCase().trim() || null,
       phone: String(f.get("phone")),
       active: f.get("active") === "on",
+      level: (f.get("level") === "trainee" ? "trainee" : "oficial") as MemberLevel,
       monthly_limit: Number(f.get("limit")) || null,
       function_ids: f.getAll("function").map(String),
       linked_member_id: String(f.get("linked")) || null,
@@ -143,6 +150,7 @@ export function Members() {
                   <span className="min-w-0">
                     <strong>
                       {m.name}
+                      <LevelTag level={m.level} />
                       {!m.active && <span className="mem-inactive">Inativo</span>}
                     </strong>
                     <small className="mem-email">{m.email ?? "Sem e-mail"}</small>
@@ -222,6 +230,22 @@ export function Members() {
           <Field label="Nome completo">
             <input name="name" required minLength={2} defaultValue={editing?.name} />
           </Field>
+          <div className="field">
+            Nível
+            <div className="level-choice" role="radiogroup" aria-label="Nível">
+              {(["oficial", "trainee"] as const).map((l) => (
+                <label key={l}>
+                  <input
+                    type="radio"
+                    name="level"
+                    value={l}
+                    defaultChecked={(editing?.level ?? "oficial") === l}
+                  />
+                  <span>{levelLabel[l]}</span>
+                </label>
+              ))}
+            </div>
+          </div>
           <Field label="E-mail (opcional)">
             <input name="email" type="email" defaultValue={editing?.email ?? ""} />
             <span className="help-text font-normal">

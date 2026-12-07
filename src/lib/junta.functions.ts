@@ -135,6 +135,7 @@ export const getJunta = createServerFn({ method: "GET" })
       },
       members: all(members).map((m) => ({
         ...m,
+        level: m.level ?? "oficial",
         photo_url: m.photo_url ?? (m.user_id ? (photos.get(m.user_id) ?? null) : null),
       })),
       functions: all(functions),
@@ -156,6 +157,7 @@ const memberSchema = z.object({
   email: z.email().nullable(),
   phone: z.string(),
   active: z.boolean(),
+  level: z.enum(["oficial", "trainee"]),
   monthly_limit: z.number().int().positive().nullable(),
   function_ids: z.array(uuid),
   linked_member_id: uuid.nullable(),

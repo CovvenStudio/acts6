@@ -29,6 +29,7 @@ const members: Member[] = names.map((name, i) => ({
   phone: "",
   photo_url: null,
   active: true,
+  level: i >= 4 ? "trainee" : "oficial",
   monthly_limit: null,
   function_ids: [diacono!.id],
   linked_member_id: null,

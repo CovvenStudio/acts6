@@ -3,6 +3,7 @@ import { BadgeCheck, BookOpen, DoorOpen, HandHeart, Inbox, UtensilsCrossed } fro
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PHONE_PREFIX, groupDigits, localDigits, storedPhone } from "@/lib/phone";
+import { levelLabel, type MemberLevel } from "@/lib/junta-types";
 export function Brand() {
   return (
     <div className="brand">
@@ -84,6 +85,16 @@ export function DutyLabel({ names }: { names: string[] }) {
       {names.join(", ")}
     </span>
   );
+}
+/** "Oficial" or "Trainee" next to a name; `short` shows just "T" for trainees (tight spaces). */
+export function LevelTag({ level, short = false }: { level: MemberLevel; short?: boolean }) {
+  if (short)
+    return level === "trainee" ? (
+      <span className="level-tag trainee short" title="Trainee">
+        T
+      </span>
+    ) : null;
+  return <span className={`level-tag ${level}`}>{levelLabel[level]}</span>;
 }
 /** Phone field with a fixed +351 prefix; submits the full number under `name`. */
 export function PhoneInput({

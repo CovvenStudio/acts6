@@ -2891,10 +2891,9 @@ option {
 }
 .mem-row {
   display: grid;
-  grid-template-columns: minmax(220px, 2.2fr) minmax(100px, 1fr) minmax(130px, 1fr) minmax(
-      110px,
-      0.8fr
-    ) minmax(130px, 1fr) 40px;
+  grid-template-columns:
+    minmax(220px, 2.2fr) minmax(100px, 1fr) minmax(130px, 1fr) minmax(110px, 0.8fr)
+    minmax(130px, 1fr) 40px;
   align-items: center;
   gap: 16px;
   padding: 10px 12px 10px 16px;
@@ -2978,4 +2977,57 @@ option {
   .mem-row > span.mem-access::before {
     content: none;
   }
+}
+/* Oficial / Trainee */
+.level-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+.level-tag.trainee {
+  background: #fff3e2;
+  color: #a35a00;
+}
+.level-tag.short {
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.level-choice {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--secondary);
+  width: max-content;
+}
+.level-choice label {
+  cursor: pointer;
+}
+.level-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.level-choice span {
+  display: block;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.level-choice input:checked + span {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px #0000001a;
+}
+.level-choice input:focus-visible + span {
+  outline: 2px solid var(--highlight);
 }

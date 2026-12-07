@@ -11,6 +11,8 @@ export interface Profile {
   photo_url: string | null;
   created_at: string;
 }
+export type MemberLevel = "oficial" | "trainee";
+export const levelLabel: Record<MemberLevel, string> = { oficial: "Oficial", trainee: "Trainee" };
 export interface Member {
   id: string;
   user_id: string | null;
@@ -20,6 +22,8 @@ export interface Member {
   phone: string;
   photo_url: string | null;
   active: boolean;
+  /** Oficial (ordained) or Trainee (still in preparation). */
+  level: MemberLevel;
   monthly_limit: number | null;
   function_ids: string[];
   linked_member_id: string | null;

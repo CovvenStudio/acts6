@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Bell, CalendarX, CheckCheck, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Avatar, Tag, Empty, Field, PhoneInput } from "./junta-common";
+import { Avatar, Tag, Empty, Field, PhoneInput, LevelTag } from "./junta-common";
 import { dateLabel, localDate } from "@/lib/junta-types";
 import { findMe } from "@/lib/junta-types";
 import { saveProfile, readNotifications } from "@/lib/junta.functions";
@@ -54,6 +54,7 @@ export function Profile() {
                   {f.name}
                 </Tag>
               ))}
+            {me && <LevelTag level={me.level} />}
           </div>
         </div>
       </div>

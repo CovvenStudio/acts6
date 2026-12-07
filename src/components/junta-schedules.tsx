@@ -26,7 +26,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
-import { Avatar, Tag, Empty, Modal, Field, Submit, DutyIcon, DutyLabel } from "./junta-common";
+import {
+  Avatar,
+  Tag,
+  Empty,
+  Modal,
+  Field,
+  Submit,
+  DutyIcon,
+  DutyLabel,
+  LevelTag,
+} from "./junta-common";
 import {
   dateLabel,
   monthLabel,
@@ -1200,6 +1210,7 @@ function Person({
     <span className={`cal-person ${me ? "me" : ""}`}>
       <Avatar name={member.name} variant={index} photo={member.photo_url} />
       <span className="cal-person-name">{me ? "Você" : member.name.trim().split(" ")[0]}</span>
+      <LevelTag level={member.level} short />
       {duties.map((d) => (
         <span key={d.id} className="cal-person-duty" title={d.name}>
           <DutyIcon name={d.name} size={13} />
@@ -1341,6 +1352,7 @@ function EventBody({
                 <div className="day-person">
                   <strong className={a.member_id === myId ? "me" : ""}>
                     {member?.name ?? "Vaga em aberto"}
+                    {member && <LevelTag level={member.level} />}
                     {a.member_id === myId && <em>você</em>}
                   </strong>
                   {duties.length > 0 && (
