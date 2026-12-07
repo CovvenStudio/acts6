@@ -11,7 +11,8 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   // Own Node.js server (MongoDB + Google login), not Cloudflare Workers.
-  nitro: { preset: "node-server" },
+  // On Vercel (which sets VERCEL=1 while building) it becomes Vercel Functions.
+  nitro: { preset: process.env["VERCEL"] ? "vercel" : "node-server" },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
