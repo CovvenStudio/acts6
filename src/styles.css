@@ -117,21 +117,21 @@
   gap: 7px;
   align-items: flex-start;
 }
-/* mesa6 identity: the PNGs are used as masks so the mark takes the text color. */
+/* diakon6 identity: the PNGs are used as masks so the mark takes the text color. */
 .brand-wordmark,
 .brand-symbol-mark {
   display: block;
   background: currentColor;
-  mask: url("/brand/mesa6-wordmark.png") left center / contain no-repeat;
+  mask: url("/brand/diakon6-wordmark.png") left center / contain no-repeat;
 }
 .brand-wordmark {
-  width: 110px;
+  width: 150px;
   height: 28px;
 }
 .brand-symbol-mark {
   width: 34%;
   aspect-ratio: 220 / 291;
-  mask-image: url("/brand/mesa6-symbol.png");
+  mask-image: url("/brand/diakon6-symbol.png");
   mask-position: center;
 }
 .brand-symbol {
@@ -2400,8 +2400,8 @@ option {
   padding: 4px 0 8px;
 }
 .sidebar .brand-wordmark {
-  width: 120px;
-  height: 30px;
+  width: 152px;
+  height: 28px;
   mask-position: center;
 }
 
@@ -2411,7 +2411,7 @@ option {
   background: var(--secondary);
 }
 
-/* Sign-in page: the mesa6 symbol in soft orbits (restored) */
+/* Sign-in page: the diakon6 symbol in soft orbits (restored) */
 .auth-story {
   background: radial-gradient(ellipse at 60% 37%, #293345 0, transparent 60%), #11141b;
 }
@@ -3655,13 +3655,12 @@ option {
   }
 }
 
-/* Início: the mesa6 symbol in soft orbits behind "Seu próximo serviço", as on the sign-in page */
+/* Início: the diakon6 symbol in soft orbits behind "Seu próximo serviço", as on the sign-in page */
 .next-duty {
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(circle at calc(100% - 420px) 50%, #2b3548 0, transparent 300px),
-    #14171e;
+    radial-gradient(circle at calc(100% - 420px) 50%, #2b3548 0, transparent 300px), #14171e;
 }
 .next-duty::before,
 .next-duty::after {
@@ -3676,7 +3675,7 @@ option {
   width: 132px;
   aspect-ratio: 220 / 291;
   background: linear-gradient(160deg, #d5e2ff3d, #d5e2ff14);
-  mask: url("/brand/mesa6-symbol.png") center / contain no-repeat;
+  mask: url("/brand/diakon6-symbol.png") center / contain no-repeat;
   transform: translateY(-50%) rotate(-12deg);
 }
 .next-duty::after {
