@@ -2552,3 +2552,38 @@ option {
     display: none;
   }
 }
+/* Phone with a fixed country prefix */
+.phone-input {
+  display: flex;
+  align-items: stretch;
+  height: 44px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.phone-input:focus-within {
+  border-color: var(--highlight);
+  box-shadow: 0 0 0 3px #4278f51f;
+}
+.phone-prefix {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--secondary);
+  border-right: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.field .phone-input input {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.field .phone-input input:focus {
+  outline: none;
+  box-shadow: none;
+}

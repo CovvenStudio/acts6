@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Bell, CalendarX, CheckCheck, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Avatar, Tag, Empty, Field } from "./junta-common";
+import { Avatar, Tag, Empty, Field, PhoneInput } from "./junta-common";
 import { dateLabel, localDate } from "@/lib/junta-types";
 import { findMe } from "@/lib/junta-types";
 import { saveProfile, readNotifications } from "@/lib/junta.functions";
@@ -63,12 +63,7 @@ export function Profile() {
           <input name="name" required minLength={2} defaultValue={data.profile.name} />
         </Field>
         <Field label="Telefone / WhatsApp">
-          <input
-            name="phone"
-            type="tel"
-            defaultValue={data.profile.phone}
-            placeholder="(11) 99999-9999"
-          />
+          <PhoneInput name="phone" defaultValue={data.profile.phone} />
         </Field>
         <Button disabled={busy}>{busy ? "Salvando…" : "Salvar perfil"}</Button>
       </form>

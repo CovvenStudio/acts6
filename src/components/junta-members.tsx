@@ -2,19 +2,16 @@ import { useState, type FormEvent } from "react";
 import { Plus, Search, Mail, Pencil, Users, Church } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Avatar, Tag, Empty, Modal, Field, Submit } from "./junta-common";
+import { Avatar, Tag, Empty, Modal, Field, Submit, PhoneInput } from "./junta-common";
 import { saveMember, saveService, saveFunction } from "@/lib/junta.functions";
 import { toast } from "sonner";
 import type { Member, Service } from "@/lib/junta-types";
+import { whatsappNumber } from "@/lib/phone";
 function invite(m: Member) {
   const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no acts6, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
-  const phone = m.phone.replace(/\D/g, "");
+  const phone = whatsappNumber(m.phone);
   if (phone) {
-    window.open(
-      `https://wa.me/${phone.length <= 11 ? "55" + phone : phone}?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener",
-    );
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     return;
   }
   void navigator.clipboard.writeText(text).then(
@@ -194,7 +191,7 @@ export function Members() {
             </span>
           </Field>
           <Field label="Telefone / WhatsApp">
-            <input name="phone" type="tel" defaultValue={editing?.phone} />
+            <PhoneInput name="phone" defaultValue={editing?.phone} />
           </Field>
           <Field label="Limite de escalas por mês (opcional)">
             <input name="limit" type="number" min="1" defaultValue={editing?.monthly_limit ?? ""} />

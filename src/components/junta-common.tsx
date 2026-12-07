@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, DoorOpen, Inbox, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { PHONE_PREFIX, groupDigits, localDigits, storedPhone } from "@/lib/phone";
 export function Brand() {
   return (
     <div className="brand">
@@ -65,6 +66,32 @@ export function DutyLabel({ names }: { names: string[] }) {
       <DutyIcon name={names.join(" ")} />
       {names.join(", ")}
     </span>
+  );
+}
+/** Phone field with a fixed +351 prefix; submits the full number under `name`. */
+export function PhoneInput({
+  name,
+  defaultValue,
+}: {
+  name: string;
+  defaultValue?: string | null | undefined;
+}) {
+  const [digits, setDigits] = useState(() => localDigits(defaultValue));
+  return (
+    <div className="phone-input">
+      <span className="phone-prefix">{PHONE_PREFIX}</span>
+      <input
+        type="tel"
+        inputMode="numeric"
+        autoComplete="tel-national"
+        placeholder="912 345 678"
+        value={groupDigits(digits)}
+        onChange={(e) => setDigits(e.target.value.replace(/\D/g, "").slice(0, 9))}
+        pattern="\d{3} \d{3} \d{3}"
+        title="9 dígitos, ex.: 912 345 678"
+      />
+      <input type="hidden" name={name} value={storedPhone(digits)} />
+    </div>
   );
 }
 export function Tag({ children, tone = "" }: { children: ReactNode; tone?: string }) {
