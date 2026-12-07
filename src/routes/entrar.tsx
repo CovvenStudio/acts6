@@ -1,7 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
+import { CalendarDays, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Avatar, Brand, DutyLabel } from "@/components/junta-common";
+import { Brand } from "@/components/junta-common";
 import { getSession } from "@/lib/junta.functions";
 import { pageHead } from "@/lib/metadata";
 
@@ -51,14 +52,19 @@ function SignIn() {
     <div className="auth-layout">
       <section className="auth-story" aria-label="acts6">
         <Brand />
-        <SchedulePreview />
+        <PurposeVisual />
         <div className="auth-story-copy">
+          <div className="eyebrow">Juntos no mesmo propósito</div>
           <h2>
-            Quem serve em cada culto,
+            O cuidado nos une.
             <br />
-            <span>sem precisar de planilha</span>
+            <span>O propósito nos move.</span>
           </h2>
-          <p>Escalas, membros e manutenções em um só lugar</p>
+          <p>Um espaço para organizar o serviço e cuidar de quem faz parte da nossa comunidade.</p>
+        </div>
+        <div className="auth-story-footer">
+          <span>ACTS6</span>
+          <span>Feito para servir.</span>
         </div>
       </section>
       <div className="auth-box">
@@ -66,8 +72,12 @@ function SignIn() {
           <Brand />
         </div>
         <div className="auth-form">
-          <h1>Entrar no acts6</h1>
-          <p>Use a conta Google do e-mail cadastrado para você.</p>
+          <div className="page-eyebrow">Seu espaço de cuidado</div>
+          <h1>Bom ter você aqui.</h1>
+          <p>
+            Tudo pronto para servir juntos. Entre na sua conta para acompanhar a vida da nossa
+            igreja.
+          </p>
           <Button asChild size="lg" variant="outline" className="google-signin w-full h-12">
             <a href="/api/auth/google">
               <GoogleIcon />
@@ -85,56 +95,39 @@ function SignIn() {
               )}
             </div>
           )}
+          <p className="auth-access-note">Acesso para membros cadastrados.</p>
+          <div className="auth-features">
+            <span>
+              <CalendarDays />
+              Escalas
+            </span>
+            <span>
+              <Users />
+              Membros
+            </span>
+            <span>
+              <Wrench />
+              Cuidados
+            </span>
+          </div>
         </div>
+        <p className="auth-footer">Cuidar. Servir. Caminhar juntos.</p>
       </div>
     </div>
   );
 }
 
-/** A static example of one Sunday in the escala: shows what the app does before signing in. */
-function SchedulePreview() {
-  const events = [
-    {
-      name: "Culto de Adoração",
-      time: "10:00",
-      tone: "tone-0",
-      people: [
-        { name: "Gabriel Oliveira", duty: "Oração do ofertório" },
-        { name: "Paulo Ferreira", duty: null },
-      ],
-    },
-    {
-      name: "Reunião de Oração",
-      time: "18:00",
-      tone: "tone-1",
-      people: [{ name: "Lucas Ribeiro", duty: "Devocional" }],
-    },
-  ];
+/** The acts6 symbol inside soft orbits: the visual of the sign-in page. */
+function PurposeVisual() {
   return (
-    <div className="auth-preview" aria-hidden="true">
-      <div className="auth-preview-head">
-        <span>Domingo</span>
-        <strong>13 de dezembro</strong>
+    <div className="purpose-visual" aria-hidden="true">
+      <div className="purpose-orbit purpose-orbit-outer" />
+      <div className="purpose-orbit purpose-orbit-middle" />
+      <div className="purpose-orbit purpose-orbit-inner" />
+      <div className="purpose-core">
+        <span className="brand-symbol-mark" />
       </div>
-      {events.map((e) => (
-        <div className={`auth-preview-event ${e.tone}`} key={e.name}>
-          <div className="auth-preview-title">
-            <strong>{e.name}</strong>
-            <span>{e.time}</span>
-          </div>
-          {e.people.map((p, i) => (
-            <div className="auth-preview-person" key={p.name}>
-              <Avatar name={p.name} variant={i} />
-              <span>{p.name}</span>
-              {p.duty && (
-                <small>
-                  <DutyLabel names={[p.duty]} />
-                </small>
-              )}
-            </div>
-          ))}
-        </div>
-      ))}
+      <span className="purpose-star" />
     </div>
   );
 }
