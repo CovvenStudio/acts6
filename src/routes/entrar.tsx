@@ -18,7 +18,7 @@ export const Route = createFileRoute("/entrar")({
   beforeLoad: async () => {
     if (await getSession()) throw redirect({ to: "/inicio" });
   },
-  head: () => pageHead("Entrar", "Acesse a Junta Diaconal com sua conta Google."),
+  head: () => pageHead("Entrar", "Acesse o acts6 com sua conta Google."),
   component: SignIn,
 });
 
@@ -49,7 +49,7 @@ function SignIn() {
   const { erro, email } = Route.useSearch();
   return (
     <div className="auth-layout">
-      <section className="auth-story" aria-label="Junta Diaconal">
+      <section className="auth-story" aria-label="acts6">
         <Brand />
         <SchedulePreview />
         <div className="auth-story-copy">
@@ -58,7 +58,7 @@ function SignIn() {
             <br />
             <span>sem precisar de planilha</span>
           </h2>
-          <p>Escalas, membros e manutenções da Junta Diaconal em um só lugar</p>
+          <p>Escalas, membros e manutenções em um só lugar</p>
         </div>
       </section>
       <div className="auth-box">
@@ -67,7 +67,7 @@ function SignIn() {
         </div>
         <div className="auth-form">
           <h1>Entrar no acts6</h1>
-          <p>Use a conta Google do e-mail que a Junta cadastrou para você.</p>
+          <p>Use a conta Google do e-mail cadastrado para você.</p>
           <Button asChild size="lg" variant="outline" className="google-signin w-full h-12">
             <a href="/api/auth/google">
               <GoogleIcon />

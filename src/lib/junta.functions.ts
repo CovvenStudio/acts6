@@ -110,6 +110,17 @@ export const getJunta = createServerFn({ method: "GET" })
       db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
       db.swaps.find().sort({ created_at: -1 }).toArray(),
     ]);
+    // Members who signed in with Google show their Google photo.
+    const photos = new Map(
+      (
+        await db.users
+          .find(
+            { _id: { $in: members.flatMap((m) => (m.user_id ? [m.user_id] : [])) } },
+            { projection: { photo_url: 1 } },
+          )
+          .toArray()
+      ).map((u) => [u._id, u.photo_url]),
+    );
     return {
       userId: user._id,
       admin,
@@ -122,7 +133,10 @@ export const getJunta = createServerFn({ method: "GET" })
         photo_url: user.photo_url,
         created_at: user.created_at,
       },
-      members: all(members),
+      members: all(members).map((m) => ({
+        ...m,
+        photo_url: m.photo_url ?? (m.user_id ? (photos.get(m.user_id) ?? null) : null),
+      })),
       functions: all(functions),
       services: all(services).map(withServiceDefaults),
       schedules: all(schedules),

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, DoorOpen, Inbox, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -9,7 +9,28 @@ export function Brand() {
     </div>
   );
 }
-export function Avatar({ name, variant = 0 }: { name: string; variant?: number }) {
+/** The person's Google photo when there is one, otherwise their initials. */
+export function Avatar({
+  name,
+  variant = 0,
+  photo = null,
+}: {
+  name: string;
+  variant?: number;
+  photo?: string | null | undefined;
+}) {
+  const [broken, setBroken] = useState(false);
+  if (photo && !broken)
+    return (
+      <img
+        className="avatar avatar-photo"
+        src={photo}
+        alt=""
+        title={name}
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+      />
+    );
   return (
     <span
       className={`avatar ${variant % 3 === 1 ? "blue" : variant % 3 === 2 ? "amber" : ""}`}

@@ -38,7 +38,7 @@ export function Profile() {
     <div className="profile-layout">
       <h1 className="welcome-heading">Meu perfil</h1>
       <div className="profile-title">
-        <Avatar name={data.profile.name || "Membro"} />
+        <Avatar name={data.profile.name || "Membro"} photo={data.profile.photo_url} />
         <div>
           <h2 className="text-lg font-bold">{data.profile.name}</h2>
           <div className="meta-line mt-1">

@@ -132,7 +132,7 @@ export function Shell({ children }: { children: ReactNode }) {
               aria-label="Meu perfil"
               className="topbar-user no-underline text-foreground"
             >
-              <Avatar name={data.profile.name || "Membro"} />
+              <Avatar name={data.profile.name || "Membro"} photo={data.profile.photo_url} />
               <div>
                 <strong className="text-sm">{data.profile.name}</strong>
                 <small>{data.admin ? "Administrador" : "Membro"}</small>

@@ -300,6 +300,7 @@ export function Dashboard() {
                       <Avatar
                         key={a.id}
                         name={data.members.find((m) => m.id === a.member_id)?.name ?? "Vaga"}
+                        photo={data.members.find((m) => m.id === a.member_id)?.photo_url}
                         variant={i}
                       />
                     ))}

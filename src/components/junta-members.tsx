@@ -127,7 +127,7 @@ export function Members() {
         {members.map((m, i) => (
           <article className="member-card" key={m.id}>
             <div className="member-card-top">
-              <Avatar name={m.name} variant={i} />
+              <Avatar name={m.name} variant={i} photo={m.photo_url} />
               <div>
                 <h3>{m.name}</h3>
                 <Tag tone={m.active ? "" : "neutral"}>{m.active ? "Ativo" : "Inativo"}</Tag>

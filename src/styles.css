@@ -2457,3 +2457,19 @@ option {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+/* Logo centred in the sidebar */
+.sidebar .brand {
+  align-items: center;
+  padding: 4px 0 8px;
+}
+.sidebar .brand-wordmark {
+  width: 104px;
+  height: 30px;
+  mask-position: center;
+}
+
+.avatar-photo {
+  object-fit: cover;
+  padding: 0;
+  background: var(--secondary);
+}

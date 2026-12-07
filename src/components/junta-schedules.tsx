@@ -603,7 +603,7 @@ export function Schedules() {
                 <div className="assignment-row" key={a.id}>
                   <div className="assigned-name">
                     {m ? (
-                      <Avatar name={m.name} variant={i} />
+                      <Avatar name={m.name} variant={i} photo={m.photo_url} />
                     ) : (
                       <span className="alert-symbol danger">
                         <TriangleAlert size={16} />
@@ -1062,7 +1062,7 @@ function Person({
   const me = a.member_id === myId;
   return (
     <span className={`cal-person ${me ? "me" : ""}`}>
-      <Avatar name={member.name} variant={index} />
+      <Avatar name={member.name} variant={index} photo={member.photo_url} />
       <span className="cal-person-name">{me ? "Você" : member.name.trim().split(" ")[0]}</span>
       {duties.map((d) => (
         <span key={d.id} className="cal-person-duty" title={d.name}>
@@ -1196,7 +1196,7 @@ function EventBody({
             return (
               <li key={a.id} className={member ? "" : "open"}>
                 {member ? (
-                  <Avatar name={member.name} variant={i} />
+                  <Avatar name={member.name} variant={i} photo={member.photo_url} />
                 ) : (
                   <span className="day-open-icon">
                     <TriangleAlert size={15} />
