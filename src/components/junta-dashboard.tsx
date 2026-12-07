@@ -15,6 +15,7 @@ import { findMe } from "@/lib/junta-types";
 import { Avatar, Tag, Empty, DutyLabel } from "./junta-common";
 import { dateLabel, localDate } from "@/lib/junta-types";
 import { Link } from "@tanstack/react-router";
+import { MyVisits } from "./junta-visits";
 export function Dashboard() {
   const { data, setOpenAvailability, setOpenMaintenance } = useJunta();
   const now = localDate(),
@@ -338,6 +339,7 @@ export function Dashboard() {
           ) : (
             <Empty title="Aguardando a próxima escala">A equipe aparece depois da publicação</Empty>
           )}
+          <MyVisits />
         </section>
       </div>
     </>

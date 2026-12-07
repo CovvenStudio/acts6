@@ -26,6 +26,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
+import { VisitDetails, VisitEvent } from "./junta-visits";
+import { monthVisits, type Visit } from "@/lib/junta-types";
 import {
   Avatar,
   Tag,
@@ -897,13 +899,15 @@ function EventsView({
   const occurrences = useOccurrences(month, items);
   const tone = useTones();
   const [open, setOpen] = useState<Occurrence | null>(null);
+  const visits = monthVisits(data.visits, month);
+  const [visit, setVisit] = useState<Visit | null>(null);
   const current =
     open && occurrences.find((o) => o.date === open.date && o.service.id === open.service.id);
   const services = [...data.services]
     .filter((s) => occurrences.some((o) => o.service.id === s.id))
     .sort((a, b) => (a.weekday ?? 7) - (b.weekday ?? 7) || a.time.localeCompare(b.time));
 
-  if (!services.length)
+  if (!services.length && !visits.length)
     return <Empty title="Nenhum culto ou evento neste mês">Cadastre-os em “Eventos”.</Empty>;
 
   return (
@@ -970,7 +974,25 @@ function EventsView({
             </section>
           );
         })}
+        {visits.length > 0 && (
+          <section className="ev-group visit-group">
+            <header className="ev-head">
+              <span className="ev-dot" aria-hidden="true" />
+              <h3>Visitas</h3>
+              <span className="ev-when">Agendadas pelos diáconos</span>
+              <span className="ev-count">
+                {visits.length} {visits.length === 1 ? "visita" : "visitas"}
+              </span>
+            </header>
+            <div className="ev-dates">
+              {visits.map((v) => (
+                <VisitEvent key={v.id} v={v} className="cal-event" showDate onOpen={setVisit} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
+      {visit && <VisitDetails visit={visit} onClose={() => setVisit(null)} />}
       {current && (
         <Modal
           title={current.service.name}
@@ -1013,6 +1035,8 @@ function MonthCalendar({
   const occurrences = useOccurrences(month, items);
   const tone = useTones();
   const [open, setOpen] = useState<Occurrence | null>(null);
+  const visits = monthVisits(data.visits, month);
+  const [visit, setVisit] = useState<Visit | null>(null);
   const [y, m] = month.split("-").map(Number);
   const first = new Date(y ?? 2026, (m ?? 1) - 1, 1).getDay();
   const daysInMonth = new Date(y ?? 2026, m ?? 1, 0).getDate();
@@ -1023,7 +1047,11 @@ function MonthCalendar({
       .split(" ")[0];
 
   // Weekdays with events get a little more room so names are not cut off.
-  const busyDays = new Set(occurrences.map((o) => (first + Number(o.date.slice(8)) - 1) % 7));
+  const busyDays = new Set(
+    [...occurrences.map((o) => o.date), ...visits.map((v) => v.date ?? "")].map(
+      (date) => (first + Number(date.slice(8)) - 1) % 7,
+    ),
+  );
   const columns = {
     gridTemplateColumns: weekdays
       .map((_, i) => (busyDays.has(i) ? "minmax(0, 1.4fr)" : "minmax(0, 1fr)"))
@@ -1039,6 +1067,7 @@ function MonthCalendar({
     return {
       w,
       list: occurrences.filter((o) => weekOf(o.date) === w),
+      visits: visits.filter((v) => v.date && weekOf(v.date) === w),
       label: startDay === endDay ? `${startDay} ${short}` : `${startDay}–${endDay} ${short}`,
       current: today.startsWith(month) && weekOf(today) === w,
     };
@@ -1110,6 +1139,11 @@ function MonthCalendar({
                     </button>
                   );
                 })}
+                {visits
+                  .filter((v) => v.date === date)
+                  .map((v) => (
+                    <VisitEvent key={v.id} v={v} className="cal-event" onOpen={setVisit} />
+                  ))}
               </div>
             );
           })}
@@ -1118,8 +1152,8 @@ function MonthCalendar({
 
       <div className="board-mobile">
         {weeks
-          .filter((wk) => wk.list.length)
-          .map(({ w, list, label, current: isNow }) => (
+          .filter((wk) => wk.list.length || wk.visits.length)
+          .map(({ w, list, visits: weekVisits, label, current: isNow }) => (
             <section key={w} className={`board-card ${isNow ? "current" : ""}`}>
               <h3>
                 {label}
@@ -1163,9 +1197,19 @@ function MonthCalendar({
                   </span>
                 </button>
               ))}
+              {weekVisits.map((v) => (
+                <VisitEvent
+                  key={v.id}
+                  v={v}
+                  className="board-card-row"
+                  showDate
+                  onOpen={setVisit}
+                />
+              ))}
             </section>
           ))}
       </div>
+      {visit && <VisitDetails visit={visit} onClose={() => setVisit(null)} />}
 
       {current && (
         <Modal

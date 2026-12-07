@@ -126,6 +126,55 @@ export interface SwapRequest {
 }
 
 export type PageName = "inicio" | "escalas" | "manutencoes" | "membros" | "cultos" | "perfil";
+/** A family the Junta wants to visit. */
+export interface Family {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  notes: string;
+  created_at: string;
+}
+/** pending: week and diáconos chosen; scheduled: they set the day; done: it happened. */
+export type VisitStatus = "pending" | "scheduled" | "done";
+export interface Visit {
+  id: string;
+  family_id: string;
+  /** Monday of the week the visit should happen (YYYY-MM-DD). */
+  week_start: string;
+  member_ids: string[];
+  status: VisitStatus;
+  date: string | null;
+  time: string | null;
+  notes: string;
+  created_at: string;
+}
+export const visitStatusLabel: Record<VisitStatus, string> = {
+  pending: "Pendente",
+  scheduled: "Agendada",
+  done: "Realizada",
+};
+
+/** Monday of the week that holds `date`. */
+export function weekStart(date: string) {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localDate(d);
+}
+export function addDays(date: string, n: number) {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return localDate(d);
+}
+/** "14–20 de dezembro" or "28 de dezembro – 3 de janeiro". */
+export function weekLabel(start: string) {
+  const end = addDays(start, 6);
+  const month = (d: string) => dateLabel(d, { month: "long" });
+  return month(start) === month(end)
+    ? `${Number(start.slice(8))}–${Number(end.slice(8))} de ${month(end)}`
+    : `${Number(start.slice(8))} de ${month(start)} – ${Number(end.slice(8))} de ${month(end)}`;
+}
+
 export interface JuntaData {
   userId: string;
   admin: boolean;
@@ -141,6 +190,8 @@ export interface JuntaData {
   assets: Asset[];
   notifications: Notification[];
   swaps: SwapRequest[];
+  families: Family[];
+  visits: Visit[];
 }
 export interface SessionUser {
   id: string;
@@ -177,4 +228,11 @@ export function findMe(
     data.members.find((m) => m.user_id === data.userId) ??
     data.members.find((m) => Boolean(email) && m.email?.toLowerCase() === email)
   );
+}
+
+/** Scheduled (or done) visits on a date in the given month, for the Escalas agenda. */
+export function monthVisits(visits: Visit[], month: string) {
+  return visits
+    .filter((v) => v.status !== "pending" && v.date?.startsWith(month))
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }

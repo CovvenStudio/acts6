@@ -1,5 +1,5 @@
 import type { JuntaData, Member } from "./junta-types";
-import { localDate } from "./junta-types";
+import { addDays, localDate, weekStart } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 import { generateSchedule } from "./scheduler";
 
@@ -38,6 +38,7 @@ const members: Member[] = names.map((name, i) => ({
 }));
 
 const month = localDate().slice(0, 7);
+const thisWeek = weekStart(localDate());
 const scheduleId = "demo-month";
 const assignments = generateSchedule({
   month,
@@ -164,4 +165,65 @@ export const demoData: JuntaData = {
     },
   ],
   swaps: [],
+  families: [
+    {
+      id: "family-1",
+      name: "Família Carvalho",
+      address: "Rua das Flores, 12, 2.º Esq., Lisboa",
+      phone: "+351 912 345 678",
+      notes: "Mudaram-se há pouco para o bairro.",
+      created_at: "2026-11-20T12:00:00Z",
+    },
+    {
+      id: "family-2",
+      name: "Família Mendes",
+      address: "Av. da Liberdade, 140, Lisboa",
+      phone: "+351 913 222 111",
+      notes: "",
+      created_at: "2026-11-21T12:00:00Z",
+    },
+    {
+      id: "family-3",
+      name: "Família Rocha",
+      address: "Rua do Sol, 5, Amadora",
+      phone: "+351 966 777 888",
+      notes: "Dona Helena está a recuperar de uma cirurgia.",
+      created_at: "2026-11-22T12:00:00Z",
+    },
+  ],
+  visits: [
+    {
+      id: "visit-1",
+      family_id: "family-1",
+      week_start: thisWeek,
+      member_ids: ["demo-0", "demo-1"],
+      status: "scheduled",
+      date: addDays(thisWeek, 3),
+      time: "19:30",
+      notes: "",
+      created_at: "2026-12-01T12:00:00Z",
+    },
+    {
+      id: "visit-2",
+      family_id: "family-3",
+      week_start: addDays(thisWeek, 7),
+      member_ids: ["demo-0", "demo-4"],
+      status: "pending",
+      date: null,
+      time: null,
+      notes: "Levar uma lembrança.",
+      created_at: "2026-12-02T12:00:00Z",
+    },
+    {
+      id: "visit-3",
+      family_id: "family-2",
+      week_start: addDays(thisWeek, -7),
+      member_ids: ["demo-2", "demo-3"],
+      status: "done",
+      date: addDays(thisWeek, -4),
+      time: "18:00",
+      notes: "",
+      created_at: "2026-11-25T12:00:00Z",
+    },
+  ],
 };

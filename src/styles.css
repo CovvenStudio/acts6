@@ -3031,3 +3031,284 @@ option {
 .level-choice input:focus-visible + span {
   outline: 2px solid var(--highlight);
 }
+
+/* Visitação: one visit / one family per row */
+.visit-row,
+.family-row {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 12px 12px 16px;
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+}
+.visit-row {
+  grid-template-columns:
+    minmax(180px, 1.6fr) minmax(170px, 1.1fr) minmax(200px, 1.6fr) 92px
+    minmax(150px, auto);
+}
+.family-row {
+  grid-template-columns:
+    minmax(170px, 1.2fr) minmax(200px, 1.8fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr)
+    minmax(150px, auto);
+}
+.mem-list > .visit-row:first-child,
+.mem-list > .family-row:first-child {
+  border-top: 0;
+}
+.visit-row:hover,
+.family-row:hover:not(.mem-head) {
+  background: #fafbfc;
+}
+.visit-row.mine {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.visit-row.done > span:not(.visit-actions) {
+  opacity: 0.6;
+}
+.visit-family {
+  min-width: 0;
+}
+.visit-family strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.visit-family small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.visit-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.visit-when svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.visit-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.visit-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.visit-person .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.visit-person.me {
+  font-weight: 600;
+}
+.visit-status {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.visit-status.pending {
+  background: #fff3e2;
+  color: #8a4b00;
+}
+.visit-status.scheduled {
+  background: #e7f6f1;
+  color: #0b6552;
+}
+.visit-status.done {
+  background: #eef1f5;
+  color: #3b4658;
+}
+.visit-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.visit-actions > button[title] {
+  color: var(--muted-foreground);
+}
+.visit-count {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.family-cell a,
+.visit-details a {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.family-cell a:hover,
+.visit-details a:hover {
+  text-decoration: underline;
+}
+.family-cell svg,
+.visit-details a svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.visit-pick {
+  max-height: 260px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.visit-pick .form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.visit-pick .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.visit-details {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px 16px;
+  font-size: 14px;
+}
+.visit-details dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  padding-top: 2px;
+}
+/* Visits in the Escalas agenda */
+.cal-event.visit,
+.board-card-row.visit,
+.visit-group {
+  --tone: #c2410c;
+  --tone-soft: #fff1e8;
+}
+.cal-event.visit .cal-event-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-event.visit .cal-event-title svg {
+  flex-shrink: 0;
+  color: var(--tone);
+}
+.cal-event.visit.done {
+  opacity: 0.6;
+}
+.visit-group .ev-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+}
+/* Início: my visits */
+.my-visit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.my-visit.pending {
+  border-left: 3px solid #e08a1e;
+}
+.my-visit.scheduled {
+  border-left: 3px solid #0f7a63;
+}
+.my-visit-body {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.my-visit-body strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.my-visit-body small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 850px) {
+  .visit-row,
+  .family-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px 16px;
+  }
+  .visit-row > .visit-family,
+  .family-row > .visit-family {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .visit-row > .visit-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .visit-row > .visit-when,
+  .visit-row > .visit-people,
+  .family-row > .family-cell {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+  .visit-row > .visit-actions,
+  .family-row > .visit-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .family-row > .visit-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+/* Bottom nav scrolls sideways when it has more items than fit */
+@media (max-width: 850px) {
+  .bottom-nav {
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+  }
+  .bottom-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .bottom-link {
+    flex: 1 0 64px;
+  }
+}
+.visit-group .cal-event {
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.visit-group .cal-event::before {
+  left: 6px;
+  top: 10px;
+  bottom: 10px;
+}

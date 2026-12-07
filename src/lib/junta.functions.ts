@@ -110,6 +110,10 @@ export const getJunta = createServerFn({ method: "GET" })
       db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
       db.swaps.find().sort({ created_at: -1 }).toArray(),
     ]);
+    const [families, visits] = await Promise.all([
+      db.families.find().sort({ name: 1 }).toArray(),
+      db.visits.find().sort({ week_start: 1 }).toArray(),
+    ]);
     // Members who signed in with Google show their Google photo.
     const photos = new Map(
       (
@@ -147,6 +151,8 @@ export const getJunta = createServerFn({ method: "GET" })
       assets: all(assets),
       notifications: all(notifications),
       swaps: all(swaps),
+      families: all(families),
+      visits: all(visits),
     } satisfies JuntaData;
   });
 
@@ -875,5 +881,142 @@ export const resolveSwap = createServerFn({ method: "POST" })
       data.approve ? "Troca aprovada" : "Troca recusada",
       data.approve ? "A escala foi atualizada." : "A escala original foi mantida.",
     );
+    return true;
+  });
+
+// ---- Visitação ----
+const familySchema = z.object({
+  id: uuid.optional(),
+  name: z.string().trim().min(2),
+  address: z.string().trim(),
+  phone: z.string(),
+  notes: z.string().max(500),
+});
+export const saveFamily = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(familySchema)
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { id, ...values } = data;
+    if (id) await context.db.families.updateOne({ _id: id }, { $set: values });
+    else await context.db.families.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+    return true;
+  });
+
+/** Deletes a family and the visits planned for it. */
+export const deleteFamily = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.visits.deleteMany({ family_id: data.id });
+    await context.db.families.deleteOne({ _id: data.id });
+    return true;
+  });
+
+async function userIdsOf(db: Collections, memberIds: string[]) {
+  const members = await db.members.find({ _id: { $in: memberIds } }).toArray();
+  return members.flatMap((m) => (m.user_id ? [m.user_id] : []));
+}
+
+/** Plans a visit: which week and which diáconos. It starts as Pendente. */
+export const saveVisit = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid.optional(),
+      family_id: uuid,
+      week_start: day,
+      member_ids: z.array(uuid).min(1, "Escolha pelo menos um diácono."),
+      notes: z.string().max(500),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const family = await db.families.findOne({ _id: data.family_id });
+    if (!family) throw new Error("Família não encontrada.");
+    const { id, ...values } = data;
+    if (id) {
+      const before = await db.visits.findOne({ _id: id });
+      if (!before) throw new Error("Visita não encontrada.");
+      await db.visits.updateOne({ _id: id }, { $set: values });
+      const added = values.member_ids.filter((m) => !before.member_ids.includes(m));
+      await notify(
+        db,
+        await userIdsOf(db, added),
+        "Nova visita para você",
+        `Visita à família ${family.name}. Combine o dia e agende no app.`,
+      );
+    } else {
+      await db.visits.insertOne({
+        _id: newId(),
+        ...values,
+        status: "pending",
+        date: null,
+        time: null,
+        created_at: nowIso(),
+      });
+      await notify(
+        db,
+        await userIdsOf(db, values.member_ids),
+        "Nova visita para você",
+        `Visita à família ${family.name}. Combine o dia e agende no app.`,
+      );
+    }
+    return true;
+  });
+
+/** Only an admin or one of the diáconos of the visit may schedule it or mark it done. */
+async function visitFor(
+  context: { db: Collections; user: { _id: string }; admin: boolean },
+  id: string,
+) {
+  const visit = await context.db.visits.findOne({ _id: id });
+  if (!visit) throw new Error("Visita não encontrada.");
+  if (!context.admin) {
+    const me = await context.db.members.findOne({ user_id: context.user._id });
+    if (!me || !visit.member_ids.includes(me._id))
+      throw new Error("Só os diáconos desta visita podem alterá-la.");
+  }
+  return visit;
+}
+
+export const scheduleVisit = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid, date: day, time: z.string().regex(/^\d{2}:\d{2}$/) }))
+  .handler(async ({ data, context }) => {
+    await visitFor(context, data.id);
+    await context.db.visits.updateOne(
+      { _id: data.id },
+      { $set: { status: "scheduled", date: data.date, time: data.time } },
+    );
+    return true;
+  });
+
+export const setVisitStatus = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid, status: z.enum(["pending", "done", "scheduled"]) }))
+  .handler(async ({ data, context }) => {
+    const visit = await visitFor(context, data.id);
+    if (data.status === "scheduled" && !visit.date) throw new Error("Defina o dia da visita.");
+    await context.db.visits.updateOne(
+      { _id: data.id },
+      {
+        $set:
+          data.status === "pending"
+            ? { status: "pending", date: null, time: null }
+            : { status: data.status },
+      },
+    );
+    return true;
+  });
+
+export const deleteVisit = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.visits.deleteOne({ _id: data.id });
     return true;
   });

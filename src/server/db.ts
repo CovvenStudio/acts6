@@ -11,6 +11,8 @@ import type {
   Maintenance,
   Notification,
   SwapRequest,
+  Family,
+  Visit,
   Role,
 } from "@/lib/junta-types";
 
@@ -72,6 +74,7 @@ async function ensureIndexes(db: Db) {
     db.collection("assignments").createIndex({ schedule_id: 1, date: 1 }),
     db.collection("unavailability").createIndex({ user_id: 1, date: 1 }, { unique: true }),
     db.collection("notifications").createIndex({ user_id: 1, created_at: -1 }),
+    db.collection("visits").createIndex({ week_start: 1 }),
   ]);
 }
 
@@ -91,6 +94,8 @@ export async function collections() {
     assets: c<Stored<Asset>>("assets"),
     notifications: c<Stored<Notification>>("notifications"),
     swaps: c<Stored<SwapRequest>>("swap_requests"),
+    families: c<Stored<Family>>("families"),
+    visits: c<Stored<Visit>>("visits"),
   };
 }
 export type Collections = Awaited<ReturnType<typeof collections>>;
