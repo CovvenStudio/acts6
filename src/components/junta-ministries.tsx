@@ -125,18 +125,23 @@ function ministryOrbit(
       const gaps = slots.filter((s) => !s.length).length;
       return {
         title: `${dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}${date === next ? " · próximo" : ""}`,
-        sub:
-          (m.roles.length
-            ? slots
-                .map((s, i) => `${slotLabel(m, i)}: ${s.length ? namesOf(data, s) : "vaga"}`)
-                .join(" · ")
-            : slots
-                .filter((s) => s.length)
-                .map((s) => namesOf(data, s))
-                .join(", ") || "Sem escala") +
-          (!m.roles.length && gaps && gaps < slots.length
-            ? ` · ${gaps} ${gaps === 1 ? "vaga" : "vagas"}`
-            : ""),
+        rows: m.roles.length
+          ? slots.map((s, i) => ({
+              label: slotLabel(m, i),
+              value: s.length ? namesOf(data, s) : "Vaga",
+              vacant: !s.length,
+              alert: s.some((id) => conflicts.get(date)?.has(id)),
+            }))
+          : undefined,
+        sub: m.roles.length
+          ? undefined
+          : (slots
+              .filter((s) => s.length)
+              .map((s) => namesOf(data, s))
+              .join(", ") || "Sem escala") +
+            (!m.roles.length && gaps && gaps < slots.length
+              ? ` · ${gaps} ${gaps === 1 ? "vaga" : "vagas"}`
+              : ""),
         tone: clash
           ? ("danger" as const)
           : gaps

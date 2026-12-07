@@ -6,6 +6,8 @@ export interface OrbitPoint {
   sub?: ReactNode;
   /** "mine" marks what the signed-in person serves in. */
   tone?: "danger" | "warn" | "info" | "mine" | undefined;
+  /** Label/value lines shown in full under the title (e.g. each role and who serves). */
+  rows?: { label: string; value: string; vacant?: boolean; alert?: boolean }[] | undefined;
   /** A small label at the end of the row, e.g. "Você". */
   tag?: string | undefined;
   onClick?: (() => void) | undefined;
@@ -138,6 +140,19 @@ export function OrbitStage({
                       {p.tag && <em className="orbit-tag">{p.tag}</em>}
                     </strong>
                     {p.sub && <small>{p.sub}</small>}
+                    {p.rows && (
+                      <span className="orbit-rows">
+                        {p.rows.map((r) => (
+                          <span
+                            key={r.label}
+                            className={r.vacant ? "vacant" : r.alert ? "alert" : ""}
+                          >
+                            <em>{r.label.replaceAll("/", "/\u200b")}</em>
+                            {r.value}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </button>
                 ) : (
                   <span>
@@ -146,6 +161,19 @@ export function OrbitStage({
                       {p.tag && <em className="orbit-tag">{p.tag}</em>}
                     </strong>
                     {p.sub && <small>{p.sub}</small>}
+                    {p.rows && (
+                      <span className="orbit-rows">
+                        {p.rows.map((r) => (
+                          <span
+                            key={r.label}
+                            className={r.vacant ? "vacant" : r.alert ? "alert" : ""}
+                          >
+                            <em>{r.label.replaceAll("/", "/\u200b")}</em>
+                            {r.value}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                 )}
               </li>

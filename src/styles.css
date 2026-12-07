@@ -5829,3 +5829,33 @@ body {
 .orbit-step.active .orbit-step-icon {
   opacity: 1;
 }
+/* Role lines (e.g. Mídia): each role and who serves, never cut */
+.orbit-rows {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 3px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.orbit-rows > span {
+  display: contents;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #eef1f6;
+}
+.orbit-rows em {
+  max-width: 150px;
+  font-style: normal;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #8f98a8;
+}
+.orbit-rows > span.vacant {
+  color: #f5b544;
+}
+.orbit-rows > span.alert {
+  color: #ff8a8a;
+}
