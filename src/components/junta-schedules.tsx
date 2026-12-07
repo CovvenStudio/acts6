@@ -14,6 +14,7 @@ import {
   Share2,
   Printer,
   CalendarDays,
+  Church,
   CalendarX,
   List,
   Repeat,
@@ -98,7 +99,7 @@ export function Schedules() {
   const { data, act } = useJunta();
   const today = localDate();
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [view, setView] = useState<"list" | "calendar">("calendar");
+  const [view, setView] = useState<"list" | "events" | "calendar">("calendar");
   const [onlyMine, setOnlyMine] = useState(false);
   const [editing, setEditing] = useState<Assignment | null>(null);
   const [swapping, setSwapping] = useState<Assignment | null>(null);
@@ -345,6 +346,15 @@ export function Schedules() {
             <Button
               variant="ghost"
               size="sm"
+              className={view === "events" ? "selected" : ""}
+              onClick={() => setView("events")}
+            >
+              <Church />
+              Eventos
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               className={view === "calendar" ? "selected" : ""}
               onClick={() => setView("calendar")}
             >
@@ -565,7 +575,16 @@ export function Schedules() {
         </>
       )}
 
-      {view === "calendar" ? (
+      {view === "events" ? (
+        <EventsView
+          month={month}
+          items={items}
+          myId={me?.id}
+          today={today}
+          hasSchedule={Boolean(schedule)}
+          onEdit={setEditing}
+        />
+      ) : view === "calendar" ? (
         <MonthCalendar
           month={month}
           items={items}
@@ -846,6 +865,123 @@ function useTones() {
         ) % 6
       }`;
   }, [data.services]);
+}
+
+/** One block per culto/evento with every date it has in the month, like the paper escala. */
+function EventsView({
+  month,
+  items,
+  myId,
+  today,
+  hasSchedule,
+  onEdit,
+}: {
+  month: string;
+  items: Assignment[];
+  myId: string | undefined;
+  today: string;
+  hasSchedule: boolean;
+  onEdit: (a: Assignment) => void;
+}) {
+  const { data } = useJunta();
+  const occurrences = useOccurrences(month, items);
+  const tone = useTones();
+  const [open, setOpen] = useState<Occurrence | null>(null);
+  const current =
+    open && occurrences.find((o) => o.date === open.date && o.service.id === open.service.id);
+  const services = [...data.services]
+    .filter((s) => occurrences.some((o) => o.service.id === s.id))
+    .sort((a, b) => (a.weekday ?? 7) - (b.weekday ?? 7) || a.time.localeCompare(b.time));
+
+  if (!services.length)
+    return <Empty title="Nenhum culto ou evento neste mês">Cadastre-os em “Cultos”.</Empty>;
+
+  return (
+    <>
+      <div className="ev-groups">
+        {services.map((service) => {
+          const list = occurrences.filter((o) => o.service.id === service.id);
+          const active = list.filter((o) => o.status !== "cancelled");
+          const done = active.filter((o) => o.status === "ok" || o.status === "none").length;
+          return (
+            <section key={service.id} className={`ev-group ${tone(service.id)}`}>
+              <header className="ev-head">
+                <span className="ev-dot" aria-hidden="true" />
+                <h3>{service.name}</h3>
+                <span className="ev-when">
+                  {recurrenceLabel(service)} · {service.time}
+                </span>
+                <span className="ev-count">
+                  {done} de {active.length} {active.length === 1 ? "completo" : "completos"}
+                </span>
+              </header>
+              <div className="ev-dates">
+                {list.map((o) => {
+                  const gaps = o.list.filter((a) => !a.member_id).length;
+                  const people = o.list.filter((a) => a.member_id);
+                  return (
+                    <button
+                      type="button"
+                      key={o.date}
+                      onClick={() => setOpen(o)}
+                      className={[
+                        "ev-date",
+                        o.status,
+                        o.date === today ? "today" : "",
+                        o.date < today ? "past" : "",
+                      ].join(" ")}
+                    >
+                      <span className="ev-date-label">
+                        <strong>{Number(o.date.slice(8))}</strong>
+                        {dateLabel(o.date, { weekday: "short" }).replace(".", "")}
+                      </span>
+                      {o.status === "cancelled" ? (
+                        <span className="cal-event-empty">Cancelado</span>
+                      ) : o.list.length ? (
+                        <span className="cal-event-people">
+                          {people.map((a) => (
+                            <Person key={a.id} a={a} service={o.service} myId={myId} />
+                          ))}
+                          {gaps > 0 && (
+                            <span className="cal-event-gap">
+                              {gaps} vaga{gaps > 1 ? "s" : ""}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="cal-event-empty">
+                          {o.status === "none" ? "Sem equipe" : "Sem escala"}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      {current && (
+        <Modal
+          title={current.service.name}
+          description={`${dateLabel(current.date, { weekday: "long", day: "numeric", month: "long" })} · ${current.service.time}`}
+          open
+          onClose={() => setOpen(null)}
+        >
+          <EventBody
+            o={current}
+            myId={myId}
+            hasSchedule={hasSchedule}
+            hideTitle
+            onEdit={(a) => {
+              setOpen(null);
+              onEdit(a);
+            }}
+          />
+        </Modal>
+      )}
+    </>
+  );
 }
 
 function MonthCalendar({

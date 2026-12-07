@@ -2587,3 +2587,112 @@ option {
   outline: none;
   box-shadow: none;
 }
+/* Escalas por evento: one block per culto, its dates side by side */
+.ev-groups {
+  display: grid;
+  gap: 16px;
+}
+.ev-group {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 20px 20px;
+  box-shadow: 0 1px 2px #0000000d;
+}
+.ev-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.ev-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  align-self: center;
+}
+.ev-head h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ev-when {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ev-when::first-letter {
+  text-transform: uppercase;
+}
+.ev-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.ev-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ev-date {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ev-date:hover {
+  background: #f7f8fa;
+  border-color: #dfe2e7;
+}
+.ev-date:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}
+.ev-date-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ev-date-label::first-letter {
+  text-transform: none;
+}
+.ev-date-label strong {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.ev-date.today {
+  border-color: var(--foreground);
+}
+.ev-date.past {
+  opacity: 0.5;
+}
+.ev-date.vacancy {
+  border-color: #f3c9cb;
+}
+.ev-date.pending {
+  border-style: dashed;
+}
+.ev-date.cancelled .ev-date-label strong {
+  text-decoration: line-through;
+  color: var(--muted-foreground);
+}
+.ev-date .cal-event-people {
+  margin-top: 0;
+}
