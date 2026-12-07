@@ -5290,6 +5290,9 @@ body {
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Room for the hover lift and the glow, which the scroll box would clip. */
+  padding: 6px 4px 14px;
+  margin: -6px -4px -14px;
 }
 .orbit-step-list::-webkit-scrollbar {
   display: none;
