@@ -139,7 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </span>
           <div className="side-name">
             <span className="brand-wordmark" role="img" aria-label="diakon6" />
-            <small>Junta Diaconal</small>
+            <small>Servindo às mesas</small>
           </div>
           <button
             type="button"

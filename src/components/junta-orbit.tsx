@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export interface OrbitPoint {
@@ -204,23 +205,38 @@ export function OrbitStage({
         </div>
       </div>
 
-      <nav className="orbit-steps" aria-label={`${label}: passos`}>
-        {items.map((item, i) => (
-          <button
-            key={item.id}
-            type="button"
-            className={i === index ? "active" : ""}
-            onClick={() => setSelected(item.id)}
-          >
-            <span className="orbit-step-n">{pad(i + 1)}</span>
-            <span className="orbit-step-label">{item.short ?? item.label}</span>
-            <span className="orbit-step-track">
-              {i === index && autoplay > 0 && (
-                <span key={current.id} onAnimationEnd={() => go(index + 1)} />
-              )}
-            </span>
+      <nav className="orbit-steps" aria-label={`${label}: escolha uma área`}>
+        <div className="orbit-step-list">
+          {items.map((item, i) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`orbit-step ${i === index ? "active" : ""}`}
+              aria-current={i === index}
+              onClick={() => setSelected(item.id)}
+            >
+              <span className={`orbit-step-icon icon-${item.tone}`}>{item.icon}</span>
+              <span className="orbit-step-text">
+                <span className="orbit-step-n">{pad(i + 1)}</span>
+                <span className="orbit-step-label">{item.short ?? item.label}</span>
+              </span>
+              {item.badge ? <span className="orbit-step-badge">{item.badge}</span> : null}
+              <span className="orbit-step-track">
+                {i === index && autoplay > 0 && (
+                  <span key={current.id} onAnimationEnd={() => go(index + 1)} />
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="orbit-arrows">
+          <button type="button" aria-label="Anterior" onClick={() => go(index - 1)}>
+            <ChevronLeft size={16} />
           </button>
-        ))}
+          <button type="button" aria-label="Próximo" onClick={() => go(index + 1)}>
+            <ChevronRight size={16} />
+          </button>
+        </div>
       </nav>
     </section>
   );

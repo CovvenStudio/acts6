@@ -184,8 +184,9 @@ export function Dashboard() {
       lead: `Quem serve ${sunday.date === now ? "hoje" : `no domingo, ${dateLabel(sunday.date, { day: "numeric", month: "long" })}`}: diáconos e ministérios.`,
       points: [
         ...sunday.services.map((s) => ({
-          title: `Diáconos · ${s.time}`,
-          sub: s.people.join(", "),
+          title: `${s.name} · ${s.time}`,
+          sub: `Diáconos: ${s.people.join(", ")}`,
+          tone: "info" as const,
         })),
         ...sunday.ministries.map((m) => ({
           title: m.name,
