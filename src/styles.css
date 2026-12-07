@@ -5762,3 +5762,70 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* One icon style, after the diakon6 logo: graphite tile, white glyph */
+.icon-orange,
+.icon-blue,
+.icon-amber,
+.icon-rose,
+.icon-green,
+.icon-violet,
+.icon-teal,
+.icon-indigo,
+.icon-slate,
+.icon-red {
+  --i1: #3a4254;
+  --i2: #12151c;
+}
+.side-icon,
+.stat-icon {
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 4px 10px -4px #12151c80;
+}
+.side-link.active .side-icon {
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 0 0 2px #ffffff,
+    0 0 0 3.5px #82a6ff99;
+}
+/* Meters keep a quiet graphite, red only when something is late */
+.stat-meter > span {
+  background: linear-gradient(90deg, #5b6476, #20242e);
+}
+.stat-meter.icon-red > span {
+  background: linear-gradient(90deg, #ff8a80, #d93a3a);
+}
+/* On the dark stage the tiles are glass, like the 6 in the middle */
+.orbit-tile,
+.orbit-lift-icon,
+.orbit-step-icon {
+  background: linear-gradient(150deg, #ffffff33, #ffffff0a 60%, #82a6ff24);
+  border: 1px solid #ffffff40;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.orbit-tile {
+  box-shadow:
+    inset 0 1px 0 #ffffff59,
+    0 12px 22px -10px #000000d9;
+}
+.orbit-tile.active {
+  box-shadow:
+    inset 0 1px 0 #ffffff59,
+    0 0 0 2px #ffffffa6;
+}
+.orbit-lift-icon {
+  box-shadow:
+    inset 0 1px 0 #ffffff59,
+    0 0 16px #82a6ff59;
+}
+.orbit-step-icon {
+  filter: none;
+  opacity: 0.65;
+  transition: opacity 180ms ease;
+}
+.orbit-step:hover .orbit-step-icon,
+.orbit-step.active .orbit-step-icon {
+  opacity: 1;
+}
