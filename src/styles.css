@@ -2804,3 +2804,15 @@ option {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+.svc-duty {
+  flex-wrap: nowrap;
+}
+.svc-duty small {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--secondary);
+  font-size: 11px;
+  line-height: 16px;
+}

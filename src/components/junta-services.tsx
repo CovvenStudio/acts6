@@ -311,7 +311,7 @@ function ServiceCard({
                 <span key={d.id} className="svc-duty">
                   <DutyIcon name={d.name} size={13} />
                   {d.name}
-                  {d.optional && <small>quando houver</small>}
+                  {d.optional && <small title="Só quando houver">opcional</small>}
                 </span>
               ))}
             </dd>
