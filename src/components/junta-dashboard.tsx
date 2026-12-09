@@ -15,7 +15,7 @@ import { findMe } from "@/lib/junta-types";
 import { Tag, DutyLabel } from "./junta-common";
 import { dateLabel, localDate, sundayLineup, weekLabel } from "@/lib/junta-types";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { OrbitStage, type OrbitItem } from "./junta-orbit";
+import { AreaPanel, type AreaItem } from "./junta-area-panel";
 /** part / whole, 0 when there is no whole. */
 const share = (part: number, whole: number) => (whole ? Math.min(1, part / whole) : 0);
 
@@ -129,13 +129,12 @@ export function Dashboard() {
         `${b.date ?? b.week_start}${b.time ?? ""}`,
       ),
     );
-  const orbitItems: OrbitItem[] = [
+  const areaItems: AreaItem[] = [
     {
       id: "upcoming",
       label: "Próximas Escalas",
       short: "Escalas",
-      icon: <CalendarDays size={22} strokeWidth={1.8} />,
-      tone: "blue",
+      icon: <CalendarDays size={15} strokeWidth={2} />,
       badge: mine.length,
       lead: mine.length
         ? `Você tem ${mine.length} ${mine.length === 1 ? "escala marcada" : "escalas marcadas"} daqui para frente.`
@@ -171,17 +170,12 @@ export function Dashboard() {
           onClick: () => setOpenAvailability(true),
         },
       ],
-      preview: {
-        value: mine.length,
-        caption: mine.length === 1 ? "escala à frente" : "escalas à frente",
-      },
     },
     {
       id: "sunday",
       label: "No próximo domingo",
       short: "Domingo",
-      icon: <Church size={22} strokeWidth={1.8} />,
-      tone: "violet",
+      icon: <Church size={15} strokeWidth={2} />,
       lead: `Quem serve ${sunday.date === now ? "hoje" : `no domingo, ${dateLabel(sunday.date, { day: "numeric", month: "long" })}`}: diáconos e ministérios.`,
       points: [
         ...sunday.services.map((s) => ({
@@ -219,14 +213,12 @@ export function Dashboard() {
           onClick: () => go(route("/escalas", "/demo/escalas")),
         },
       ],
-      preview: { value: sundayPeople, caption: "pessoas servindo" },
     },
     {
       id: "care",
       label: "Cuidados com a igreja",
       short: "Cuidados",
-      icon: <Wrench size={22} strokeWidth={1.8} />,
-      tone: late.length ? "red" : "amber",
+      icon: <Wrench size={15} strokeWidth={2} />,
       badge: pending.length,
       lead: pending.length
         ? "Os chamados de manutenção que ainda estão abertos."
@@ -260,10 +252,6 @@ export function Dashboard() {
           onClick: () => setOpenMaintenance(true),
         },
       ],
-      preview: {
-        value: late.length || pending.length,
-        caption: late.length ? "com prazo vencido" : "chamados abertos",
-      },
     },
     ...(member
       ? [
@@ -271,8 +259,7 @@ export function Dashboard() {
             id: "visits",
             label: "Minhas visitas",
             short: "Visitas",
-            icon: <HeartHandshake size={22} strokeWidth={1.8} />,
-            tone: "rose",
+            icon: <HeartHandshake size={15} strokeWidth={2} />,
             badge: myVisitList.length,
             lead: myVisitList.length
               ? "As famílias que você vai visitar."
@@ -312,10 +299,6 @@ export function Dashboard() {
                 onClick: () => go(route("/visitacao", "/demo/visitacao")),
               },
             ],
-            preview: {
-              value: myVisitList.length,
-              caption: myVisitList.length === 1 ? "visita por fazer" : "visitas por fazer",
-            },
           },
         ]
       : []),
@@ -398,7 +381,7 @@ export function Dashboard() {
           </div>
         ))}
       </div>
-      <OrbitStage label="Sua semana" autoplay={9} items={orbitItems} />
+      <AreaPanel label="Sua semana" items={areaItems} />
     </>
   );
 }

@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
-import { OrbitStage, type OrbitItem } from "./junta-orbit";
+import { AreaPanel, type AreaItem } from "./junta-area-panel";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
@@ -89,16 +89,8 @@ function namesOf(data: JuntaData, ids: string[]) {
   return ids.map((id) => data.volunteers.find((v) => v.id === id)?.name ?? "?").join("/");
 }
 
-const orbitTones = ["orange", "blue", "green", "violet", "rose", "teal"];
-
 /** One ministry at a glance, for the orbit stage: people, vacancies and the month. */
-function ministryOrbit(
-  data: JuntaData,
-  m: Ministry,
-  month: string,
-  tone: string,
-  onOpen: () => void,
-): OrbitItem {
+function ministryArea(data: JuntaData, m: Ministry, month: string, onOpen: () => void): AreaItem {
   const today = localDate();
   const dates = datesOn(month, m.weekday);
   const next = dates.find((d) => d >= today);
@@ -114,8 +106,7 @@ function ministryOrbit(
     id: m.id,
     label: m.name,
     short: m.name.length > 14 ? m.name.split(" ")[0] : m.name,
-    icon: <MinistryIcon name={m.name} size={22} />,
-    tone,
+    icon: <MinistryIcon name={m.name} size={15} />,
     badge: clashes || undefined,
     lead:
       m.description ||
@@ -158,12 +149,6 @@ function ministryOrbit(
       { label: "Conflitos", value: clashes },
     ],
     actions: [{ label: "Abrir escala", primary: true, onClick: onOpen }],
-    preview: {
-      value: next ? Number(next.slice(8)) : people.length,
-      caption: next
-        ? `próximo · ${rosterSlots(data.rosters, m, next).filter((s) => s.length).length}/${slotCount(m)} lugares`
-        : "pessoas",
-    },
   };
 }
 
@@ -396,13 +381,11 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
   return (
     <>
       {data.ministries.length > 1 && (
-        <OrbitStage
+        <AreaPanel
           label="Ministérios"
           initial={ministries[0]?.id}
           items={data.ministries.map((m, i) =>
-            ministryOrbit(data, m, month, orbitTones[i % orbitTones.length]!, () =>
-              openRoster(m.id),
-            ),
+            ministryArea(data, m, month, () => openRoster(m.id)),
           )}
         />
       )}
