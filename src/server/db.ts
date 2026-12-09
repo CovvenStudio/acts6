@@ -34,6 +34,20 @@ export interface UserDoc {
   google_sub: string | null;
   created_at: string;
 }
+/** One device that accepts push notifications for a user. */
+export interface PushSubscriptionDoc {
+  /** SHA-256 of the endpoint, so a device is stored once. */
+  _id: string;
+  user_id: string;
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  created_at: string;
+}
+/** A reminder already sent, so the daily job never sends it twice. */
+export interface ReminderDoc {
+  _id: string;
+  sent_at: Date;
+}
 export interface SessionDoc {
   _id: string;
   user_id: string;
@@ -85,6 +99,9 @@ async function ensureIndexes(db: Db) {
     db.collection("visits").createIndex({ week_start: 1 }),
     db.collection("baskets").createIndex({ family_id: 1, month: 1 }, { unique: true }),
     db.collection("rosters").createIndex({ ministry_id: 1, date: 1 }, { unique: true }),
+    db.collection("push_subscriptions").createIndex({ user_id: 1 }),
+    // Old reminder marks clean themselves up after 30 days.
+    db.collection("reminders").createIndex({ sent_at: 1 }, { expireAfterSeconds: 30 * 86_400 }),
   ]);
 }
 
@@ -114,6 +131,8 @@ export async function collections() {
     volunteers: c<Stored<Volunteer>>("volunteers"),
     rosters: c<Stored<Roster>>("rosters"),
     rosterViews: c<Stored<RosterView>>("roster_views"),
+    pushSubscriptions: c<PushSubscriptionDoc>("push_subscriptions"),
+    reminders: c<ReminderDoc>("reminders"),
   };
 }
 export type Collections = Awaited<ReturnType<typeof collections>>;

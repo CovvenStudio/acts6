@@ -9,10 +9,17 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// Own Node.js server (MongoDB + Google login), not Cloudflare Workers.
+// On Vercel (which sets VERCEL=1 while building) it becomes Vercel Functions.
+// Declared apart because the config's types list only some nitro options; the rest pass through.
+const nitro = {
+  preset: process.env["VERCEL"] ? "vercel" : "node-server",
+  // Daily reminders (escalas, visitas, prazos) at 18:00 UTC; Vercel sends CRON_SECRET.
+  vercel: { config: { crons: [{ path: "/api/cron/lembretes", schedule: "0 18 * * *" }] } },
+};
+
 export default defineConfig({
-  // Own Node.js server (MongoDB + Google login), not Cloudflare Workers.
-  // On Vercel (which sets VERCEL=1 while building) it becomes Vercel Functions.
-  nitro: { preset: process.env["VERCEL"] ? "vercel" : "node-server" },
+  nitro,
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

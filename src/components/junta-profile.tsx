@@ -6,6 +6,7 @@ import { Avatar, Tag, Empty, Field, PhoneInput, LevelTag } from "./junta-common"
 import { dateLabel, localDate } from "@/lib/junta-types";
 import { findMe } from "@/lib/junta-types";
 import { saveProfile, readNotifications } from "@/lib/junta.functions";
+import { PushSettings } from "./junta-push";
 
 export function Profile() {
   const { data, act, setOpenAvailability } = useJunta();
@@ -121,6 +122,7 @@ export function Profile() {
             </Button>
           )}
         </div>
+        <PushSettings />
         {data.notifications.length ? (
           data.notifications.map((n) => (
             <div className="notification-item" key={n.id}>

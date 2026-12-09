@@ -5732,3 +5732,28 @@ body {
 .ts-to {
   font-weight: 500;
 }
+
+/* Perfil: push notifications on this device */
+.push-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid #ffffff;
+  box-shadow: var(--glass-shadow);
+}
+.push-card strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.push-card p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}

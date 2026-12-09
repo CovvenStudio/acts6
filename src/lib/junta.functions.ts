@@ -40,19 +40,31 @@ const uuid = z.string().uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const all = <T extends { _id: string }>(docs: T[]) => docs.map(out);
 
-async function notify(db: Collections, userIds: string[], title: string, message: string) {
+/** Saves an in-app notification and sends it as a push to the users' devices. */
+async function notify(
+  db: Collections,
+  userIds: string[],
+  title: string,
+  message: string,
+  url = "/inicio",
+) {
   const unique = [...new Set(userIds)];
-  if (unique.length)
-    await db.notifications.insertMany(
-      unique.map((user_id) => ({
-        _id: newId(),
-        user_id,
-        title,
-        message,
-        read: false,
-        created_at: nowIso(),
-      })),
-    );
+  if (!unique.length) return;
+  await db.notifications.insertMany(
+    unique.map((user_id) => ({
+      _id: newId(),
+      user_id,
+      title,
+      message,
+      read: false,
+      created_at: nowIso(),
+    })),
+  );
+  // Loaded lazily so the browser bundle never references server-only modules.
+  const { sendPush } = await import("@/server/push");
+  await sendPush(db, unique, { title, body: message, url }).catch((error: unknown) =>
+    console.error("push", error),
+  );
 }
 async function adminIds(db: Collections) {
   return (await db.users.find({ role: "admin" }, { projection: { _id: 1 } }).toArray()).map(
@@ -584,6 +596,7 @@ export const publishMonth = createServerFn({ method: "POST" })
       users,
       "Escala publicada",
       `A escala de ${schedule.month} já está disponível.`,
+      "/escalas",
     );
     return true;
   });
@@ -697,6 +710,7 @@ export const saveMaintenance = createServerFn({ method: "POST" })
       (await adminIds(db)).filter((id) => id !== user._id),
       "Novo chamado de manutenção",
       `${user.name}: ${data.title}`,
+      "/manutencoes",
     );
     return true;
   });
@@ -788,7 +802,13 @@ export const updateMaintenance = createServerFn({ method: "POST" })
     if (values.responsible_id && values.responsible_id !== before.responsible_id) {
       const member = await db.members.findOne({ _id: values.responsible_id });
       if (member?.user_id)
-        await notify(db, [member.user_id], "Você é responsável por um chamado", before.title);
+        await notify(
+          db,
+          [member.user_id],
+          "Você é responsável por um chamado",
+          before.title,
+          "/manutencoes",
+        );
     }
     return true;
   });
@@ -873,6 +893,7 @@ export const requestSwap = createServerFn({ method: "POST" })
       others,
       "Pedido de troca de escala",
       `${user.name} precisa de alguém para ${a.date.split("-").reverse().join("/")}.`,
+      "/escalas",
     );
     return true;
   });
@@ -899,6 +920,7 @@ export const volunteerSwap = createServerFn({ method: "POST" })
       [swap.requester_id, ...(await adminIds(db))],
       "Troca aguardando aprovação",
       `${user.name} se ofereceu para assumir a escala.`,
+      "/escalas",
     );
     return true;
   });
@@ -932,6 +954,7 @@ export const resolveSwap = createServerFn({ method: "POST" })
       [swap.requester_id, ...(swap.volunteer_id ? [swap.volunteer_id] : [])],
       data.approve ? "Troca aprovada" : "Troca recusada",
       data.approve ? "A escala foi atualizada." : "A escala original foi mantida.",
+      "/escalas",
     );
     return true;
   });
@@ -999,6 +1022,7 @@ export const saveVisit = createServerFn({ method: "POST" })
         await userIdsOf(db, added),
         "Nova visita para você",
         `Visita à família ${family.name}. Combine o dia e agende no app.`,
+        "/visitacao",
       );
     } else {
       await db.visits.insertOne({
@@ -1014,6 +1038,7 @@ export const saveVisit = createServerFn({ method: "POST" })
         await userIdsOf(db, values.member_ids),
         "Nova visita para você",
         `Visita à família ${family.name}. Combine o dia e agende no app.`,
+        "/visitacao",
       );
     }
     return true;
@@ -1389,4 +1414,62 @@ export const getPublicRoster = createServerFn({ method: "GET" })
       await db.volunteers.find({ _id: { $in: ids } }, { projection: { name: 1 } }).toArray()
     ).map((v) => ({ id: v._id, name: v.name }));
     return { name: view.name, month: data.month, ministries, rosters, volunteers };
+  });
+
+// ---- Push notifications ----
+/** The public key devices need to subscribe; null when push is not set up on the server. */
+export const getPushKey = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async () => {
+    const { pushPublicKey } = await import("@/server/push");
+    return pushPublicKey();
+  });
+
+export const savePushSubscription = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      endpoint: z.string().url().max(2000),
+      keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { endpointId } = await import("@/server/push");
+    await context.db.pushSubscriptions.updateOne(
+      { _id: endpointId(data.endpoint) },
+      {
+        $set: { user_id: context.user._id, endpoint: data.endpoint, keys: data.keys },
+        $setOnInsert: { created_at: nowIso() },
+      },
+      { upsert: true },
+    );
+    return true;
+  });
+
+export const deletePushSubscription = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ endpoint: z.string().max(2000) }))
+  .handler(async ({ data, context }) => {
+    const { endpointId } = await import("@/server/push");
+    await context.db.pushSubscriptions.deleteOne({
+      _id: endpointId(data.endpoint),
+      user_id: context.user._id,
+    });
+    return true;
+  });
+
+/** Sends a test notification to the signed-in user's devices. */
+export const sendTestPush = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const { sendPush } = await import("@/server/push");
+    const devices = await context.db.pushSubscriptions.countDocuments({
+      user_id: context.user._id,
+    });
+    await sendPush(context.db, [context.user._id], {
+      title: "Notificações ativadas",
+      body: "É assim que o Diakon6 vai avisar você das suas escalas e chamados.",
+      url: "/perfil",
+    });
+    return devices;
   });
