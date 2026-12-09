@@ -1,28 +1,42 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig } from "vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nitro } from "nitro/vite";
+import viteReact from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
 
-// Own Node.js server (MongoDB + Google login), not Cloudflare Workers.
-// On Vercel (which sets VERCEL=1 while building) it becomes Vercel Functions.
-// Declared apart because the config's types list only some nitro options; the rest pass through.
-const nitro = {
-  preset: process.env["VERCEL"] ? "vercel" : "node-server",
-  // Daily reminders (escalas, visitas, prazos) at 18:00 UTC; Vercel sends CRON_SECRET.
-  vercel: { config: { crons: [{ path: "/api/cron/lembretes", schedule: "0 18 * * *" }] } },
-};
+// A plain Node.js server (`bun run start`) that runs on any host. Building with
+// NITRO_PRESET (or on Vercel, which sets VERCEL=1) targets that platform instead.
+const preset = process.env["NITRO_PRESET"] || (process.env["VERCEL"] ? "vercel" : "node-server");
 
-export default defineConfig({
-  nitro,
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
+export default defineConfig(({ command }) => ({
+  plugins: [
+    tailwindcss(),
+    tsConfigPaths({ projects: ["./tsconfig.json"] }),
+    tanstackStart({
+      // Our SSR error wrapper (src/server.ts) is the server entry.
+      server: { entry: "server" },
+      // Server-only code never reaches the browser bundle.
+      importProtection: {
+        behavior: "error",
+        client: { files: ["**/server/**"], specifiers: ["server-only"] },
+      },
+    }),
+    command === "build" &&
+      nitro({
+        preset,
+        // Starts the daily reminders when the server boots (src/server/scheduler.ts).
+        plugins: ["./src/server/plugins/reminders.ts"],
+        // Only read by the Vercel preset: there the Node process doesn't stay up, so
+        // Vercel Cron calls the reminders endpoint (18:00 UTC). Elsewhere src/server.ts runs them.
+        vercel: { config: { crons: [{ path: "/api/cron/lembretes", schedule: "0 18 * * *" }] } },
+      } as Parameters<typeof nitro>[0]),
+    viteReact(),
+  ],
+  css: { transformer: "lightningcss" },
+  resolve: {
+    alias: { "@": `${process.cwd()}/src` },
+    dedupe: ["react", "react-dom", "@tanstack/react-query", "@tanstack/query-core"],
   },
-});
+  server: { host: "::", port: 8080 },
+}));

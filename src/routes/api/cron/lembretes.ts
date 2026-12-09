@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Daily reminders (Vercel Cron calls this once a day with the CRON_SECRET).
+// Daily reminders for serverless hosts, where the in-process scheduler can't run.
+// Any cron service can call it once a day: GET with `Authorization: Bearer <CRON_SECRET>`.
 export const Route = createFileRoute("/api/cron/lembretes")({
   server: {
     handlers: {
