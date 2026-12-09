@@ -1,5 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { Plus, Wrench, Package, Pencil, CalendarClock, UserRound, Repeat } from "lucide-react";
+import {
+  Plus,
+  Wrench,
+  Package,
+  Pencil,
+  CalendarClock,
+  UserRound,
+  Repeat,
+  MapPin,
+  Tag as TagIcon,
+  Phone,
+  CircleDollarSign,
+  CalendarPlus,
+  CheckCircle2,
+  UserPen,
+} from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { Tag, Empty, Modal, Field, Submit } from "./junta-common";
@@ -25,6 +41,7 @@ export function MaintenancePage() {
   const [tab, setTab] = useState<"chamados" | "patrimonio">("chamados");
   const [filter, setFilter] = useState<"open" | "done" | "all">("open");
   const [editing, setEditing] = useState<Ticket | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [assetOpen, setAssetOpen] = useState<Asset | "new" | null>(null);
   const today = localDate();
   const tickets = data.maintenance.filter(
@@ -110,7 +127,11 @@ export function MaintenancePage() {
                       <Wrench size={14} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h3>{m.title}</h3>
+                      <h3>
+                        <button type="button" className="mc-open" onClick={() => setViewing(m.id)}>
+                          {m.title}
+                        </button>
+                      </h3>
                       {m.description && <p title={m.description}>{m.description}</p>}
                     </div>
                   </div>
@@ -217,6 +238,14 @@ export function MaintenancePage() {
         </Empty>
       )}
 
+      <TicketSheet
+        ticket={data.maintenance.find((m) => m.id === viewing) ?? null}
+        onClose={() => setViewing(null)}
+        onEdit={(m) => {
+          setViewing(null);
+          setEditing(m);
+        }}
+      />
       {editing && <UpdateTicket ticket={editing} onClose={() => setEditing(null)} />}
       {assetOpen && (
         <AssetForm
@@ -390,5 +419,222 @@ function AssetForm({ asset, onClose }: { asset: Asset | null; onClose: () => voi
         <Submit busy={busy} onCancel={onClose} />
       </form>
     </Modal>
+  );
+}
+
+const daysBetween = (a: string, b: string) =>
+  Math.round(
+    (new Date(`${b.slice(0, 10)}T12:00:00`).getTime() -
+      new Date(`${a.slice(0, 10)}T12:00:00`).getTime()) /
+      86_400_000,
+  );
+
+/** Everything about one ticket, in a panel on the right. */
+function TicketSheet({
+  ticket: m,
+  onClose,
+  onEdit,
+}: {
+  ticket: Ticket | null;
+  onClose: () => void;
+  onEdit: (m: Ticket) => void;
+}) {
+  const { data } = useJunta();
+  const today = localDate();
+  const asset = m ? data.assets.find((a) => a.id === m.asset_id) : undefined;
+  const responsible = m ? data.members.find((x) => x.id === m.responsible_id) : undefined;
+  const owner = m ? data.members.find((x) => x.user_id === m.owner_id) : undefined;
+  const overdue = Boolean(m && m.status !== "Concluído" && m.due_date && m.due_date < today);
+  const dueNote = (due: string) => {
+    if (m?.status === "Concluído") return "";
+    const d = daysBetween(today, due);
+    return d === 0
+      ? " · hoje"
+      : d > 0
+        ? ` · em ${d} ${d === 1 ? "dia" : "dias"}`
+        : ` · venceu há ${-d} ${d === -1 ? "dia" : "dias"}`;
+  };
+  return (
+    <Sheet open={m !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="ticket-sheet">
+        {m && (
+          <>
+            <div className="ts-head">
+              <span className="mc-icon">
+                <Wrench size={14} />
+              </span>
+              <span className="ts-eyebrow">Chamado</span>
+            </div>
+            <SheetTitle className="ts-title">{m.title}</SheetTitle>
+            <div className="flex flex-wrap gap-1">
+              <Tag tone={statusTone(m.status)}>{m.status}</Tag>
+              {overdue && <Tag tone="danger">Atrasada</Tag>}
+              <Tag tone={priorityTone(m.priority)}>Prioridade {m.priority.toLowerCase()}</Tag>
+            </div>
+            <SheetDescription className="ts-desc">
+              {m.description || "Sem descrição."}
+            </SheetDescription>
+
+            <dl className="ts-list">
+              <div>
+                <dt>
+                  <Package />
+                  Item
+                </dt>
+                <dd>{asset?.name ?? "Igreja (sem item)"}</dd>
+              </div>
+              {asset && (
+                <>
+                  <div>
+                    <dt>
+                      <MapPin />
+                      Local
+                    </dt>
+                    <dd>{asset.location || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>
+                      <TagIcon />
+                      Categoria
+                    </dt>
+                    <dd>{asset.category || "—"}</dd>
+                  </div>
+                </>
+              )}
+              <div>
+                <dt>
+                  <CalendarClock />
+                  Prazo
+                </dt>
+                <dd className={overdue ? "late" : ""}>
+                  {m.due_date
+                    ? `${dateLabel(m.due_date, { day: "numeric", month: "long", year: "numeric" })}${dueNote(m.due_date)}`
+                    : "Sem prazo definido"}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <UserRound />
+                  Responsável
+                </dt>
+                <dd>
+                  {responsible ? (
+                    <>
+                      {responsible.name}
+                      {responsible.phone && (
+                        <a className="ts-phone" href={`tel:${responsible.phone}`}>
+                          <Phone />
+                          {responsible.phone}
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    "Sem responsável"
+                  )}
+                </dd>
+              </div>
+              {m.recurrence_months && (
+                <div>
+                  <dt>
+                    <Repeat />
+                    Repetição
+                  </dt>
+                  <dd>
+                    A cada {m.recurrence_months} {m.recurrence_months === 1 ? "mês" : "meses"}
+                  </dd>
+                </div>
+              )}
+              {m.cost !== null && (
+                <div>
+                  <dt>
+                    <CircleDollarSign />
+                    Custo
+                  </dt>
+                  <dd>R$ {m.cost.toFixed(2).replace(".", ",")}</dd>
+                </div>
+              )}
+              <div>
+                <dt>
+                  <CalendarPlus />
+                  Aberto em
+                </dt>
+                <dd>
+                  {dateLabel(m.created_at.slice(0, 10), {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </dd>
+              </div>
+              {owner && (
+                <div>
+                  <dt>
+                    <UserPen />
+                    Aberto por
+                  </dt>
+                  <dd>{owner.name}</dd>
+                </div>
+              )}
+              {m.completed_at && (
+                <div>
+                  <dt>
+                    <CheckCircle2 />
+                    Concluído em
+                  </dt>
+                  <dd>
+                    {dateLabel(m.completed_at.slice(0, 10), {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            {asset?.notes && (
+              <div className="ts-note">
+                <strong>Sobre o item</strong>
+                <p>{asset.notes}</p>
+              </div>
+            )}
+
+            {(m.before_photos.length > 0 || m.after_photos.length > 0) && (
+              <div className="ts-photos">
+                {(
+                  [
+                    ["Antes", m.before_photos],
+                    ["Depois", m.after_photos],
+                  ] as const
+                ).map(
+                  ([label, photos]) =>
+                    photos.length > 0 && (
+                      <div key={label}>
+                        <strong>{label}</strong>
+                        <div className="ts-photo-grid">
+                          {photos.map((src) => (
+                            <a key={src} href={src} target="_blank" rel="noreferrer">
+                              <img src={src} alt={`${label}: ${m.title}`} loading="lazy" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    ),
+                )}
+              </div>
+            )}
+
+            {data.admin && (
+              <div className="ts-foot">
+                <Button onClick={() => onEdit(m)}>
+                  <Pencil />
+                  Atualizar chamado
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
