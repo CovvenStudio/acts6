@@ -39,6 +39,16 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    // A route whose code file is gone after a deploy: load the new version.
+    if (
+      /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
+        String((error as Error | undefined)?.message),
+      ) &&
+      Date.now() - Number(sessionStorage.getItem("diakon6.stale-reload") ?? 0) > 60_000
+    ) {
+      sessionStorage.setItem("diakon6.stale-reload", String(Date.now()));
+      window.location.reload();
+    }
   }, [error]);
 
   return (
@@ -110,8 +120,42 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * After a new deploy, a tab opened before it still asks for the old code
+ * files, which no longer exist, and the page goes blank. Reload once to pick
+ * up the new version (at most once a minute, so it never loops).
+ */
+function useReloadOnStaleBuild() {
+  useEffect(() => {
+    const KEY = "diakon6.stale-reload";
+    const reload = (event?: Event) => {
+      const last = Number(sessionStorage.getItem(KEY) ?? 0);
+      if (Date.now() - last < 60_000) return;
+      event?.preventDefault();
+      sessionStorage.setItem(KEY, String(Date.now()));
+      window.location.reload();
+    };
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const message = String((e.reason as Error | undefined)?.message ?? e.reason ?? "");
+      if (
+        /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
+          message,
+        )
+      )
+        reload(e);
+    };
+    window.addEventListener("vite:preloadError", reload);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("vite:preloadError", reload);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useReloadOnStaleBuild();
 
   return (
     <QueryClientProvider client={queryClient}>
