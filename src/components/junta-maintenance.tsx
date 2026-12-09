@@ -105,43 +105,51 @@ export function MaintenancePage() {
               const overdue = m.status !== "Concluído" && m.due_date !== null && m.due_date < today;
               return (
                 <article className="maintenance-card" key={m.id}>
-                  <div className="flex justify-between items-center gap-2">
-                    <span className="alert-symbol">
-                      <Wrench size={17} />
+                  <div className="mc-head">
+                    <span className="mc-icon">
+                      <Wrench size={14} />
                     </span>
-                    <div className="flex gap-1">
+                    <div className="min-w-0 flex-1">
+                      <h3>{m.title}</h3>
+                      {m.description && <p title={m.description}>{m.description}</p>}
+                    </div>
+                  </div>
+                  <div className="mc-meta">
+                    <span>
+                      <Package />
+                      {asset ? `${asset.name} · ${asset.location}` : "Igreja"}
+                    </span>
+                    <span className={overdue ? "late" : ""}>
+                      <CalendarClock />
+                      {m.due_date ? dateLabel(m.due_date) : "Sem prazo"}
+                    </span>
+                    <span>
+                      <UserRound />
+                      {responsible ? responsible.name : "Sem responsável"}
+                    </span>
+                    {m.recurrence_months && (
+                      <span>
+                        <Repeat />A cada {m.recurrence_months}{" "}
+                        {m.recurrence_months === 1 ? "mês" : "meses"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="maintenance-card-foot">
+                    <div className="flex flex-wrap gap-1">
+                      <Tag tone={statusTone(m.status)}>
+                        {m.status}
+                        {m.cost !== null ? ` · R$ ${m.cost.toFixed(2).replace(".", ",")}` : ""}
+                      </Tag>
                       {overdue && <Tag tone="danger">Atrasada</Tag>}
                       <Tag tone={priorityTone(m.priority)}>{m.priority}</Tag>
                     </div>
-                  </div>
-                  <h3>{m.title}</h3>
-                  <p>{m.description || "Sem descrição."}</p>
-                  <div className="meta-line">
-                    <Package />
-                    {asset ? `${asset.name} · ${asset.location}` : "Igreja"}
-                  </div>
-                  <div className="meta-line">
-                    <CalendarClock />
-                    {m.due_date ? `Prazo: ${dateLabel(m.due_date)}` : "Sem prazo definido"}
-                  </div>
-                  <div className="meta-line">
-                    <UserRound />
-                    {responsible ? responsible.name : "Sem responsável"}
-                  </div>
-                  {m.recurrence_months && (
-                    <div className="meta-line">
-                      <Repeat />
-                      Repete a cada {m.recurrence_months}{" "}
-                      {m.recurrence_months === 1 ? "mês" : "meses"}
-                    </div>
-                  )}
-                  <div className="maintenance-card-foot">
-                    <Tag tone={statusTone(m.status)}>
-                      {m.status}
-                      {m.cost !== null ? ` · R$ ${m.cost.toFixed(2).replace(".", ",")}` : ""}
-                    </Tag>
                     {data.admin && (
-                      <Button size="sm" variant="outline" onClick={() => setEditing(m)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="mc-edit"
+                        onClick={() => setEditing(m)}
+                      >
                         <Pencil />
                         Atualizar
                       </Button>
