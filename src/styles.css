@@ -126,11 +126,11 @@
 }
 .brand-wordmark {
   width: 150px;
-  height: 28px;
+  height: 34px;
 }
 .brand-symbol-mark {
   width: 34%;
-  aspect-ratio: 220 / 291;
+  aspect-ratio: 201 / 262;
   mask-image: url("/brand/diakon6-symbol.png");
   mask-position: center;
 }
@@ -2401,7 +2401,7 @@ option {
 }
 .sidebar .brand-wordmark {
   width: 152px;
-  height: 28px;
+  height: 34px;
   mask-position: center;
 }
 
@@ -3673,7 +3673,7 @@ option {
 .next-duty::before {
   right: calc(420px - 66px);
   width: 132px;
-  aspect-ratio: 220 / 291;
+  aspect-ratio: 201 / 262;
   background: linear-gradient(160deg, #d5e2ff3d, #d5e2ff14);
   mask: url("/brand/diakon6-symbol.png") center / contain no-repeat;
   transform: translateY(-50%) rotate(-12deg);
@@ -4566,8 +4566,8 @@ body {
   gap: 3px;
 }
 .side-name .brand-wordmark {
-  width: 92px;
-  height: 18px;
+  width: 88px;
+  height: 20px;
 }
 .side-name small {
   font-size: 11px;
