@@ -106,6 +106,59 @@ export interface Maintenance {
   recurrence_months: number | null;
   created_at: string;
   completed_at: string | null;
+  /** Every edit after the ticket was opened: when, by whom and what changed. */
+  history?: TicketEdit[];
+}
+export interface TicketEdit {
+  at: string;
+  by: string;
+  changes: { field: string; from: string; to: string }[];
+}
+/** The fields an edit can change. */
+export type TicketFields = Pick<
+  Maintenance,
+  | "title"
+  | "description"
+  | "asset_id"
+  | "priority"
+  | "status"
+  | "responsible_id"
+  | "due_date"
+  | "recurrence_months"
+  | "cost"
+>;
+
+/**
+ * What an edit changed, in words, with names instead of ids. `names` resolves
+ * asset and member ids.
+ */
+export function ticketChanges(
+  before: TicketFields,
+  after: TicketFields,
+  names: (kind: "asset" | "member", id: string) => string | undefined,
+) {
+  const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "Sem prazo");
+  const money = (n: number | null) => (n === null ? "—" : `R$ ${n.toFixed(2).replace(".", ",")}`);
+  const every = (n: number | null) =>
+    n ? `A cada ${n} ${n === 1 ? "mês" : "meses"}` : "Não repete";
+  const fields: [string, (t: TicketFields) => string][] = [
+    ["Título", (t) => t.title],
+    ["Descrição", (t) => t.description || "—"],
+    ["Item", (t) => (t.asset_id ? (names("asset", t.asset_id) ?? "Item removido") : "Sem item")],
+    ["Situação", (t) => t.status],
+    ["Prioridade", (t) => t.priority],
+    [
+      "Responsável",
+      (t) =>
+        t.responsible_id ? (names("member", t.responsible_id) ?? "Membro removido") : "Ninguém",
+    ],
+    ["Prazo", (t) => day(t.due_date)],
+    ["Repetição", (t) => every(t.recurrence_months)],
+    ["Custo", (t) => money(t.cost)],
+  ];
+  return fields
+    .map(([field, show]) => ({ field, from: show(before), to: show(after) }))
+    .filter((c) => c.from !== c.to);
 }
 export interface Notification {
   id: string;

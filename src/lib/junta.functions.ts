@@ -4,6 +4,7 @@ import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
 import type { Duty, JuntaData, Member, PublicRoster } from "./junta-types";
+import { ticketChanges } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
 const newId = () => crypto.randomUUID();
@@ -705,6 +706,10 @@ export const updateMaintenance = createServerFn({ method: "POST" })
   .validator(
     z.object({
       id: uuid,
+      title: z.string().min(3).optional(),
+      description: z.string().optional(),
+      asset_id: uuid.nullable().optional(),
+      recurrence_months: z.number().int().positive().nullable().optional(),
       status: z.enum(["Aberto", "Em andamento", "Concluído"]),
       responsible_id: uuid.nullable(),
       cost: z.number().nonnegative().nullable(),
@@ -714,26 +719,51 @@ export const updateMaintenance = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     assertAdmin(context);
-    const { db } = context;
+    const { db, user } = context;
     const { id, ...values } = data;
     const before = await db.maintenance.findOne({ _id: id });
     if (!before) throw new Error("Chamado não encontrado.");
     const completing = values.status === "Concluído" && before.status !== "Concluído";
+    const after = {
+      title: values.title ?? before.title,
+      description: values.description ?? before.description,
+      asset_id: values.asset_id !== undefined ? values.asset_id : before.asset_id,
+      recurrence_months:
+        values.recurrence_months !== undefined
+          ? values.recurrence_months
+          : before.recurrence_months,
+      status: values.status,
+      responsible_id: values.responsible_id,
+      cost: values.cost,
+      priority: values.priority ?? before.priority,
+      due_date: values.due_date !== undefined ? values.due_date : before.due_date,
+    };
+    // Names for the history, read once.
+    const assetIds = [before.asset_id, after.asset_id].filter((x): x is string => Boolean(x));
+    const memberIds = [before.responsible_id, after.responsible_id].filter((x): x is string =>
+      Boolean(x),
+    );
+    const [assets, members] = await Promise.all([
+      db.assets.find({ _id: { $in: assetIds } }, { projection: { name: 1 } }).toArray(),
+      db.members.find({ _id: { $in: memberIds } }, { projection: { name: 1 } }).toArray(),
+    ]);
+    const changes = ticketChanges(
+      before,
+      after,
+      (kind, ref) => (kind === "asset" ? assets : members).find((x) => x._id === ref)?.name,
+    );
     await db.maintenance.updateOne(
       { _id: id },
       {
         $set: {
-          status: values.status,
-          responsible_id: values.responsible_id,
-          cost: values.cost,
-          ...(values.priority ? { priority: values.priority } : {}),
-          ...(values.due_date !== undefined ? { due_date: values.due_date } : {}),
+          ...after,
           completed_at: completing
             ? nowIso()
             : values.status === "Concluído"
               ? before.completed_at
               : null,
         },
+        ...(changes.length ? { $push: { history: { at: nowIso(), by: user.name, changes } } } : {}),
       },
     );
     // Preventive maintenance: completing a recurring task schedules the next one.
@@ -742,7 +772,9 @@ export const updateMaintenance = createServerFn({ method: "POST" })
       base.setMonth(base.getMonth() + before.recurrence_months);
       await db.maintenance.insertOne({
         ...before,
+        ...after,
         _id: newId(),
+        history: [],
         status: "Aberto",
         cost: null,
         before_photos: [],

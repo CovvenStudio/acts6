@@ -5658,3 +5658,77 @@ body {
   display: flex;
   justify-content: flex-end;
 }
+/* Ticket history: who changed what, newest first */
+.ts-history > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.ts-history ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ts-history ol > li {
+  position: relative;
+  padding: 0 0 14px 18px;
+}
+.ts-history ol > li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #20242e;
+}
+.ts-history ol > li:last-child::before {
+  background: #ffffff;
+  border: 1.5px solid #9aa0ab;
+}
+.ts-history ol > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  bottom: 0;
+  width: 1px;
+  background: #1c22301f;
+}
+.ts-when {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.ts-when b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ts-history ul {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  border-radius: 12px;
+  background: #1c223008;
+}
+.ts-history ul li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.ts-field {
+  min-width: 82px;
+  color: var(--muted-foreground);
+}
+.ts-history s {
+  color: #9aa0ab;
+}
+.ts-to {
+  font-weight: 500;
+}

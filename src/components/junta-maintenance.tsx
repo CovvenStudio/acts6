@@ -22,6 +22,7 @@ import { Tag, Empty, Modal, Field, Submit } from "./junta-common";
 import {
   dateLabel,
   localDate,
+  ticketChanges,
   type Maintenance as Ticket,
   type MaintenanceStatus,
   type Priority,
@@ -172,7 +173,7 @@ export function MaintenancePage() {
                         onClick={() => setEditing(m)}
                       >
                         <Pencil />
-                        Atualizar
+                        Editar
                       </Button>
                     )}
                   </div>
@@ -265,16 +266,29 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
     const f = new FormData(e.currentTarget);
     const cost = String(f.get("cost")).replace(",", ".");
     const values = {
+      title: String(f.get("title")).trim(),
+      description: String(f.get("description")).trim(),
+      asset_id: String(f.get("asset")) || null,
+      recurrence_months: Number(f.get("recurrence")) || null,
       status: String(f.get("status")) as MaintenanceStatus,
       responsible_id: String(f.get("responsible")) || null,
       cost: cost ? Number(cost) : null,
       priority: String(f.get("priority")) as Priority,
       due_date: String(f.get("due")) || null,
     };
+    const changes = ticketChanges(
+      ticket,
+      values,
+      (kind, id) => (kind === "asset" ? data.assets : data.members).find((x) => x.id === id)?.name,
+    );
+    if (!changes.length) {
+      onClose();
+      return;
+    }
     setBusy(true);
     const ok = await act(
       () => updateMaintenance({ data: { id: ticket.id, ...values } }),
-      values.status === "Concluído" && ticket.recurrence_months
+      values.status === "Concluído" && ticket.status !== "Concluído" && values.recurrence_months
         ? "Concluído! A próxima manutenção já foi agendada."
         : "Chamado atualizado.",
       (d) => ({
@@ -284,7 +298,18 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
             ? {
                 ...m,
                 ...values,
-                completed_at: values.status === "Concluído" ? new Date().toISOString() : null,
+                completed_at:
+                  values.status === "Concluído"
+                    ? (m.completed_at ?? new Date().toISOString())
+                    : null,
+                history: [
+                  ...(m.history ?? []),
+                  {
+                    at: new Date().toISOString(),
+                    by: d.profile.name || "Você",
+                    changes,
+                  },
+                ],
               }
             : m,
         ),
@@ -294,8 +319,24 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
     if (ok) onClose();
   }
   return (
-    <Modal title="Atualizar chamado" description={ticket.title} open onClose={onClose}>
+    <Modal title="Editar chamado" description={ticket.title} open onClose={onClose}>
       <form onSubmit={submit}>
+        <Field label="Título">
+          <input name="title" required minLength={3} defaultValue={ticket.title} />
+        </Field>
+        <Field label="Descrição">
+          <textarea name="description" defaultValue={ticket.description} />
+        </Field>
+        <Field label="Item / patrimônio">
+          <select name="asset" defaultValue={ticket.asset_id ?? ""}>
+            <option value="">Sem item relacionado</option>
+            {data.assets.map((a) => (
+              <option value={a.id} key={a.id}>
+                {a.name} · {a.location}
+              </option>
+            ))}
+          </select>
+        </Field>
         <div className="form-grid">
           <Field label="Situação">
             <select name="status" defaultValue={ticket.status}>
@@ -317,7 +358,7 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
           <select name="responsible" defaultValue={ticket.responsible_id ?? ""}>
             <option value="">Sem responsável</option>
             {data.members
-              .filter((m) => m.active)
+              .filter((m) => m.active || m.id === ticket.responsible_id)
               .map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -329,15 +370,25 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
           <Field label="Data limite">
             <input name="due" type="date" defaultValue={ticket.due_date ?? ""} />
           </Field>
-          <Field label="Custo (R$)">
+          <Field label="Repetir a cada (meses)">
             <input
-              name="cost"
-              inputMode="decimal"
-              defaultValue={ticket.cost ?? ""}
-              placeholder="0,00"
+              name="recurrence"
+              type="number"
+              min="1"
+              defaultValue={ticket.recurrence_months ?? ""}
+              placeholder="Não repete"
             />
           </Field>
         </div>
+        <div className="mt-4" />
+        <Field label="Custo (R$)">
+          <input
+            name="cost"
+            inputMode="decimal"
+            defaultValue={ticket.cost ?? ""}
+            placeholder="0,00"
+          />
+        </Field>
         <Submit busy={busy} onCancel={onClose} />
       </form>
     </Modal>
@@ -624,11 +675,57 @@ function TicketSheet({
               </div>
             )}
 
+            <div className="ts-history">
+              <strong>Histórico</strong>
+              <ol>
+                {[...(m.history ?? [])].reverse().map((h, i) => (
+                  <li key={i}>
+                    <div className="ts-when">
+                      <b>{h.by}</b> editou ·{" "}
+                      {new Date(h.at).toLocaleString("pt-BR", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                    <ul>
+                      {h.changes.map((c) => (
+                        <li key={c.field}>
+                          <span className="ts-field">{c.field}</span>
+                          {c.field === "Descrição" ? (
+                            <span className="ts-to">alterada</span>
+                          ) : (
+                            <>
+                              <s>{c.from}</s>
+                              <span aria-hidden="true">→</span>
+                              <span className="ts-to">{c.to}</span>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+                <li>
+                  <div className="ts-when">
+                    <b>{owner?.name ?? "Alguém"}</b> abriu o chamado ·{" "}
+                    {dateLabel(m.created_at.slice(0, 10), {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </div>
+                </li>
+              </ol>
+            </div>
+
             {data.admin && (
               <div className="ts-foot">
                 <Button onClick={() => onEdit(m)}>
                   <Pencil />
-                  Atualizar chamado
+                  Editar chamado
                 </Button>
               </div>
             )}
