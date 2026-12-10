@@ -7,6 +7,7 @@ import { dateLabel, localDate } from "@/lib/junta-types";
 import { findMe } from "@/lib/junta-types";
 import { saveProfile, readNotifications } from "@/lib/junta.functions";
 import { PushSettings } from "./junta-push";
+import { Busy } from "./loader";
 
 export function Profile() {
   const { data, act, setOpenAvailability } = useJunta();
@@ -67,7 +68,7 @@ export function Profile() {
         <Field label="Telefone / WhatsApp">
           <PhoneInput name="phone" defaultValue={data.profile.phone} />
         </Field>
-        <Button disabled={busy}>{busy ? "Salvando…" : "Salvar perfil"}</Button>
+        <Button disabled={busy}>{busy ? <Busy>Salvando…</Busy> : "Salvar perfil"}</Button>
       </form>
 
       <section className="mb-10">

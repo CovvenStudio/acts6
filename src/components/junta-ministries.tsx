@@ -62,6 +62,7 @@ import {
 } from "@/lib/junta.functions";
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
+import { Busy } from "./loader";
 
 type Tab = "roster" | "ministries" | "people";
 type RosterInput = Pick<Roster, "ministry_id" | "date" | "slots">;
@@ -833,7 +834,7 @@ function SlotForm({
             Cancelar
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? "Salvando…" : "Salvar"}
+            {busy ? <Busy>Salvando…</Busy> : "Salvar"}
           </Button>
         </div>
       </form>
@@ -926,7 +927,7 @@ function ConfirmDayForm({
           disabled={busy || !picked || picked === current}
           onClick={() => void save(picked)}
         >
-          {busy ? "Salvando…" : "Confirmar dia"}
+          {busy ? <Busy>Salvando…</Busy> : "Confirmar dia"}
         </Button>
       </div>
     </Modal>

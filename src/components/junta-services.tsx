@@ -23,6 +23,7 @@ import {
 } from "@/lib/recurrence";
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
+import { Busy } from "./loader";
 
 const sections: { frequency: Frequency; title: string; hint: string }[] = [
   { frequency: "weekly", title: "Toda semana", hint: "Cultos e encontros semanais" },
@@ -83,7 +84,7 @@ export function Services() {
               <br />
               <Button className="mt-4" disabled={busy} onClick={useTemplate}>
                 <Sparkles />
-                {busy ? "Cadastrando…" : "Usar o calendário da Junta"}
+                {busy ? <Busy>Cadastrando…</Busy> : "Usar o calendário da Junta"}
               </Button>
             </>
           ) : (

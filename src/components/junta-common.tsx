@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PHONE_PREFIX, groupDigits, localDigits, storedPhone } from "@/lib/phone";
 import { levelLabel, type MemberLevel } from "@/lib/junta-types";
+import { Busy } from "./loader";
 export function Brand() {
   return (
     <div className="brand">
@@ -185,7 +186,7 @@ export function Submit({
         Cancelar
       </Button>
       <Button type="submit" disabled={busy}>
-        {busy ? "Salvando…" : label}
+        {busy ? <Busy>Salvando…</Busy> : label}
       </Button>
     </div>
   );

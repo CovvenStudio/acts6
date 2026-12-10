@@ -6811,3 +6811,148 @@ body {
 .day-pick button.on small {
   color: #ffffffb3;
 }
+
+/* Loading with the logo: graphite tile + turning ring (components/loader.tsx) */
+.logo-spinner {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.logo-spinner svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.logo-spinner:not(.still) svg {
+  animation: ls-turn 0.9s linear infinite;
+}
+.ls-track,
+.ls-arc {
+  fill: none;
+  stroke-width: 7;
+}
+.ls-track {
+  stroke: #1c22301a;
+}
+.ls-arc {
+  stroke: #20242e;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.08s linear;
+}
+.ls-tile {
+  display: grid;
+  place-items: center;
+  width: 70%;
+  height: 70%;
+  border-radius: 30%;
+  color: #fff;
+  background: linear-gradient(160deg, #3a4254, #12151c);
+  box-shadow: inset 0 1px 0 #ffffff30;
+}
+.logo-spinner:not(.still) .ls-tile {
+  animation: ls-breathe 1.4s ease-in-out infinite;
+}
+.ls-tile .brand-symbol-mark {
+  width: 46%;
+}
+@keyframes ls-turn {
+  to {
+    transform: rotate(270deg);
+  }
+}
+@keyframes ls-breathe {
+  50% {
+    transform: scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-spinner:not(.still) svg {
+    animation-duration: 2.4s;
+  }
+  .logo-spinner:not(.still) .ls-tile {
+    animation: none;
+  }
+}
+/* On dark buttons the ring turns light */
+.busy-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.busy-label .ls-track {
+  stroke: currentColor;
+  opacity: 0.25;
+}
+.busy-label .ls-arc {
+  stroke: currentColor;
+}
+.busy-label .ls-tile {
+  width: 62%;
+  height: 62%;
+}
+.page-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 50vh;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  animation: confirm-fade 0.3s ease-out;
+}
+.fetch-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 7px;
+  border: 1px solid #ffffff;
+  border-radius: 999px;
+  background: #ffffffe6;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px -10px #1c223040;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -12px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.fetch-pill.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.ptr {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fffffff2;
+  box-shadow: 0 10px 30px -10px #1c223059;
+  opacity: 0;
+  pointer-events: none;
+}
+.ptr.on {
+  opacity: 1;
+}
+.ptr.rest {
+  transition:
+    transform 0.25s ease,
+    opacity 0.2s;
+}

@@ -7,6 +7,7 @@ import { RichTextField } from "./rich-text";
 import { findMe, localDate, monthLabel } from "@/lib/junta-types";
 import { saveAvailability, saveMaintenance } from "@/lib/junta.functions";
 import { Select } from "./select";
+import { Busy } from "./loader";
 export function GlobalForms() {
   const { data, act, openAvailability, setOpenAvailability, openMaintenance, setOpenMaintenance } =
     useJunta();
@@ -156,7 +157,7 @@ export function GlobalForms() {
               Cancelar
             </Button>
             <Button disabled={!selected.length || busy}>
-              {busy ? "Salvando…" : "Confirmar datas"}
+              {busy ? <Busy>Salvando…</Busy> : "Confirmar datas"}
             </Button>
           </div>
         </form>

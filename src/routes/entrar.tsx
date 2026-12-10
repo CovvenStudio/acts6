@@ -1,7 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { CalendarDays, Users, Wrench } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Busy } from "@/components/loader";
 import { Brand } from "@/components/junta-common";
 import { getSession } from "@/lib/junta.functions";
 import { pageHead } from "@/lib/metadata";
@@ -47,6 +49,7 @@ function GoogleIcon() {
 }
 
 function SignIn() {
+  const [leaving, setLeaving] = useState(false);
   const { erro, email } = Route.useSearch();
   return (
     <div className="auth-layout">
@@ -89,9 +92,15 @@ function SignIn() {
             igreja.
           </p>
           <Button asChild size="lg" variant="outline" className="google-signin w-full h-12">
-            <a href="/api/auth/google">
-              <GoogleIcon />
-              Entrar com Google
+            <a href="/api/auth/google" onClick={() => setLeaving(true)} aria-busy={leaving}>
+              {leaving ? (
+                <Busy>Abrindo o Google…</Busy>
+              ) : (
+                <>
+                  <GoogleIcon />
+                  Entrar com Google
+                </>
+              )}
             </a>
           </Button>
           {erro && (

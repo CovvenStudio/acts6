@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "./junta-common";
 import { useJunta } from "./junta-context";
 import { GlobalForms } from "./junta-forms";
+import { FetchIndicator, PullToRefresh } from "./loader";
 import { signOut } from "@/lib/junta.functions";
 
 const nav = [
@@ -270,6 +271,8 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <MobileNav badges={badges} late={late} current={current.to} onLeave={() => void leave()} />
       <GlobalForms />
+      <FetchIndicator />
+      <PullToRefresh />
     </div>
   );
 }

@@ -76,6 +76,7 @@ import {
 } from "@/lib/junta.functions";
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
+import { Busy } from "./loader";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const firstName = (name?: string) => name?.split(" ").slice(0, 2).join(" ");
@@ -472,7 +473,7 @@ export function Schedules() {
                 </Button>
                 <Button size="sm" disabled={busy || !data.services.length} onClick={generate}>
                   <Sparkles />
-                  {busy ? "Gerando…" : "Gerar automaticamente"}
+                  {busy ? <Busy>Gerando…</Busy> : "Gerar automaticamente"}
                 </Button>
               </>
             )
@@ -1469,7 +1470,7 @@ function EventBody({
           {!o.list.length && needed > 0 && (
             <Button size="sm" disabled={busy} onClick={fill}>
               <Wand2 />
-              {busy ? "Preenchendo…" : "Preencher automaticamente"}
+              {busy ? <Busy>Preenchendo…</Busy> : "Preencher automaticamente"}
             </Button>
           )}
           {!o.service.event_date && (
