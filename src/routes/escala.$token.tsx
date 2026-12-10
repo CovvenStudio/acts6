@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Brand } from "@/components/junta-common";
 import { RosterGrid } from "@/components/junta-roster-grid";
 import { getPublicRoster } from "@/lib/junta.functions";
-import { dateLabel, localDate } from "@/lib/junta-types";
+import { localDate, type EscalaView } from "@/lib/junta-types";
+import { PublicSchedule, vistaParam } from "@/components/junta-schedules";
 
 function shiftMonth(month: string, n: number) {
   const d = new Date(`${month}-15T12:00:00`);
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/escala/$token")({
       .string()
       .regex(/^\d{4}-\d{2}$/)
       .optional(),
+    vista: z.enum(["lista", "eventos", "calendario"]).optional(),
   }),
   loaderDeps: ({ search }) => ({ mes: search.mes }),
   loader: ({ params, deps }) =>
@@ -42,6 +44,9 @@ export const Route = createFileRoute("/escala/$token")({
 function PublicRoster() {
   const roster = Route.useLoaderData();
   const { token } = Route.useParams();
+  const { vista } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const view: EscalaView = vista === "lista" ? "list" : vista === "eventos" ? "events" : "calendar";
   if (!roster)
     return (
       <div className="public-page">
@@ -67,7 +72,7 @@ function PublicRoster() {
           <Link
             to="/escala/$token"
             params={{ token }}
-            search={{ mes: shiftMonth(roster.month, -1) }}
+            search={(prev) => ({ ...prev, mes: shiftMonth(roster.month, -1) })}
             className="public-nav"
             aria-label="Mês anterior"
           >
@@ -77,7 +82,7 @@ function PublicRoster() {
           <Link
             to="/escala/$token"
             params={{ token }}
-            search={{ mes: shiftMonth(roster.month, 1) }}
+            search={(prev) => ({ ...prev, mes: shiftMonth(roster.month, 1) })}
             className="public-nav"
             aria-label="Próximo mês"
           >
@@ -86,30 +91,19 @@ function PublicRoster() {
         </nav>
       </div>
       {roster.escala !== undefined ? (
-        roster.escala?.length ? (
-          <ol className="pub-escala">
-            {roster.escala.map((e) => (
-              <li key={`${e.date}|${e.service}|${e.time}`}>
-                <header>
-                  <strong className="first-cap">
-                    {dateLabel(e.date, { weekday: "long", day: "numeric", month: "long" })}
-                  </strong>
-                  <span>
-                    {e.service}
-                    {e.time ? ` · ${e.time}` : ""}
-                  </span>
-                </header>
-                <dl>
-                  {e.roles.map((r) => (
-                    <div key={r.name}>
-                      <dt>{r.name}</dt>
-                      <dd>{r.people.join(", ")}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ol>
+        roster.escala ? (
+          <PublicSchedule
+            escala={roster.escala}
+            month={roster.month}
+            view={view}
+            onView={(v) =>
+              void navigate({
+                search: (prev) => ({ ...prev, vista: vistaParam[v] }),
+                replace: true,
+                resetScroll: false,
+              })
+            }
+          />
         ) : (
           <div className="public-missing">
             <h1>Escala ainda não publicada</h1>

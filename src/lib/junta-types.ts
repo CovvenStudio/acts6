@@ -364,13 +364,12 @@ export interface RosterView {
   kind: "custom" | "ministry" | "escala";
   created_at: string;
 }
-/** One culto/evento of the main escala, as a public link shows it: names only. */
-export interface PublicEscalaEvent {
-  date: string;
-  service: string;
-  time: string;
-  roles: { name: string; people: string[] }[];
-}
+/** A published month of the main escala as a public link shows it: names only, no contacts. */
+export type PublicEscala = Pick<
+  JuntaData,
+  "members" | "functions" | "services" | "schedules" | "assignments"
+>;
+export type EscalaView = "list" | "events" | "calendar";
 /** What a public roster link shows: names only, nothing else about people. */
 export interface PublicRoster {
   name: string;
@@ -379,7 +378,7 @@ export interface PublicRoster {
   rosters: Roster[];
   volunteers: { id: string; name: string }[];
   /** Set for the main escala link; null when that month is not published yet. */
-  escala?: PublicEscalaEvent[] | null;
+  escala?: PublicEscala | null;
 }
 export const weekdayNames = [
   "Domingo",

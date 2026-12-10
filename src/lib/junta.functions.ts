@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
-import type { Duty, JuntaData, Member, PublicEscalaEvent, PublicRoster } from "./junta-types";
+import type { Duty, JuntaData, Member, PublicEscala, PublicRoster } from "./junta-types";
 import { ticketChanges, ticketUrl, weekDays } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
@@ -1639,44 +1639,40 @@ export const resetEscalaLink = createServerFn({ method: "POST" })
     return true;
   });
 
-/** A published month of the main escala, names only (first and second name). */
-async function publicEscala(db: Collections, month: string): Promise<PublicEscalaEvent[] | null> {
+/** A published month of the main escala, names only (first and second name, no contacts). */
+async function publicEscala(db: Collections, month: string): Promise<PublicEscala | null> {
   const schedule = await db.schedules.findOne({ month, status: "published" });
   if (!schedule) return null;
   const [assignments, services, functions] = await Promise.all([
     db.assignments.find({ schedule_id: schedule._id }).toArray(),
-    db.services.find().toArray(),
+    db.services.find({ active: true }).toArray(),
     db.functions.find().toArray(),
   ]);
   const memberIds = [...new Set(assignments.flatMap((a) => (a.member_id ? [a.member_id] : [])))];
   const members = await db.members
-    .find({ _id: { $in: memberIds } }, { projection: { name: 1 } })
+    .find({ _id: { $in: memberIds } }, { projection: { name: 1, level: 1 } })
     .toArray();
-  const shortName = (id: string | null) => {
-    const name = members.find((m) => m._id === id)?.name;
-    return name ? name.split(" ").slice(0, 2).join(" ") : "vaga em aberto";
+  return {
+    members: members.map((m) => ({
+      id: m._id,
+      user_id: null,
+      name: m.name.trim().split(/\s+/).slice(0, 2).join(" "),
+      email: null,
+      phone: "",
+      photo_url: null,
+      active: true,
+      level: m.level,
+      monthly_limit: null,
+      function_ids: [],
+      linked_member_id: null,
+      link_rule: null,
+      created_at: "",
+    })),
+    functions: functions.map((f) => ({ id: f._id, name: f.name })),
+    services: services.map((s) => ({ ...withServiceDefaults(out(s)), fixed_member_id: null })),
+    schedules: [{ ...out(schedule), public_token: "" }],
+    assignments: assignments.map((a) => ({ ...out(a), warning: null, duties: a.duties ?? [] })),
   };
-  const groups = new Map<string, typeof assignments>();
-  for (const a of assignments) {
-    const key = `${a.date}|${a.service_id}`;
-    groups.set(key, [...(groups.get(key) ?? []), a]);
-  }
-  return [...groups.values()]
-    .map((list) => {
-      const service = services.find((s) => s._id === list[0]!.service_id);
-      return {
-        date: list[0]!.date,
-        service: service?.name ?? "Culto",
-        time: service?.time ?? "",
-        roles: functions
-          .map((f) => ({
-            name: f.name,
-            people: list.filter((a) => a.function_id === f._id).map((a) => shortName(a.member_id)),
-          }))
-          .filter((r) => r.people.length),
-      };
-    })
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
 /** The roster behind a public link, for one month. No sign-in needed. */

@@ -50,7 +50,8 @@ import {
   type Service,
   type JuntaData,
 } from "@/lib/junta-types";
-import { findMe } from "@/lib/junta-types";
+import { findMe, type EscalaView, type PublicEscala } from "@/lib/junta-types";
+import { JuntaProvider } from "./junta-context";
 import { generateSchedule, assignmentWarnings } from "@/lib/scheduler";
 import { occursOn, recurrenceLabel } from "@/lib/recurrence";
 import {
@@ -82,6 +83,13 @@ import {
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
 import { Busy } from "./loader";
+
+/** The view's name in a public link (?vista=…). */
+export const vistaParam = {
+  list: "lista",
+  events: "eventos",
+  calendar: "calendario",
+} as const satisfies Record<EscalaView, string>;
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const firstName = (name?: string) => name?.split(" ").slice(0, 2).join(" ");
@@ -119,7 +127,7 @@ export function Schedules() {
   const { data, act } = useJunta();
   const today = localDate();
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [view, setView] = useState<"list" | "events" | "calendar">("calendar");
+  const [view, setView] = useState<EscalaView>("calendar");
   const [onlyMine, setOnlyMine] = useState(false);
   const [editing, setEditing] = useState<Assignment | null>(null);
   const [swapping, setSwapping] = useState<Assignment | null>(null);
@@ -283,7 +291,7 @@ export function Schedules() {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar o link.");
       return;
     }
-    const url = `${window.location.origin}/escala/${token}?mes=${month}`;
+    const url = `${window.location.origin}/escala/${token}?mes=${month}&vista=${vistaParam[view]}`;
     const description =
       schedule?.status === "published"
         ? "Quem tiver o link vê a escala, sem precisar entrar. O mesmo link serve para os outros meses."
@@ -400,35 +408,7 @@ export function Schedules() {
           )}
         </div>
         <div className="heading-actions">
-          <div className="segmented">
-            <Button
-              variant="ghost"
-              size="sm"
-              className={view === "list" ? "selected" : ""}
-              onClick={() => setView("list")}
-            >
-              <List />
-              Lista
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={view === "events" ? "selected" : ""}
-              onClick={() => setView("events")}
-            >
-              <Church />
-              Eventos
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={view === "calendar" ? "selected" : ""}
-              onClick={() => setView("calendar")}
-            >
-              <CalendarDays />
-              Calendário
-            </Button>
-          </div>
+          <ViewSwitch view={view} onChange={setView} />
 
           {schedule ? (
             <>
@@ -1850,5 +1830,174 @@ function EditAssignment({ assignment, onClose }: { assignment: Assignment; onClo
         />
       </form>
     </Modal>
+  );
+}
+
+function ViewSwitch({ view, onChange }: { view: EscalaView; onChange: (v: EscalaView) => void }) {
+  const options: [EscalaView, string, typeof List][] = [
+    ["list", "Lista", List],
+    ["events", "Eventos", Church],
+    ["calendar", "Calendário", CalendarDays],
+  ];
+  return (
+    <div className="segmented">
+      {options.map(([v, label, Icon]) => (
+        <Button
+          key={v}
+          variant="ghost"
+          size="sm"
+          className={view === v ? "selected" : ""}
+          onClick={() => onChange(v)}
+        >
+          <Icon />
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** The month as anyone with the public link sees it: the same views, read-only. */
+function PublicScheduleBody({
+  month,
+  view,
+  onView,
+}: {
+  month: string;
+  view: EscalaView;
+  onView: (v: EscalaView) => void;
+}) {
+  const { data } = useJunta();
+  const today = localDate();
+  const schedule = data.schedules[0];
+  const items = data.assignments;
+  const service = (id: string) => data.services.find((s) => s.id === id);
+  const groups = [...items]
+    .sort(
+      (x, y) =>
+        x.date.localeCompare(y.date) ||
+        (service(x.service_id)?.time ?? "").localeCompare(service(y.service_id)?.time ?? ""),
+    )
+    .reduce((map, a) => {
+      const key = `${a.date}|${a.service_id}`;
+      map.set(key, [...(map.get(key) ?? []), a]);
+      return map;
+    }, new Map<string, Assignment[]>());
+  return (
+    <>
+      <div className="filter-bar">
+        <MonthSummary month={month} items={items} hasSchedule />
+        <ViewSwitch view={view} onChange={onView} />
+      </div>
+      {view === "events" ? (
+        <EventsView
+          month={month}
+          items={items}
+          myId={undefined}
+          today={today}
+          hasSchedule={Boolean(schedule)}
+          onEdit={() => {}}
+        />
+      ) : view === "calendar" ? (
+        <MonthCalendar
+          month={month}
+          items={items}
+          myId={undefined}
+          today={today}
+          hasSchedule={Boolean(schedule)}
+          onEdit={() => {}}
+        />
+      ) : (
+        [...groups.entries()].map(([key, list]) => {
+          const s = service(list[0]!.service_id);
+          return (
+            <section className="service-list-group" key={key}>
+              <div className="service-list-heading">
+                <div>
+                  <h3 className="font-bold first-cap">
+                    {dateLabel(list[0]!.date, { weekday: "long", day: "numeric", month: "long" })}
+                  </h3>
+                  <div className="meta-line">
+                    <Clock />
+                    {s?.time} · {s?.name}
+                  </div>
+                </div>
+                {list[0]!.date === today && <Tag>Hoje</Tag>}
+              </div>
+              {list.map((a, i) => {
+                const m = data.members.find((x) => x.id === a.member_id);
+                const duties = (s?.duties ?? [])
+                  .filter((d) => a.duties.includes(d.id))
+                  .map((d) => d.name);
+                return (
+                  <div className="assignment-row" key={a.id}>
+                    <div className="assigned-name">
+                      {m ? (
+                        <Avatar name={m.name} variant={i} photo={null} />
+                      ) : (
+                        <span className="alert-symbol danger">
+                          <TriangleAlert size={16} />
+                        </span>
+                      )}
+                      <div>
+                        <div>{m?.name ?? "Vaga em aberto"}</div>
+                        <small>{data.functions.find((f) => f.id === a.function_id)?.name}</small>
+                        {duties.length > 0 && (
+                          <div className="mt-1">
+                            <Tag tone="info">
+                              <DutyLabel names={[duties.join(", ")]} />
+                            </Tag>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })
+      )}
+    </>
+  );
+}
+
+export function PublicSchedule({
+  escala,
+  month,
+  view,
+  onView,
+}: {
+  escala: PublicEscala;
+  month: string;
+  view: EscalaView;
+  onView: (v: EscalaView) => void;
+}) {
+  const initial: JuntaData = {
+    userId: "",
+    admin: false,
+    demo: false,
+    profile: { id: "", name: "", email: "", phone: "", photo_url: null, created_at: "" },
+    ...escala,
+    availability: [],
+    maintenance: [],
+    assets: [],
+    notifications: [],
+    swaps: [],
+    families: [],
+    visits: [],
+    aid_families: [],
+    foods: [],
+    basket_types: [],
+    baskets: [],
+    ministries: [],
+    volunteers: [],
+    rosters: [],
+    roster_views: [],
+  };
+  return (
+    <JuntaProvider initial={initial}>
+      <PublicScheduleBody month={month} view={view} onView={onView} />
+    </JuntaProvider>
   );
 }
