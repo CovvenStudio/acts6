@@ -126,7 +126,7 @@ function SignIn() {
             </span>
             <span>
               <Wrench />
-              Cuidados
+              Manutenções
             </span>
           </div>
         </div>

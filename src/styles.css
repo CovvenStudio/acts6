@@ -6959,3 +6959,117 @@ html[data-pulling] .fetch-pill {
     transform 0.25s ease,
     opacity 0.2s;
 }
+
+/* Notifications: the bell's panel and the Perfil tab */
+.notif-pop {
+  width: min(360px, calc(100vw - 24px));
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.notif-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.notif-pop-head strong {
+  font-size: 14px;
+}
+.notif-list {
+  display: flex;
+  flex-direction: column;
+}
+.notif-item {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.notif-item.unread {
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
+}
+.notif-item.clickable {
+  cursor: pointer;
+}
+.notif-item.clickable:hover {
+  background: var(--muted);
+}
+.notif-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.notif-top strong {
+  font-size: 13.5px;
+  flex: 1;
+  min-width: 0;
+}
+.notif-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.notif-go {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.notif-item p {
+  margin: 4px 0 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.notif-pop .notif-item p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notif-item small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.notif-empty {
+  padding: 22px 16px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+}
+.notif-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  text-decoration: none;
+}
+.notif-all:hover {
+  background: var(--muted);
+}
+.notif-list.full {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+}
+.notif-list.full .notif-item:last-child {
+  border-bottom: 0;
+}
+.profile-tabs {
+  margin: 8px 0 26px;
+  max-width: 420px;
+}

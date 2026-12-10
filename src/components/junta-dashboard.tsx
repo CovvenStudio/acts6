@@ -216,8 +216,8 @@ export function Dashboard() {
     },
     {
       id: "care",
-      label: "Cuidados com a igreja",
-      short: "Cuidados",
+      label: "Manutenções",
+      short: "Manutenções",
       icon: <Wrench size={15} strokeWidth={2} />,
       badge: pending.length,
       lead: pending.length

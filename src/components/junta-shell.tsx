@@ -8,7 +8,6 @@ import {
   Users,
   Church,
   UserRound,
-  Bell,
   LogOut,
   LogIn,
   Eye,
@@ -24,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "./junta-common";
 import { useJunta } from "./junta-context";
 import { GlobalForms } from "./junta-forms";
+import { NotificationBell } from "./junta-notifications";
 import { FetchIndicator, PullToRefresh } from "./loader";
 import { signOut } from "@/lib/junta.functions";
 
@@ -104,7 +104,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const current = nav.find((n) => pathname === (data.demo ? n.demo : n.to)) ?? nav[0];
-  const unread = data.notifications.filter((n) => !n.read).length;
   const perfil = data.demo ? "/demo/perfil" : "/perfil";
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
@@ -234,16 +233,7 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="topbar-right">
-            <Link
-              to={perfil}
-              hash="notificacoes"
-              className="round-btn"
-              title="Notificações"
-              aria-label={`Notificações${unread ? `: ${unread} não lidas` : ""}`}
-            >
-              <Bell size={17} strokeWidth={1.8} />
-              {unread > 0 && <span className="round-badge">{unread}</span>}
-            </Link>
+            <NotificationBell />
             {data.demo && (
               <Button size="sm" asChild>
                 <Link to="/entrar" aria-label="Entrar com Google">

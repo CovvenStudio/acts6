@@ -181,6 +181,8 @@ export interface Notification {
   message: string;
   read: boolean;
   created_at: string;
+  /** Page the notification is about (e.g. a ticket); older ones have none. */
+  url?: string;
 }
 export interface SwapRequest {
   id: string;

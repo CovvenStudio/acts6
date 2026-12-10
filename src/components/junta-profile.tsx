@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Bell, CalendarX, CheckCheck, Mail } from "lucide-react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { Bell, CalendarX, CheckCheck, Mail, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Avatar, Tag, Empty, Field, PhoneInput, LevelTag } from "./junta-common";
+import { Avatar, Tag, Field, PhoneInput, LevelTag } from "./junta-common";
 import { dateLabel, localDate } from "@/lib/junta-types";
 import { findMe } from "@/lib/junta-types";
-import { saveProfile, readNotifications } from "@/lib/junta.functions";
+import { saveProfile } from "@/lib/junta.functions";
+import { NotificationList } from "./junta-notifications";
+import { useMarkRead } from "@/hooks/use-mark-read";
 import { PushSettings } from "./junta-push";
 import { Busy } from "./loader";
 
@@ -17,7 +20,17 @@ export function Profile() {
   const myDays = data.availability
     .filter((a) => a.user_id === data.userId && a.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
-  const unread = data.notifications.filter((n) => !n.read).length;
+  const { unread, markRead } = useMarkRead();
+  const hash = useRouterState({ select: (s) => s.location.hash });
+  const navigate = useNavigate();
+  const tab = hash === "notificacoes" ? "notifications" : "profile";
+  const setTab = (t: typeof tab) =>
+    void navigate({
+      to: ".",
+      hash: t === "notifications" ? "notificacoes" : "",
+      replace: true,
+      resetScroll: false,
+    });
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -61,91 +74,92 @@ export function Profile() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="mb-10">
-        <Field label="Nome">
-          <input name="name" required minLength={2} defaultValue={data.profile.name} />
-        </Field>
-        <Field label="Telefone / WhatsApp">
-          <PhoneInput name="phone" defaultValue={data.profile.phone} />
-        </Field>
-        <Button disabled={busy}>{busy ? <Busy>Salvando…</Busy> : "Salvar perfil"}</Button>
-      </form>
+      <div className="segmented ts-tabs profile-tabs" role="tablist">
+        <Button
+          variant="ghost"
+          size="sm"
+          role="tab"
+          aria-selected={tab === "profile"}
+          className={tab === "profile" ? "selected" : ""}
+          onClick={() => setTab("profile")}
+        >
+          <UserRound />
+          Perfil
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          role="tab"
+          aria-selected={tab === "notifications"}
+          className={tab === "notifications" ? "selected" : ""}
+          onClick={() => setTab("notifications")}
+        >
+          <Bell />
+          Notificações
+          {unread > 0 && <span className="ts-count">{unread}</span>}
+        </Button>
+      </div>
 
-      <section className="mb-10">
-        <div className="section-heading">
-          <h2>
-            <CalendarX />
-            Minhas indisponibilidades
-          </h2>
-          <Button variant="outline" size="sm" onClick={() => setOpenAvailability(true)}>
-            Marcar datas
-          </Button>
-        </div>
-        {myDays.length ? (
-          <div className="flex flex-wrap gap-2">
-            {myDays.map((d) => (
-              <Tag key={d.id} tone="neutral">
-                {dateLabel(d.date, { weekday: "short", day: "numeric", month: "short" })}
-                {d.reason ? ` · ${d.reason}` : ""}
-              </Tag>
-            ))}
-          </div>
-        ) : (
-          <p className="help-text">
-            Nenhuma data marcada. Avise quando não puder servir, antes da escala ser gerada.
-          </p>
-        )}
-      </section>
+      {tab === "profile" ? (
+        <>
+          <form onSubmit={submit} className="mb-10">
+            <Field label="Nome">
+              <input name="name" required minLength={2} defaultValue={data.profile.name} />
+            </Field>
+            <Field label="Telefone / WhatsApp">
+              <PhoneInput name="phone" defaultValue={data.profile.phone} />
+            </Field>
+            <Button disabled={busy}>{busy ? <Busy>Salvando…</Busy> : "Salvar perfil"}</Button>
+          </form>
 
-      <section id="notificacoes">
-        <div className="section-heading">
-          <h2>
-            <Bell />
-            Notificações
-          </h2>
-          {unread > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                act(
-                  () => readNotifications(),
-                  "Notificações marcadas como lidas.",
-                  (d) => ({
-                    ...d,
-                    notifications: d.notifications.map((n) => ({ ...n, read: true })),
-                  }),
-                )
-              }
-            >
-              <CheckCheck />
-              Marcar como lidas
-            </Button>
-          )}
-        </div>
-        <PushSettings />
-        {data.notifications.length ? (
-          data.notifications.map((n) => (
-            <div className="notification-item" key={n.id}>
-              <div className="flex items-center gap-2">
-                <strong className="text-sm">{n.title}</strong>
-                {!n.read && <Tag tone="info">Nova</Tag>}
-              </div>
-              <p>{n.message}</p>
-              <small className="help-text">
-                {new Date(n.created_at).toLocaleString("pt-BR", {
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </small>
+          <section className="mb-10">
+            <div className="section-heading">
+              <h2>
+                <CalendarX />
+                Minhas indisponibilidades
+              </h2>
+              <Button variant="outline" size="sm" onClick={() => setOpenAvailability(true)}>
+                Marcar datas
+              </Button>
             </div>
-          ))
-        ) : (
-          <Empty title="Sem notificações" />
-        )}
-      </section>
+            {myDays.length ? (
+              <div className="flex flex-wrap gap-2">
+                {myDays.map((d) => (
+                  <Tag key={d.id} tone="neutral">
+                    {dateLabel(d.date, { weekday: "short", day: "numeric", month: "short" })}
+                    {d.reason ? ` · ${d.reason}` : ""}
+                  </Tag>
+                ))}
+              </div>
+            ) : (
+              <p className="help-text">
+                Nenhuma data marcada. Avise quando não puder servir, antes da escala ser gerada.
+              </p>
+            )}
+          </section>
+        </>
+      ) : (
+        <section>
+          <PushSettings />
+          <div className="section-heading">
+            <h2>
+              <Bell />
+              Todas as notificações
+            </h2>
+            {unread > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void markRead("Notificações marcadas como lidas.")}
+              >
+                <CheckCheck />
+                Marcar como lidas
+              </Button>
+            )}
+          </div>
+          <NotificationList />
+        </section>
+      )}
     </div>
   );
 }

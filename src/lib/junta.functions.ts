@@ -58,6 +58,7 @@ async function notify(
       message,
       read: false,
       created_at: nowIso(),
+      url,
     })),
   );
   // Loaded lazily so the browser bundle never references server-only modules.
