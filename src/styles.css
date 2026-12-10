@@ -7116,3 +7116,79 @@ html[data-pulling] .fetch-pill {
     order: 2;
   }
 }
+
+/* Ministérios → Pessoas: filters */
+.people-filters {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.people-filter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.people-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.people-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.people-chip:hover {
+  border-color: #1c223033;
+}
+.people-chip.on {
+  background: #20242e;
+  border-color: #20242e;
+  color: #fff;
+}
+.people-chip.alt:not(.on) {
+  border-style: dashed;
+}
+.people-chip-n {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #1c22300d;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.people-chip.on .people-chip-n {
+  background: #ffffff26;
+}
+.people-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.min-tag.on {
+  background: #2459c9;
+  color: #fff;
+}
+.people-none {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}

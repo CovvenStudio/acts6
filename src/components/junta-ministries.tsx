@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import {
+  Check,
   ChevronLeft,
   Eraser,
   Layers,
@@ -1118,14 +1119,34 @@ function MinistryForm({ ministry, onClose }: { ministry: Ministry | null; onClos
 function PeopleList({ onEdit }: { onEdit: (v: Volunteer) => void }) {
   const { data, act } = useJunta();
   const [search, setSearch] = useState("");
+  // Ministry filter: none picked = everyone; "any" = in at least one picked, "all" = in every one.
+  const [picked, setPicked] = useState<string[]>([]);
+  const [match, setMatch] = useState<"any" | "all">("any");
+  const [multi, setMulti] = useState(false);
+  const [status, setStatus] = useState<"active" | "inactive" | "all">("active");
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const month = localDate().slice(0, 7);
   const monthName = new Date().toLocaleDateString("pt-BR", { month: "long" });
   const served = new Map<string, number>();
   for (const r of data.rosters)
     if (r.date.startsWith(month))
       for (const id of r.slots.flat()) served.set(id, (served.get(id) ?? 0) + 1);
+  const inMinistries = (v: Volunteer) =>
+    v.ministry_ids.filter((id) => data.ministries.some((m) => m.id === id));
+  const byStatus = (v: Volunteer) =>
+    status === "all" || (status === "active" ? v.active : !v.active);
   const people = data.volunteers
     .filter((v) => v.name.toLowerCase().includes(search.toLowerCase()))
+    .filter(byStatus)
+    .filter((v) => !multi || inMinistries(v).length > 1)
+    .filter(
+      (v) =>
+        !picked.length ||
+        (match === "all"
+          ? picked.every((id) => v.ministry_ids.includes(id))
+          : picked.some((id) => v.ministry_ids.includes(id))),
+    )
     .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
   if (!data.volunteers.length)
     return (
@@ -1137,15 +1158,104 @@ function PeopleList({ onEdit }: { onEdit: (v: Volunteer) => void }) {
     );
   return (
     <>
-      <div className="relative w-full max-w-sm mb-4">
-        <Search className="absolute left-3 top-3.5 text-muted-foreground" size={17} />
-        <input
-          className="search-input pl-10"
-          aria-label="Buscar pessoa"
-          placeholder="Buscar pessoa"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="people-filters">
+        <div className="people-filter-top">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute left-3 top-3.5 text-muted-foreground" size={17} />
+            <input
+              className="search-input pl-10"
+              aria-label="Buscar pessoa"
+              placeholder="Buscar pessoa"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="segmented">
+            {(
+              [
+                ["active", "Ativos"],
+                ["inactive", "Inativos"],
+                ["all", "Todos"],
+              ] as const
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                variant="ghost"
+                size="sm"
+                className={status === id ? "selected" : ""}
+                onClick={() => setStatus(id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="people-chips" role="group" aria-label="Filtrar por ministério">
+          <button
+            type="button"
+            className={`people-chip ${!picked.length && !multi ? "on" : ""}`}
+            onClick={() => {
+              setPicked([]);
+              setMulti(false);
+            }}
+          >
+            Todos os ministérios
+          </button>
+          {data.ministries.map((m) => {
+            const n = data.volunteers.filter(
+              (v) => byStatus(v) && v.ministry_ids.includes(m.id),
+            ).length;
+            const on = picked.includes(m.id);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={on}
+                className={`people-chip ${on ? "on" : ""}`}
+                onClick={() => toggle(m.id)}
+              >
+                {on && <Check size={13} />}
+                {m.name}
+                <span className="people-chip-n">{n}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-pressed={multi}
+            className={`people-chip alt ${multi ? "on" : ""}`}
+            onClick={() => setMulti((v) => !v)}
+          >
+            <Layers size={13} />
+            Em mais de um ministério
+          </button>
+        </div>
+        {picked.length > 1 && (
+          <div className="people-match">
+            <span>Mostrar quem está em</span>
+            <div className="segmented">
+              <Button
+                variant="ghost"
+                size="sm"
+                className={match === "any" ? "selected" : ""}
+                onClick={() => setMatch("any")}
+              >
+                Qualquer um deles
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={match === "all" ? "selected" : ""}
+                onClick={() => setMatch("all")}
+              >
+                Todos ao mesmo tempo
+              </Button>
+            </div>
+          </div>
+        )}
+        <p className="help-text">
+          {people.length} {people.length === 1 ? "pessoa" : "pessoas"}
+        </p>
       </div>
       <div className="mem-list">
         <div className="people-row mem-head">
@@ -1155,6 +1265,7 @@ function PeopleList({ onEdit }: { onEdit: (v: Volunteer) => void }) {
           <span>Escalas em {monthName}</span>
           <span />
         </div>
+        {!people.length && <p className="people-none">Ninguém encontrado com esses filtros.</p>}
         {people.map((v) => (
           <div className={`people-row ${v.active ? "" : "inactive"}`} key={v.id}>
             <strong>
@@ -1166,7 +1277,7 @@ function PeopleList({ onEdit }: { onEdit: (v: Volunteer) => void }) {
                 .map((id) => data.ministries.find((m) => m.id === id))
                 .filter((m) => m !== undefined)
                 .map((m) => (
-                  <span key={m.id} className="min-tag">
+                  <span key={m.id} className={`min-tag ${picked.includes(m.id) ? "on" : ""}`}>
                     {m.name}
                   </span>
                 ))}
