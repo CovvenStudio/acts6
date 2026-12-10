@@ -6193,6 +6193,27 @@ body {
   line-height: 1.5;
   color: var(--muted-foreground);
 }
+.push-text {
+  flex: 1;
+  min-width: 0;
+}
+.push-actions {
+  display: flex;
+  gap: 8px;
+}
+/* Phones: text gets the full width, the buttons go on their own row below. */
+@media (max-width: 640px) {
+  .push-card {
+    align-items: flex-start;
+  }
+  .push-actions {
+    flex-basis: 100%;
+    padding-left: 40px;
+  }
+  .push-actions > * {
+    flex: 1;
+  }
+}
 
 /* Dropdowns (components/select.tsx): trigger like the inputs, list in the app's glass style */
 .ui-select {

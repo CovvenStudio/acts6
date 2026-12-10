@@ -130,18 +130,20 @@ export function PushSettings() {
       <span className="mc-icon">
         {state === "on" ? <BellRing size={14} /> : <Smartphone size={14} />}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="push-text">
         <strong>Notificações no celular</strong>
         <p>{data.demo ? "Entre na sua conta para receber avisos no celular." : text[state]}</p>
       </div>
       {!data.demo && state === "off" && (
-        <Button size="sm" onClick={() => void enable()} disabled={busy}>
-          <BellRing />
-          Ativar
-        </Button>
+        <div className="push-actions">
+          <Button size="sm" onClick={() => void enable()} disabled={busy}>
+            <BellRing />
+            Ativar
+          </Button>
+        </div>
       )}
       {!data.demo && state === "on" && (
-        <div className="flex gap-2">
+        <div className="push-actions">
           <Button size="sm" variant="outline" onClick={() => void test()} disabled={busy}>
             <Send />
             Testar
