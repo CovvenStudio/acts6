@@ -8,7 +8,7 @@ import { pageHead } from "@/lib/metadata";
 
 const messages: Record<string, string> = {
   "nao-cadastrado":
-    "Este e-mail ainda não está cadastrado na Junta. Peça ao administrador para cadastrar você como membro e tente de novo.",
+    "Este e-mail ainda não está cadastrado no Diakon6 App. Peça ao administrador para cadastrar você como membro e tente de novo.",
   expirado: "O login demorou demais ou foi interrompido. Tente de novo.",
   cancelado: "O login com Google foi cancelado.",
   falha: "Não foi possível entrar agora. Tente novamente em instantes.",
