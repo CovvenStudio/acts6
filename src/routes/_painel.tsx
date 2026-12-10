@@ -7,8 +7,14 @@ import { Shell } from "@/components/junta-shell";
 
 // Signed-in area: every page below needs a session and shares the loaded data.
 export const Route = createFileRoute("/_painel")({
-  beforeLoad: async () => {
-    const user = await getSession();
+  // Checked once and kept for a few minutes: running it on every page change
+  // made each tap on the menu wait for the server. Sign-out clears it.
+  beforeLoad: async ({ context }) => {
+    const user = await context.queryClient.ensureQueryData({
+      queryKey: ["session"],
+      queryFn: () => getSession(),
+      staleTime: 5 * 60_000,
+    });
     if (!user) throw redirect({ to: "/entrar" });
     return { user };
   },

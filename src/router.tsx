@@ -15,8 +15,10 @@ export const getRouter = () => {
     defaultPreloadStaleTime: 0,
     // A page that takes a moment to load shows the logo loader (not a blank screen).
     defaultPendingComponent: () => <PageLoader />,
-    defaultPendingMs: 250,
-    defaultPendingMinMs: 300,
+    defaultPendingMs: 400,
+    defaultPendingMinMs: 200,
+    // Load a page's code as soon as a finger (or mouse) is on its link.
+    defaultPreload: "intent",
   });
 
   return router;

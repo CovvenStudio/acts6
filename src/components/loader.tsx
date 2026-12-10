@@ -1,7 +1,6 @@
 // Loading in the app's identity: the diakon6 "6" in its graphite tile, with a ring that turns.
 import { useEffect, useRef, useState } from "react";
 import { useIsFetching, useIsMutating, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
 
 /** The logo tile with a turning ring. `progress` (0–1) draws the ring instead of spinning. */
 export function LogoSpinner({
@@ -93,7 +92,6 @@ const MAX = 110;
  */
 export function PullToRefresh() {
   const queryClient = useQueryClient();
-  const router = useRouter();
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const pullRef = useRef(0);
@@ -102,63 +100,86 @@ export function PullToRefresh() {
   useEffect(() => {
     if (!("ontouchstart" in window)) return;
     let startY: number | null = null;
+    let pulling = false;
     const set = (v: number) => {
       pullRef.current = v;
       setPull(v);
     };
     const blocked = (target: EventTarget | null) =>
       busyRef.current ||
-      // Not while a dialog, sheet or menu is open, nor inside something that scrolls itself.
+      window.scrollY > 0 ||
+      // Not while a dialog, sheet or menu is open.
       Boolean(document.querySelector('[role="dialog"], [data-vaul-drawer], [role="listbox"]')) ||
+      // Not from the navigation, buttons and links (a tap must stay a tap), nor from
+      // things that scroll or take text.
       (target instanceof Element &&
-        Boolean(target.closest("textarea, .rgrid-scroll, [data-no-pull]")));
-    const start = (e: TouchEvent) => {
-      startY = window.scrollY <= 0 && !blocked(e.target) ? (e.touches[0]?.clientY ?? null) : null;
-    };
+        Boolean(
+          target.closest(
+            ".bottom-nav, .topbar, a, button, input, select, textarea, label, .rgrid-scroll, [data-no-pull]",
+          ),
+        ));
+    // touchmove is only watched during a possible pull, so normal scrolling stays smooth.
     const move = (e: TouchEvent) => {
       if (startY === null) return;
       const dy = (e.touches[0]?.clientY ?? startY) - startY;
-      if (dy <= 0 || window.scrollY > 0) {
-        if (pullRef.current) set(0);
-        return;
+      if (!pulling) {
+        // A small dead zone: shaky taps are never taken for a pull.
+        if (dy < 12 || window.scrollY > 0) {
+          if (dy < -4) stop();
+          return;
+        }
+        pulling = true;
       }
-      // Resistance: the further you pull, the slower it follows.
-      set(Math.min(MAX, dy * 0.5));
       if (e.cancelable) e.preventDefault();
+      // Resistance: the further you pull, the slower it follows.
+      set(Math.min(MAX, Math.max(0, (dy - 12) * 0.5)));
+    };
+    const stop = () => {
+      startY = null;
+      pulling = false;
+      window.removeEventListener("touchmove", move);
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || blocked(e.target)) return;
+      startY = e.touches[0]?.clientY ?? null;
+      pulling = false;
+      window.addEventListener("touchmove", move, { passive: false });
     };
     const end = async () => {
-      const go = pullRef.current >= THRESHOLD;
-      startY = null;
+      const go = pulling && pullRef.current >= THRESHOLD;
+      const wasPulling = pulling;
+      stop();
       if (!go) {
-        set(0);
+        if (wasPulling || pullRef.current) set(0);
         return;
       }
       busyRef.current = true;
       setRefreshing(true);
+      // The pull already shows its own spinner: hide the "Atualizando…" pill meanwhile.
+      document.documentElement.dataset["pulling"] = "1";
       set(THRESHOLD * 0.75);
       try {
         await Promise.all([
           queryClient.refetchQueries({ type: "active" }),
-          router.invalidate(),
-          new Promise((r) => setTimeout(r, 600)),
+          new Promise((r) => setTimeout(r, 500)),
         ]);
       } finally {
         busyRef.current = false;
         setRefreshing(false);
+        delete document.documentElement.dataset["pulling"];
         set(0);
       }
     };
     window.addEventListener("touchstart", start, { passive: true });
-    window.addEventListener("touchmove", move, { passive: false });
     window.addEventListener("touchend", end);
     window.addEventListener("touchcancel", end);
     return () => {
+      stop();
       window.removeEventListener("touchstart", start);
-      window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", end);
       window.removeEventListener("touchcancel", end);
     };
-  }, [queryClient, router]);
+  }, [queryClient]);
 
   const visible = pull > 4 || refreshing;
   return (

@@ -6933,6 +6933,9 @@ body {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+html[data-pulling] .fetch-pill {
+  display: none;
+}
 .ptr {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
