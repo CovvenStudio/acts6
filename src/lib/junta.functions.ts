@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
-import type { Duty, JuntaData, Member, PublicRoster } from "./junta-types";
+import type { Duty, JuntaData, Member, PublicEscalaEvent, PublicRoster } from "./junta-types";
 import { ticketChanges, ticketUrl, weekDays } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
@@ -1612,6 +1612,73 @@ export const deleteRosterView = createServerFn({ method: "POST" })
     return true;
   });
 
+/** The public link of the main escala (created on first use; the same link every month). */
+export const getEscalaLink = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    const found = await context.db.rosterViews.findOne({ kind: "escala" });
+    if (found) return found._id;
+    const token = linkToken();
+    await context.db.rosterViews.insertOne({
+      _id: token,
+      name: "Escala da Junta Diaconal",
+      ministry_ids: [],
+      kind: "escala",
+      created_at: nowIso(),
+    });
+    return token;
+  });
+
+/** Turns the main escala's public link off (a new one is made next time). */
+export const resetEscalaLink = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    await context.db.rosterViews.deleteMany({ kind: "escala" });
+    return true;
+  });
+
+/** A published month of the main escala, names only (first and second name). */
+async function publicEscala(db: Collections, month: string): Promise<PublicEscalaEvent[] | null> {
+  const schedule = await db.schedules.findOne({ month, status: "published" });
+  if (!schedule) return null;
+  const [assignments, services, functions] = await Promise.all([
+    db.assignments.find({ schedule_id: schedule._id }).toArray(),
+    db.services.find().toArray(),
+    db.functions.find().toArray(),
+  ]);
+  const memberIds = [...new Set(assignments.flatMap((a) => (a.member_id ? [a.member_id] : [])))];
+  const members = await db.members
+    .find({ _id: { $in: memberIds } }, { projection: { name: 1 } })
+    .toArray();
+  const shortName = (id: string | null) => {
+    const name = members.find((m) => m._id === id)?.name;
+    return name ? name.split(" ").slice(0, 2).join(" ") : "vaga em aberto";
+  };
+  const groups = new Map<string, typeof assignments>();
+  for (const a of assignments) {
+    const key = `${a.date}|${a.service_id}`;
+    groups.set(key, [...(groups.get(key) ?? []), a]);
+  }
+  return [...groups.values()]
+    .map((list) => {
+      const service = services.find((s) => s._id === list[0]!.service_id);
+      return {
+        date: list[0]!.date,
+        service: service?.name ?? "Culto",
+        time: service?.time ?? "",
+        roles: functions
+          .map((f) => ({
+            name: f.name,
+            people: list.filter((a) => a.function_id === f._id).map((a) => shortName(a.member_id)),
+          }))
+          .filter((r) => r.people.length),
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+
 /** The roster behind a public link, for one month. No sign-in needed. */
 export const getPublicRoster = createServerFn({ method: "GET" })
   .middleware([withDb])
@@ -1620,6 +1687,15 @@ export const getPublicRoster = createServerFn({ method: "GET" })
     const { db } = context;
     const view = await db.rosterViews.findOne({ _id: data.token });
     if (!view) return null;
+    if (view.kind === "escala")
+      return {
+        name: view.name,
+        month: data.month,
+        ministries: [],
+        rosters: [],
+        volunteers: [],
+        escala: await publicEscala(db, data.month),
+      };
     const ministries = (await db.ministries.find({ _id: { $in: view.ministry_ids } }).toArray())
       .map((m) => ({ ...out(m), roles: m.roles ?? [] }))
       .sort((a, b) => view.ministry_ids.indexOf(a.id) - view.ministry_ids.indexOf(b.id));

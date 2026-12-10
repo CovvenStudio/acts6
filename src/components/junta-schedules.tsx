@@ -21,6 +21,8 @@ import {
   TriangleAlert,
   Pencil,
   Clock,
+  Link2,
+  Link2Off,
   BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,7 +60,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getEscalaLink,
+  resetEscalaLink,
   generateMonth,
   publishMonth,
   unpublishMonth,
@@ -119,6 +124,7 @@ export function Schedules() {
   const [editing, setEditing] = useState<Assignment | null>(null);
   const [swapping, setSwapping] = useState<Assignment | null>(null);
   const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
 
   const me = findMe(data);
   const schedule = data.schedules.find((s) => s.month === month);
@@ -259,6 +265,46 @@ export function Schedules() {
           },
         ],
       }),
+    );
+
+  const hasLink = data.roster_views.some((v) => v.kind === "escala");
+  async function copyLink() {
+    if (data.demo) {
+      toast.info("Na demonstração não há links públicos.", {
+        description: "Entre na sua conta para compartilhar a escala.",
+      });
+      return;
+    }
+    let token: string;
+    try {
+      token = await getEscalaLink();
+      if (!hasLink) void queryClient.invalidateQueries({ queryKey: ["junta"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível criar o link.");
+      return;
+    }
+    const url = `${window.location.origin}/escala/${token}?mes=${month}`;
+    const description =
+      schedule?.status === "published"
+        ? "Quem tiver o link vê a escala, sem precisar entrar. O mesmo link serve para os outros meses."
+        : "Este mês ainda é rascunho: quem abrir o link só verá a escala depois de publicada.";
+    await navigator.clipboard.writeText(url).then(
+      () => toast.success("Link público copiado.", { description }),
+      () => toast.info(url, { description }),
+    );
+  }
+  const turnOffLink = () =>
+    void askConfirm(
+      "Desligar o link público da escala? Quem tiver o link atual deixará de ver a escala. Um novo link pode ser criado depois.",
+      { confirmLabel: "Desligar link", danger: true },
+    ).then(
+      (ok) =>
+        ok &&
+        act(
+          () => resetEscalaLink(),
+          "Link público desligado.",
+          (d) => ({ ...d, roster_views: d.roster_views.filter((v) => v.kind !== "escala") }),
+        ),
     );
 
   function shareText() {
@@ -404,6 +450,12 @@ export function Schedules() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  {data.admin && (
+                    <DropdownMenuItem onSelect={() => void copyLink()}>
+                      <Link2 />
+                      Copiar link público
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onSelect={() =>
                       window.open(
@@ -420,6 +472,18 @@ export function Schedules() {
                     <Printer />
                     Imprimir
                   </DropdownMenuItem>
+                  {data.admin && hasLink && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onSelect={turnOffLink}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Link2Off />
+                        Desligar link público
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               {data.admin && schedule.status === "draft" && (

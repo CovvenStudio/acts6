@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Brand } from "@/components/junta-common";
 import { RosterGrid } from "@/components/junta-roster-grid";
 import { getPublicRoster } from "@/lib/junta.functions";
-import { localDate } from "@/lib/junta-types";
+import { dateLabel, localDate } from "@/lib/junta-types";
 
 function shiftMonth(month: string, n: number) {
   const d = new Date(`${month}-15T12:00:00`);
@@ -85,7 +85,38 @@ function PublicRoster() {
           </Link>
         </nav>
       </div>
-      {roster.ministries.length ? (
+      {roster.escala !== undefined ? (
+        roster.escala?.length ? (
+          <ol className="pub-escala">
+            {roster.escala.map((e) => (
+              <li key={`${e.date}|${e.service}|${e.time}`}>
+                <header>
+                  <strong className="first-cap">
+                    {dateLabel(e.date, { weekday: "long", day: "numeric", month: "long" })}
+                  </strong>
+                  <span>
+                    {e.service}
+                    {e.time ? ` · ${e.time}` : ""}
+                  </span>
+                </header>
+                <dl>
+                  {e.roles.map((r) => (
+                    <div key={r.name}>
+                      <dt>{r.name}</dt>
+                      <dd>{r.people.join(", ")}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="public-missing">
+            <h1>Escala ainda não publicada</h1>
+            <p>A escala deste mês aparece aqui assim que a liderança publicá-la.</p>
+          </div>
+        )
+      ) : roster.ministries.length ? (
         <RosterGrid
           ministries={roster.ministries}
           allMinistries={roster.ministries}

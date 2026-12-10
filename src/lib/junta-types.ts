@@ -360,8 +360,16 @@ export interface RosterView {
   id: string;
   name: string;
   ministry_ids: string[];
-  kind: "custom" | "ministry";
+  /** "escala": the main monthly escala of the Junta (no ministries). */
+  kind: "custom" | "ministry" | "escala";
   created_at: string;
+}
+/** One culto/evento of the main escala, as a public link shows it: names only. */
+export interface PublicEscalaEvent {
+  date: string;
+  service: string;
+  time: string;
+  roles: { name: string; people: string[] }[];
 }
 /** What a public roster link shows: names only, nothing else about people. */
 export interface PublicRoster {
@@ -370,6 +378,8 @@ export interface PublicRoster {
   ministries: Ministry[];
   rosters: Roster[];
   volunteers: { id: string; name: string }[];
+  /** Set for the main escala link; null when that month is not published yet. */
+  escala?: PublicEscalaEvent[] | null;
 }
 export const weekdayNames = [
   "Domingo",
