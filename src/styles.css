@@ -5800,6 +5800,42 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.ts-when .ts-edited {
+  color: #9aa0ab;
+}
+.ts-c-actions {
+  float: right;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ts-comments > ol > li:hover .ts-c-actions,
+.ts-c-actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ts-c-actions {
+    opacity: 1;
+  }
+}
+.ts-c-actions button {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ts-c-actions button:hover {
+  background: #1c22300d;
+  color: var(--foreground);
+}
+.ts-c-actions button.danger:hover {
+  background: #b423180f;
+  color: #b42318;
+}
+.ts-comments > ol > li .ts-compose {
+  margin-top: 6px;
+}
 .mention {
   font-weight: 600;
   color: #1d4ed8;
@@ -6156,4 +6192,140 @@ body {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--muted-foreground);
+}
+
+/* Dropdowns (components/select.tsx): trigger like the inputs, list in the app's glass style */
+.ui-select {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.ui-select.w-auto {
+  display: inline-block;
+  width: auto;
+}
+.ui-select.search-input {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.ui-select-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.ui-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.ui-select-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-select-trigger svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: #686e7a;
+  transition: transform 0.18s;
+}
+.ui-select-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.ui-select-trigger:hover:not(:disabled) {
+  border-color: #cfd3da;
+}
+.ui-select-trigger:focus-visible,
+.ui-select-trigger[aria-expanded="true"] {
+  outline: 3px solid #4278f526;
+  border-color: var(--highlight);
+}
+.ui-select-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ui-select-menu {
+  z-index: 100;
+  min-width: var(--radix-popover-trigger-width);
+  max-width: min(420px, calc(100vw - 24px));
+  max-height: min(320px, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid #ffffff;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffffff7, #fffffff0);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    0 0 0 1px #1c22300f,
+    0 22px 48px -16px #1c22303d;
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: ui-select-in 0.14s ease-out;
+}
+@keyframes ui-select-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.ui-select-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-select-group {
+  padding: 8px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+}
+.ui-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.ui-select-option.active {
+  background: #1c22300b;
+}
+.ui-select-option.selected {
+  font-weight: 600;
+}
+.ui-select-option svg {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  color: #20242e;
+}
+.ui-select-option[aria-disabled] {
+  color: #9aa0ab;
+  cursor: default;
 }

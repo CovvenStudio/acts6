@@ -13,6 +13,7 @@ import {
   type Service,
 } from "@/lib/junta-types";
 import { whatsappNumber } from "@/lib/phone";
+import { Select } from "./select";
 function invite(m: Member) {
   const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no Diakon6, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
   const phone = whatsappNumber(m.phone);
@@ -273,7 +274,7 @@ export function Members() {
           ))}
           <div className="form-grid mt-4">
             <Field label="Membro vinculado">
-              <select name="linked" defaultValue={editing?.linked_member_id ?? ""}>
+              <Select name="linked" defaultValue={editing?.linked_member_id ?? ""}>
                 <option value="">Nenhum</option>
                 {data.members
                   .filter((m) => m.id !== editing?.id)
@@ -282,14 +283,14 @@ export function Members() {
                       {m.name}
                     </option>
                   ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Regra de vínculo">
-              <select name="rule" defaultValue={editing?.link_rule ?? ""}>
+              <Select name="rule" defaultValue={editing?.link_rule ?? ""}>
                 <option value="">Sem regra</option>
                 <option value="together">Servir juntos</option>
                 <option value="apart">Nunca no mesmo dia</option>
-              </select>
+              </Select>
             </Field>
           </div>
           <label className="form-check">

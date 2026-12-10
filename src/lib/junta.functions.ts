@@ -876,6 +876,73 @@ export const commentMaintenance = createServerFn({ method: "POST" })
     return comment;
   });
 
+/** The author edits their comment; people newly mentioned are notified. */
+export const editMaintenanceComment = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid,
+      commentId: uuid,
+      text: z.string().trim().min(1).max(2000),
+      mentions: z.array(uuid).max(20),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    const ticket = await db.maintenance.findOne(
+      { _id: data.id },
+      { projection: { title: 1, comments: 1 } },
+    );
+    const comment = ticket?.comments?.find((c) => c.id === data.commentId);
+    if (!ticket || !comment) throw new Error("Comentário não encontrado.");
+    if (comment.by_user_id !== user._id)
+      throw new Error("Só quem escreveu o comentário pode editá-lo.");
+    const mentioned = await db.members
+      .find({ _id: { $in: data.mentions } }, { projection: { user_id: 1 } })
+      .toArray();
+    await db.maintenance.updateOne(
+      { _id: data.id, "comments.id": data.commentId },
+      {
+        $set: {
+          "comments.$.text": data.text,
+          "comments.$.mentions": mentioned.map((m) => m._id),
+          "comments.$.edited_at": nowIso(),
+        },
+      },
+    );
+    const added = mentioned
+      .filter((m) => !comment.mentions.includes(m._id))
+      .map((m) => m.user_id)
+      .filter((u): u is string => Boolean(u) && u !== user._id);
+    const preview = data.text.length > 120 ? `${data.text.slice(0, 117)}…` : data.text;
+    await notify(
+      db,
+      added,
+      `${user.name} mencionou você`,
+      `${ticket.title}: “${preview}”`,
+      ticketUrl(data.id),
+    );
+    return true;
+  });
+
+/** The author, or an admin, deletes a comment. */
+export const deleteMaintenanceComment = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid, commentId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { db, user, admin } = context;
+    const ticket = await db.maintenance.findOne({ _id: data.id }, { projection: { comments: 1 } });
+    const comment = ticket?.comments?.find((c) => c.id === data.commentId);
+    if (!comment) throw new Error("Comentário não encontrado.");
+    if (!admin && comment.by_user_id !== user._id)
+      throw new Error("Só quem escreveu o comentário ou um administrador pode excluí-lo.");
+    await db.maintenance.updateOne(
+      { _id: data.id },
+      { $pull: { comments: { id: data.commentId } } },
+    );
+    return true;
+  });
+
 export const saveAsset = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(

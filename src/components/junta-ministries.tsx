@@ -55,6 +55,7 @@ import {
   saveRosters,
   saveVolunteer,
 } from "@/lib/junta.functions";
+import { Select } from "./select";
 
 type Tab = "roster" | "ministries" | "people";
 type RosterInput = Pick<Roster, "ministry_id" | "date" | "slots">;
@@ -947,13 +948,13 @@ function MinistryForm({ ministry, onClose }: { ministry: Ministry | null; onClos
             />
           </Field>
           <Field label="Dia da semana">
-            <select name="weekday" defaultValue={ministry?.weekday ?? 0}>
+            <Select name="weekday" defaultValue={ministry?.weekday ?? 0}>
               {weekdayNames.map((d, i) => (
                 <option key={d} value={i}>
                   {d}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         <Submit busy={busy} onCancel={onClose} />

@@ -21,6 +21,7 @@ import {
   weekOptions,
   type Frequency,
 } from "@/lib/recurrence";
+import { Select } from "./select";
 
 const sections: { frequency: Frequency; title: string; hint: string }[] = [
   { frequency: "weekly", title: "Toda semana", hint: "Cultos e encontros semanais" },
@@ -438,23 +439,23 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
             <>
               {frequency === "monthly" && (
                 <Field label="Semana do mês">
-                  <select name="week" defaultValue={service?.week_of_month ?? 1}>
+                  <Select name="week" defaultValue={service?.week_of_month ?? 1}>
                     {weekOptions.map((w) => (
                       <option key={w.value} value={w.value}>
                         {w.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
               )}
               <Field label="Dia da semana">
-                <select name="weekday" defaultValue={service?.weekday ?? 0}>
+                <Select name="weekday" defaultValue={service?.weekday ?? 0}>
                   {weekdayNames.map((d, i) => (
                     <option value={i} key={d} className="capitalize">
                       {d}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             </>
           )}
@@ -500,7 +501,7 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
         {!team.length && <p className="help-text mb-2">Ninguém é escalado para este encontro.</p>}
         {data.functions.length ? (
           unused.length > 0 && (
-            <select
+            <Select
               className="search-input w-auto"
               aria-label="Adicionar função"
               value=""
@@ -514,7 +515,7 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
                   {f.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )
         ) : (
           <p className="help-text">Cadastre uma função primeiro (botão “Nova função”).</p>
@@ -522,7 +523,7 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
 
         {team.length > 0 && (
           <Field label="Sempre a mesma pessoa? (opcional)">
-            <select name="fixed" defaultValue={service?.fixed_member_id ?? ""}>
+            <Select name="fixed" defaultValue={service?.fixed_member_id ?? ""}>
               <option value="">Não, fazer rodízio</option>
               {data.members
                 .filter((m) => m.active)
@@ -531,7 +532,7 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
                     {m.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </Field>
         )}
 

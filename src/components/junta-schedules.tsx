@@ -74,6 +74,7 @@ import {
   volunteerSwap,
   resolveSwap,
 } from "@/lib/junta.functions";
+import { Select } from "./select";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const firstName = (name?: string) => name?.split(" ").slice(0, 2).join(" ");
@@ -1586,17 +1587,17 @@ function AddAssignment({
       <form onSubmit={save}>
         {(serviceFunctions.length > 1 || !serviceFunctions.length) && (
           <Field label="Função">
-            <select value={functionId} onChange={(e) => setFunctionId(e.target.value)}>
+            <Select value={functionId} onChange={(e) => setFunctionId(e.target.value)}>
               {(serviceFunctions.length ? serviceFunctions : data.functions).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         )}
         <Field label="Quem vai servir">
-          <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+          <Select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
             <option value="">Deixar como vaga em aberto</option>
             <optgroup label="Habilitados para a função">
               {eligible.map((m) => (
@@ -1614,7 +1615,7 @@ function AddAssignment({
                 ))}
               </optgroup>
             )}
-          </select>
+          </Select>
         </Field>
         {memberId && o.service.duties.length > 0 && (
           <div className="mb-4">
@@ -1714,7 +1715,7 @@ function EditAssignment({ assignment, onClose }: { assignment: Assignment; onClo
     >
       <form onSubmit={save}>
         <Field label="Quem vai servir">
-          <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+          <Select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
             <option value="">Deixar vaga em aberto</option>
             <optgroup label="Habilitados para a função">
               {eligible.map((m) => (
@@ -1732,7 +1733,7 @@ function EditAssignment({ assignment, onClose }: { assignment: Assignment; onClo
                 ))}
               </optgroup>
             )}
-          </select>
+          </Select>
         </Field>
         {serviceDuties.length > 0 && memberId && (
           <div className="mb-4">

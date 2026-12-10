@@ -47,6 +47,7 @@ import {
   setBasketDelivered,
   setBasketItem,
 } from "@/lib/junta.functions";
+import { Select } from "./select";
 
 type Tab = "families" | "food";
 type FoodTab = "baskets" | "types" | "foods";
@@ -754,13 +755,13 @@ function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void })
           />
         </Field>
         <Field label="Unidade">
-          <select name="unit" defaultValue={food?.unit ?? "kg"}>
+          <Select name="unit" defaultValue={food?.unit ?? "kg"}>
             {[...new Set([...foodUnits, ...(food ? [food.unit] : [])])].map((u) => (
               <option key={u} value={u}>
                 {u}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Submit busy={busy} onCancel={onClose} />
       </form>
@@ -941,14 +942,14 @@ function FamilyForm({ family, onClose }: { family: AidFamily | null; onClose: ()
             />
           </Field>
           <Field label="Tipo de cabaz">
-            <select name="type" defaultValue={family?.basket_type_id ?? ""}>
+            <Select name="type" defaultValue={family?.basket_type_id ?? ""}>
               <option value="">Nenhum por enquanto</option>
               {data.basket_types.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         <Field label="Observações (opcional)">

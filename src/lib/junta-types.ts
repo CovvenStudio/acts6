@@ -119,6 +119,7 @@ export interface TicketComment {
   text: string;
   /** Member ids mentioned with @ in the text. */
   mentions: string[];
+  edited_at?: string;
 }
 /** Link that opens a ticket's details (used by notifications). */
 export const ticketUrl = (id: string) => `/manutencoes?chamado=${id}`;

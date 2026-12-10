@@ -6,6 +6,7 @@ import { Field, Modal, Submit } from "./junta-common";
 import { RichTextField } from "./rich-text";
 import { localDate, monthLabel } from "@/lib/junta-types";
 import { saveAvailability, saveMaintenance } from "@/lib/junta.functions";
+import { Select } from "./select";
 export function GlobalForms() {
   const { data, act, openAvailability, setOpenAvailability, openMaintenance, setOpenMaintenance } =
     useJunta();
@@ -174,22 +175,22 @@ export function GlobalForms() {
             placeholder="Descreva o problema ou a manutenção"
           />
           <Field label="Item / patrimônio">
-            <select name="asset">
+            <Select name="asset">
               <option value="">Sem item relacionado</option>
               {data.assets.map((a) => (
                 <option value={a.id} key={a.id}>
                   {a.name} · {a.location}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <div className="form-grid">
             <Field label="Prioridade">
-              <select name="priority" defaultValue="Média">
+              <Select name="priority" defaultValue="Média">
                 {["Baixa", "Média", "Alta", "Urgente"].map((p) => (
                   <option key={p}>{p}</option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Data limite">
               <input name="due" type="date" />

@@ -42,7 +42,10 @@ import {
   saveAsset,
   deleteMaintenance,
   commentMaintenance,
+  editMaintenanceComment,
+  deleteMaintenanceComment,
 } from "@/lib/junta.functions";
+import { Select } from "./select";
 
 const statuses: MaintenanceStatus[] = ["Aberto", "Em andamento", "Concluído"];
 const priorities: Priority[] = ["Baixa", "Média", "Alta", "Urgente"];
@@ -363,34 +366,34 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
           placeholder="Descreva o problema ou a manutenção"
         />
         <Field label="Item / patrimônio">
-          <select name="asset" defaultValue={ticket.asset_id ?? ""}>
+          <Select name="asset" defaultValue={ticket.asset_id ?? ""}>
             <option value="">Sem item relacionado</option>
             {data.assets.map((a) => (
               <option value={a.id} key={a.id}>
                 {a.name} · {a.location}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div className="form-grid">
           <Field label="Situação">
-            <select name="status" defaultValue={ticket.status}>
+            <Select name="status" defaultValue={ticket.status}>
               {statuses.map((s) => (
                 <option key={s}>{s}</option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Prioridade">
-            <select name="priority" defaultValue={ticket.priority}>
+            <Select name="priority" defaultValue={ticket.priority}>
               {priorities.map((p) => (
                 <option key={p}>{p}</option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         <div className="mt-4" />
         <Field label="Responsável">
-          <select name="responsible" defaultValue={ticket.responsible_id ?? ""}>
+          <Select name="responsible" defaultValue={ticket.responsible_id ?? ""}>
             <option value="">Sem responsável</option>
             {data.members
               .filter((m) => m.active || m.id === ticket.responsible_id)
@@ -399,7 +402,7 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
                   {m.name}
                 </option>
               ))}
-          </select>
+          </Select>
         </Field>
         <div className="form-grid">
           <Field label="Data limite">
@@ -848,16 +851,31 @@ function CommentText({ text, names }: { text: string; names: string[] }) {
   );
 }
 
-function TicketComments({ ticket }: { ticket: Ticket }) {
-  const { data, act } = useJunta();
-  const [text, setText] = useState("");
-  const [picked, setPicked] = useState<Member[]>([]);
+/** Text box with @mentions, used to write a new comment and to edit one. */
+function CommentComposer({
+  initial = "",
+  initialMentions = [],
+  submitLabel,
+  onSubmit,
+  onCancel,
+  autoFocus = false,
+}: {
+  initial?: string;
+  initialMentions?: string[];
+  submitLabel: string;
+  onSubmit: (text: string, mentions: string[]) => Promise<boolean>;
+  onCancel?: () => void;
+  autoFocus?: boolean;
+}) {
+  const { data } = useJunta();
+  const [text, setText] = useState(initial);
+  const [picked, setPicked] = useState<Member[]>(() =>
+    data.members.filter((x) => initialMentions.includes(x.id)),
+  );
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const comments = ticket.comments ?? [];
-  const memberName = (id: string) => data.members.find((x) => x.id === id)?.name;
   const people = data.members.filter((x) => x.active && x.user_id !== data.userId);
   const matches =
     query === null
@@ -880,8 +898,7 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
     const el = box.current;
     const caret = el?.selectionStart ?? text.length;
     const before = text.slice(0, caret).replace(/@[\p{L}]*$/u, `@${member.name} `);
-    const next = before + text.slice(caret);
-    setText(next);
+    setText(before + text.slice(caret));
     setQuery(null);
     setPicked((p) => (p.some((x) => x.id === member.id) ? p : [...p, member]));
     requestAnimationFrame(() => {
@@ -893,8 +910,7 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
     const el = box.current;
     const caret = el?.selectionStart ?? text.length;
     const lead = caret > 0 && !/\s/.test(text[caret - 1] ?? "") ? " @" : "@";
-    const next = text.slice(0, caret) + lead + text.slice(caret);
-    track(next, caret + lead.length);
+    track(text.slice(0, caret) + lead + text.slice(caret), caret + lead.length);
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(caret + lead.length, caret + lead.length);
@@ -919,6 +935,12 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
         return;
       }
     }
+    if (e.key === "Escape" && onCancel) {
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+      return;
+    }
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       void send();
@@ -929,30 +951,9 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
     if (!body || busy) return;
     const mentions = picked.filter((x) => body.includes(`@${x.name}`)).map((x) => x.id);
     setBusy(true);
-    const ok = await act(
-      () => commentMaintenance({ data: { id: ticket.id, text: body, mentions } }),
-      mentions.length
-        ? `Comentário enviado. ${mentions.length === 1 ? "A pessoa marcada" : "As pessoas marcadas"} vai ser avisada.`
-        : "Comentário enviado.",
-      (d) => {
-        const comment: TicketComment = {
-          id: crypto.randomUUID(),
-          at: new Date().toISOString(),
-          by: d.profile.name || "Você",
-          by_user_id: d.userId,
-          text: body,
-          mentions,
-        };
-        return {
-          ...d,
-          maintenance: d.maintenance.map((x) =>
-            x.id === ticket.id ? { ...x, comments: [...(x.comments ?? []), comment] } : x,
-          ),
-        };
-      },
-    );
+    const ok = await onSubmit(body, mentions);
     setBusy(false);
-    if (ok) {
+    if (ok && !onCancel) {
       setText("");
       setPicked([]);
       setQuery(null);
@@ -960,11 +961,135 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
   }
 
   return (
+    <div className="ts-compose">
+      {matches.length > 0 && (
+        <ul className="mention-list" role="listbox" aria-label="Mencionar">
+          {matches.map((x, i) => (
+            <li key={x.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? "active" : ""}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(x);
+                }}
+                onMouseEnter={() => setActive(i)}
+              >
+                <Avatar name={x.name} photo={x.photo_url} />
+                <span>{x.name}</span>
+                {!x.user_id && <small>sem conta</small>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <textarea
+        ref={box}
+        value={text}
+        rows={2}
+        maxLength={2000}
+        autoFocus={autoFocus}
+        placeholder="Escreva um comentário… use @ para marcar alguém"
+        aria-label="Comentário"
+        onChange={(e) => track(e.target.value, e.target.selectionStart)}
+        onKeyDown={keys}
+        onClick={(e) => track(text, e.currentTarget.selectionStart)}
+        onBlur={() => setQuery(null)}
+      />
+      <div className="ts-compose-bar">
+        <Button type="button" variant="ghost" size="sm" onClick={startMention}>
+          <AtSign />
+          Marcar
+        </Button>
+        <div className="flex gap-1">
+          {onCancel && (
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+              Cancelar
+            </Button>
+          )}
+          <Button
+            size="sm"
+            onClick={() => void send()}
+            disabled={!text.trim() || busy || text.trim() === initial.trim()}
+          >
+            <SendHorizontal />
+            {submitLabel}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TicketComments({ ticket }: { ticket: Ticket }) {
+  const { data, act } = useJunta();
+  const [editing, setEditing] = useState<string | null>(null);
+  // Newest on top.
+  const comments = [...(ticket.comments ?? [])].reverse();
+  const memberName = (id: string) => data.members.find((x) => x.id === id)?.name;
+  const mapComments = (
+    d: typeof data,
+    fn: (list: TicketComment[]) => TicketComment[],
+  ): typeof data => ({
+    ...d,
+    maintenance: d.maintenance.map((x) =>
+      x.id === ticket.id ? { ...x, comments: fn(x.comments ?? []) } : x,
+    ),
+  });
+  const sentMessage = (n: number) =>
+    n
+      ? `${n === 1 ? "A pessoa marcada vai" : "As pessoas marcadas vão"} ser avisada${n === 1 ? "" : "s"}.`
+      : "";
+
+  const add = (text: string, mentions: string[]) =>
+    act(
+      () => commentMaintenance({ data: { id: ticket.id, text, mentions } }),
+      `Comentário enviado. ${sentMessage(mentions.length)}`.trim(),
+      (d) =>
+        mapComments(d, (list) => [
+          ...list,
+          {
+            id: crypto.randomUUID(),
+            at: new Date().toISOString(),
+            by: d.profile.name || "Você",
+            by_user_id: d.userId,
+            text,
+            mentions,
+          },
+        ]),
+    );
+  const save = (c: TicketComment) => async (text: string, mentions: string[]) => {
+    const ok = await act(
+      () => editMaintenanceComment({ data: { id: ticket.id, commentId: c.id, text, mentions } }),
+      "Comentário editado.",
+      (d) =>
+        mapComments(d, (list) =>
+          list.map((x) =>
+            x.id === c.id ? { ...x, text, mentions, edited_at: new Date().toISOString() } : x,
+          ),
+        ),
+    );
+    if (ok) setEditing(null);
+    return ok;
+  };
+  const remove = (c: TicketComment) =>
+    confirm("Excluir este comentário?") &&
+    act(
+      () => deleteMaintenanceComment({ data: { id: ticket.id, commentId: c.id } }),
+      "Comentário excluído.",
+      (d) => mapComments(d, (list) => list.filter((x) => x.id !== c.id)),
+    );
+
+  return (
     <div className="ts-comments">
+      <CommentComposer submitLabel="Comentar" onSubmit={add} />
       {comments.length ? (
         <ol>
           {comments.map((c) => {
             const author = data.members.find((x) => x.user_id === c.by_user_id);
+            const mine = c.by_user_id === data.userId;
             return (
               <li key={c.id}>
                 <Avatar name={c.by} photo={author?.photo_url} />
@@ -977,13 +1102,37 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}
+                    {c.edited_at && <span className="ts-edited"> · editado</span>}
+                    {editing !== c.id && (mine || data.admin) && (
+                      <span className="ts-c-actions">
+                        {mine && (
+                          <button type="button" onClick={() => setEditing(c.id)}>
+                            Editar
+                          </button>
+                        )}
+                        <button type="button" className="danger" onClick={() => void remove(c)}>
+                          Excluir
+                        </button>
+                      </span>
+                    )}
                   </div>
-                  <p>
-                    <CommentText
-                      text={c.text}
-                      names={c.mentions.map(memberName).filter((n): n is string => Boolean(n))}
+                  {editing === c.id ? (
+                    <CommentComposer
+                      initial={c.text}
+                      initialMentions={c.mentions}
+                      submitLabel="Salvar"
+                      autoFocus
+                      onSubmit={save(c)}
+                      onCancel={() => setEditing(null)}
                     />
-                  </p>
+                  ) : (
+                    <p>
+                      <CommentText
+                        text={c.text}
+                        names={c.mentions.map(memberName).filter((n): n is string => Boolean(n))}
+                      />
+                    </p>
+                  )}
                 </div>
               </li>
             );
@@ -994,60 +1143,6 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
           Nenhum comentário ainda. Pergunte algo ou marque alguém com @ para avisar.
         </p>
       )}
-
-      <div className="ts-compose">
-        {matches.length > 0 && (
-          <ul className="mention-list" role="listbox" aria-label="Mencionar">
-            {matches.map((x, i) => (
-              <li key={x.id}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={i === active}
-                  className={i === active ? "active" : ""}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    pick(x);
-                  }}
-                  onMouseEnter={() => setActive(i)}
-                >
-                  <Avatar name={x.name} photo={x.photo_url} />
-                  <span>{x.name}</span>
-                  {!x.user_id && <small>sem conta</small>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <textarea
-          ref={box}
-          value={text}
-          rows={2}
-          maxLength={2000}
-          placeholder="Escreva um comentário… use @ para marcar alguém"
-          aria-label="Comentário"
-          onChange={(e) => track(e.target.value, e.target.selectionStart)}
-          onKeyDown={keys}
-          onClick={(e) => track(text, e.currentTarget.selectionStart)}
-          onBlur={() => setQuery(null)}
-        />
-        <div className="ts-compose-bar">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={startMention}
-            aria-label="Marcar alguém"
-          >
-            <AtSign />
-            Marcar
-          </Button>
-          <Button size="sm" onClick={() => void send()} disabled={!text.trim() || busy}>
-            <SendHorizontal />
-            Comentar
-          </Button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -42,6 +42,7 @@ import {
   scheduleVisit,
   setVisitStatus,
 } from "@/lib/junta.functions";
+import { Select } from "./select";
 
 type Tab = "visits" | "families";
 
@@ -587,7 +588,7 @@ function VisitForm({
     >
       <form onSubmit={submit}>
         <Field label="Família">
-          <select name="family" required defaultValue={visit?.family_id ?? familyId ?? ""}>
+          <Select name="family" required defaultValue={visit?.family_id ?? familyId ?? ""}>
             <option value="" disabled>
               Escolha a família
             </option>
@@ -596,16 +597,16 @@ function VisitForm({
                 {f.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Semana">
-          <select name="week" required defaultValue={visit?.week_start ?? weekOptions(null)[1]}>
+          <Select name="week" required defaultValue={visit?.week_start ?? weekOptions(null)[1]}>
             {weekOptions(visit?.week_start ?? null).map((w) => (
               <option key={w} value={w}>
                 Semana de {weekLabel(w)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div className="field">Diáconos responsáveis</div>
         <div className="visit-pick">
