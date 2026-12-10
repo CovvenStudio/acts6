@@ -30,13 +30,11 @@ import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { Avatar, Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
-import { AreaPanel, type AreaItem } from "./junta-area-panel";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
   dateLabel,
   ministryDates,
-  ministryDayLabel,
   servedDate,
   weekDays,
   rosterWeekLabel,
@@ -98,81 +96,6 @@ function withRosters(d: JuntaData, changes: RosterInput[]): JuntaData {
 }
 function namesOf(data: JuntaData, ids: string[]) {
   return ids.map((id) => data.volunteers.find((v) => v.id === id)?.name ?? "?").join("/");
-}
-
-/** One ministry at a glance, for the orbit stage: people, vacancies and the month. */
-function ministryArea(data: JuntaData, m: Ministry, month: string, onOpen: () => void): AreaItem {
-  const today = localDate();
-  const dates = ministryDates(data.rosters, m, month);
-  const next = dates.find((d) => d >= today);
-  const conflicts = rosterConflicts(data, month);
-  const people = data.volunteers.filter((v) => v.active && v.ministry_ids.includes(m.id));
-  const all = dates.map((date) => ({ date, slots: rosterSlots(data.rosters, m, date) }));
-  const vacancies = all.reduce((n, d) => n + d.slots.filter((s) => !s.length).length, 0);
-  const dayOf = (row: string) => servedDate(data.rosters, m, row) ?? "";
-  const clashes = all.reduce(
-    (n, d) =>
-      n + d.slots.filter((s) => s.some((id) => conflicts.get(dayOf(d.date))?.has(id))).length,
-    0,
-  );
-  return {
-    id: m.id,
-    label: m.name,
-    short: m.name.length > 14 ? m.name.split(" ")[0] : m.name,
-    icon: <MinistryIcon name={m.name} size={15} />,
-    badge: clashes || undefined,
-    lead:
-      m.description ||
-      `${ministryDayLabel(m)} · ${slotCount(m)} ${slotCount(m) === 1 ? "lugar" : "lugares"} por dia`,
-    points: all.map(({ date, slots }) => {
-      const clash = slots.some((s) => s.some((id) => conflicts.get(dayOf(date))?.has(id)));
-      const gaps = slots.filter((s) => !s.length).length;
-      return {
-        title:
-          m.weekday === null
-            ? `Semana ${rosterWeekLabel(date)} · ${
-                servedDate(data.rosters, m, date)
-                  ? dateLabel(servedDate(data.rosters, m, date)!, {
-                      weekday: "short",
-                      day: "numeric",
-                    }).replace(".", "")
-                  : "a combinar"
-              }`
-            : `${dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}${date === next ? " · próximo" : ""}`,
-        rows: m.roles.length
-          ? slots.map((s, i) => ({
-              label: slotLabel(m, i),
-              value: s.length ? namesOf(data, s) : "Vaga",
-              vacant: !s.length,
-              alert: s.some((id) => conflicts.get(dayOf(date))?.has(id)),
-            }))
-          : undefined,
-        sub: m.roles.length
-          ? undefined
-          : (slots
-              .filter((s) => s.length)
-              .map((s) => namesOf(data, s))
-              .join(", ") || "Sem escala") +
-            (!m.roles.length && gaps && gaps < slots.length
-              ? ` · ${gaps} ${gaps === 1 ? "vaga" : "vagas"}`
-              : ""),
-        tone: clash
-          ? ("danger" as const)
-          : gaps
-            ? ("warn" as const)
-            : date === next
-              ? ("info" as const)
-              : undefined,
-      };
-    }),
-    empty: "Nenhum dia neste mês.",
-    facts: [
-      { label: "Pessoas", value: people.length },
-      { label: "Vagas no mês", value: vacancies },
-      { label: "Conflitos", value: clashes },
-    ],
-    actions: [{ label: "Abrir escala", primary: true, onClick: onOpen }],
-  };
 }
 
 export function Ministries() {
@@ -421,22 +344,8 @@ function RosterView({
     );
   };
 
-  const openRoster = (id: string) => {
-    setSelected({ kind: "ministry", id });
-    document.querySelector(".min-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
     <>
-      {data.ministries.length > 1 && (
-        <AreaPanel
-          label="Ministérios"
-          initial={ministries[0]?.id}
-          items={data.ministries.map((m, i) =>
-            ministryArea(data, m, month, () => openRoster(m.id)),
-          )}
-        />
-      )}
       <nav className="min-tabs" aria-label="Ministérios e visões">
         {data.ministries.map((m, i) => {
           const n = clashes([m]);
