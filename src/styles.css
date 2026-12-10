@@ -5528,6 +5528,16 @@ body {
   position: relative;
   z-index: 1;
 }
+.mc-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.mc-done:hover {
+  background: #15803d12;
+  color: #15803d;
+}
 
 /* Ticket details: a floating glass panel on the right */
 .ticket-sheet {

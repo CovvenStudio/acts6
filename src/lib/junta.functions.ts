@@ -730,102 +730,141 @@ export const saveMaintenance = createServerFn({ method: "POST" })
     return true;
   });
 
+const ticketUpdate = z.object({
+  id: uuid,
+  title: z.string().min(3).optional(),
+  description: z.string().optional(),
+  asset_id: uuid.nullable().optional(),
+  recurrence_months: z.number().int().positive().nullable().optional(),
+  status: z.enum(["Aberto", "Em andamento", "Concluído"]),
+  responsible_id: uuid.nullable(),
+  cost: z.number().nonnegative().nullable(),
+  priority: priority.optional(),
+  due_date: day.nullable().optional(),
+});
+type TicketUpdate = z.infer<typeof ticketUpdate>;
+
+/** Saves an edit to a ticket: history entry, next preventive ticket, notifications. */
+async function applyTicketUpdate(
+  db: Collections,
+  user: { _id: string; name: string },
+  { id, ...values }: TicketUpdate,
+) {
+  const before = await db.maintenance.findOne({ _id: id });
+  if (!before) throw new Error("Chamado não encontrado.");
+  const completing = values.status === "Concluído" && before.status !== "Concluído";
+  const after = {
+    title: values.title ?? before.title,
+    description: values.description ?? before.description,
+    asset_id: values.asset_id !== undefined ? values.asset_id : before.asset_id,
+    recurrence_months:
+      values.recurrence_months !== undefined ? values.recurrence_months : before.recurrence_months,
+    status: values.status,
+    responsible_id: values.responsible_id,
+    cost: values.cost,
+    priority: values.priority ?? before.priority,
+    due_date: values.due_date !== undefined ? values.due_date : before.due_date,
+  };
+  // Names for the history, read once.
+  const assetIds = [before.asset_id, after.asset_id].filter((x): x is string => Boolean(x));
+  const memberIds = [before.responsible_id, after.responsible_id].filter((x): x is string =>
+    Boolean(x),
+  );
+  const [assets, members] = await Promise.all([
+    db.assets.find({ _id: { $in: assetIds } }, { projection: { name: 1 } }).toArray(),
+    db.members.find({ _id: { $in: memberIds } }, { projection: { name: 1 } }).toArray(),
+  ]);
+  const changes = ticketChanges(
+    before,
+    after,
+    (kind, ref) => (kind === "asset" ? assets : members).find((x) => x._id === ref)?.name,
+  );
+  await db.maintenance.updateOne(
+    { _id: id },
+    {
+      $set: {
+        ...after,
+        completed_at: completing
+          ? nowIso()
+          : values.status === "Concluído"
+            ? before.completed_at
+            : null,
+      },
+      ...(changes.length ? { $push: { history: { at: nowIso(), by: user.name, changes } } } : {}),
+    },
+  );
+  // Whoever opened the ticket hears it is done.
+  if (completing && before.owner_id !== user._id)
+    await notify(
+      db,
+      [before.owner_id],
+      "Chamado concluído",
+      `${user.name} concluiu: ${after.title}`,
+      ticketUrl(id),
+    );
+  // Preventive maintenance: completing a recurring task schedules the next one.
+  if (completing && before.recurrence_months) {
+    const base = new Date(`${before.due_date ?? nowIso().slice(0, 10)}T12:00:00`);
+    base.setMonth(base.getMonth() + before.recurrence_months);
+    await db.maintenance.insertOne({
+      ...before,
+      ...after,
+      _id: newId(),
+      history: [],
+      status: "Aberto",
+      cost: null,
+      before_photos: [],
+      after_photos: [],
+      due_date: base.toISOString().slice(0, 10),
+      created_at: nowIso(),
+      completed_at: null,
+      responsible_id: values.responsible_id,
+    });
+  }
+  if (values.responsible_id && values.responsible_id !== before.responsible_id) {
+    const member = await db.members.findOne({ _id: values.responsible_id });
+    if (member?.user_id)
+      await notify(
+        db,
+        [member.user_id],
+        "Você é responsável por um chamado",
+        before.title,
+        ticketUrl(id),
+      );
+  }
+  return true;
+}
+
 export const updateMaintenance = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .validator(
-    z.object({
-      id: uuid,
-      title: z.string().min(3).optional(),
-      description: z.string().optional(),
-      asset_id: uuid.nullable().optional(),
-      recurrence_months: z.number().int().positive().nullable().optional(),
-      status: z.enum(["Aberto", "Em andamento", "Concluído"]),
-      responsible_id: uuid.nullable(),
-      cost: z.number().nonnegative().nullable(),
-      priority: priority.optional(),
-      due_date: day.nullable().optional(),
-    }),
-  )
+  .validator(ticketUpdate)
   .handler(async ({ data, context }) => {
     assertAdmin(context);
-    const { db, user } = context;
-    const { id, ...values } = data;
-    const before = await db.maintenance.findOne({ _id: id });
-    if (!before) throw new Error("Chamado não encontrado.");
-    const completing = values.status === "Concluído" && before.status !== "Concluído";
-    const after = {
-      title: values.title ?? before.title,
-      description: values.description ?? before.description,
-      asset_id: values.asset_id !== undefined ? values.asset_id : before.asset_id,
-      recurrence_months:
-        values.recurrence_months !== undefined
-          ? values.recurrence_months
-          : before.recurrence_months,
-      status: values.status,
-      responsible_id: values.responsible_id,
-      cost: values.cost,
-      priority: values.priority ?? before.priority,
-      due_date: values.due_date !== undefined ? values.due_date : before.due_date,
-    };
-    // Names for the history, read once.
-    const assetIds = [before.asset_id, after.asset_id].filter((x): x is string => Boolean(x));
-    const memberIds = [before.responsible_id, after.responsible_id].filter((x): x is string =>
-      Boolean(x),
-    );
-    const [assets, members] = await Promise.all([
-      db.assets.find({ _id: { $in: assetIds } }, { projection: { name: 1 } }).toArray(),
-      db.members.find({ _id: { $in: memberIds } }, { projection: { name: 1 } }).toArray(),
-    ]);
-    const changes = ticketChanges(
-      before,
-      after,
-      (kind, ref) => (kind === "asset" ? assets : members).find((x) => x._id === ref)?.name,
-    );
-    await db.maintenance.updateOne(
-      { _id: id },
-      {
-        $set: {
-          ...after,
-          completed_at: completing
-            ? nowIso()
-            : values.status === "Concluído"
-              ? before.completed_at
-              : null,
-        },
-        ...(changes.length ? { $push: { history: { at: nowIso(), by: user.name, changes } } } : {}),
-      },
-    );
-    // Preventive maintenance: completing a recurring task schedules the next one.
-    if (completing && before.recurrence_months) {
-      const base = new Date(`${before.due_date ?? nowIso().slice(0, 10)}T12:00:00`);
-      base.setMonth(base.getMonth() + before.recurrence_months);
-      await db.maintenance.insertOne({
-        ...before,
-        ...after,
-        _id: newId(),
-        history: [],
-        status: "Aberto",
-        cost: null,
-        before_photos: [],
-        after_photos: [],
-        due_date: base.toISOString().slice(0, 10),
-        created_at: nowIso(),
-        completed_at: null,
-        responsible_id: values.responsible_id,
-      });
+    return applyTicketUpdate(context.db, context.user, data);
+  });
+
+/** Quick action: an admin or the ticket's responsible marks it done. */
+export const completeMaintenance = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    const { db, user, admin } = context;
+    const ticket = await db.maintenance.findOne({ _id: data.id });
+    if (!ticket) throw new Error("Chamado não encontrado.");
+    if (ticket.status === "Concluído") return true;
+    if (!admin) {
+      const responsible = ticket.responsible_id
+        ? await db.members.findOne({ _id: ticket.responsible_id }, { projection: { user_id: 1 } })
+        : null;
+      if (responsible?.user_id !== user._id)
+        throw new Error("Só o responsável ou um administrador pode concluir este chamado.");
     }
-    if (values.responsible_id && values.responsible_id !== before.responsible_id) {
-      const member = await db.members.findOne({ _id: values.responsible_id });
-      if (member?.user_id)
-        await notify(
-          db,
-          [member.user_id],
-          "Você é responsável por um chamado",
-          before.title,
-          ticketUrl(id),
-        );
-    }
-    return true;
+    return applyTicketUpdate(db, user, {
+      id: data.id,
+      status: "Concluído",
+      responsible_id: ticket.responsible_id,
+      cost: ticket.cost,
+    });
   });
 
 /** Admins, or whoever opened the ticket, may delete it. */

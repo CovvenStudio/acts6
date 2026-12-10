@@ -41,6 +41,7 @@ import {
   updateMaintenance,
   saveAsset,
   deleteMaintenance,
+  completeMaintenance,
   commentMaintenance,
   editMaintenanceComment,
   deleteMaintenanceComment,
@@ -55,8 +56,49 @@ const priorityTone = (p: Priority) =>
 const statusTone = (s: MaintenanceStatus) =>
   s === "Concluído" ? "" : s === "Em andamento" ? "info" : "warning";
 
+/** Quick "Concluir": admins and the ticket's responsible. */
+function useCompleteTicket() {
+  const { data, act } = useJunta();
+  const can = (m: Ticket) =>
+    m.status !== "Concluído" &&
+    (data.admin ||
+      Boolean(
+        m.responsible_id &&
+        data.members.find((x) => x.id === m.responsible_id)?.user_id === data.userId,
+      ));
+  const complete = (m: Ticket) =>
+    act(
+      () => completeMaintenance({ data: { id: m.id } }),
+      m.recurrence_months
+        ? "Chamado concluído! A próxima manutenção já foi agendada."
+        : "Chamado concluído.",
+      (d) => ({
+        ...d,
+        maintenance: d.maintenance.map((x) =>
+          x.id === m.id
+            ? {
+                ...x,
+                status: "Concluído" as const,
+                completed_at: new Date().toISOString(),
+                history: [
+                  ...(x.history ?? []),
+                  {
+                    at: new Date().toISOString(),
+                    by: d.profile.name || "Você",
+                    changes: [{ field: "Situação", from: x.status, to: "Concluído" }],
+                  },
+                ],
+              }
+            : x,
+        ),
+      }),
+    );
+  return { can, complete };
+}
+
 export function MaintenancePage() {
   const { data, setOpenMaintenance } = useJunta();
+  const done = useCompleteTicket();
   const [tab, setTab] = useState<"chamados" | "patrimonio">("chamados");
   const [filter, setFilter] = useState<"open" | "done" | "all">("open");
   const [editing, setEditing] = useState<Ticket | null>(null);
@@ -201,17 +243,30 @@ export function MaintenancePage() {
                       {overdue && <Tag tone="danger">Atrasada</Tag>}
                       <Tag tone={priorityTone(m.priority)}>{m.priority}</Tag>
                     </div>
-                    {data.admin && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="mc-edit"
-                        onClick={() => setEditing(m)}
-                      >
-                        <Pencil />
-                        Editar
-                      </Button>
-                    )}
+                    <div className="mc-actions">
+                      {done.can(m) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="mc-edit mc-done"
+                          onClick={() => void done.complete(m)}
+                        >
+                          <CheckCircle2 />
+                          Concluir
+                        </Button>
+                      )}
+                      {data.admin && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="mc-edit"
+                          onClick={() => setEditing(m)}
+                        >
+                          <Pencil />
+                          Editar
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
@@ -534,6 +589,7 @@ function TicketSheet({
   const today = localDate();
   const comments = m?.comments ?? [];
   const canDelete = Boolean(m && (data.admin || m.owner_id === data.userId));
+  const done = useCompleteTicket();
   const remove = async () => {
     if (!m || !(await askConfirm(`Excluir o chamado “${m.title}”? Isso não pode ser desfeito.`)))
       return;
@@ -804,12 +860,18 @@ function TicketSheet({
               </div>
             )}
 
-            {(canDelete || data.admin) && (
+            {(canDelete || data.admin || done.can(m)) && (
               <div className="ts-foot">
                 {canDelete && (
                   <Button variant="ghost" className="ts-delete" onClick={remove}>
                     <Trash2 />
                     Excluir
+                  </Button>
+                )}
+                {done.can(m) && (
+                  <Button variant="outline" onClick={() => void done.complete(m)}>
+                    <CheckCircle2 />
+                    Concluir
                   </Button>
                 )}
                 {data.admin && (
