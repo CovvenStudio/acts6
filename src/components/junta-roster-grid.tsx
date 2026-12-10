@@ -7,12 +7,17 @@ import {
   Music,
   Plus,
   TriangleAlert,
+  CalendarCheck,
+  CalendarClock,
   Users,
 } from "lucide-react";
 import {
   dateLabel,
-  datesOn,
+  ministryDates,
   rosterSlots,
+  rosterWeekLabel,
+  servedDate,
+  weeksOf,
   slotCount,
   type Ministry,
   type Roster,
@@ -101,6 +106,7 @@ export function RosterGrid({
   today,
   conflicts,
   onEdit,
+  onConfirmDay,
 }: {
   ministries: Ministry[];
   /** Every ministry, so each keeps the same color everywhere. */
@@ -111,6 +117,8 @@ export function RosterGrid({
   today: string;
   conflicts?: Map<string, Map<string, string[]>> | undefined;
   onEdit?: ((ministry: Ministry, date: string, slot: number) => void) | undefined;
+  /** "Qualquer dia" ministries: set the day the team agreed on for a week. */
+  onConfirmDay?: ((ministry: Ministry, week: string) => void) | undefined;
 }) {
   const many = ministries.length > 1;
   const columns: Column[] = ministries.flatMap((m) =>
@@ -139,8 +147,13 @@ export function RosterGrid({
         allMinistries.findIndex((x) => x.id === m.id),
       ) % 6
     }`;
-  const dates = [...new Set(ministries.flatMap((m) => datesOn(month, m.weekday)))].sort();
-  const next = dates.find((d) => d >= today);
+  const dates = [...new Set(ministries.flatMap((m) => ministryDates(rosters, m, month)))].sort();
+  // Rows of "qualquer dia" ministries are weeks: they end on the week's last day.
+  const weekEnds = new Map(weeksOf(month).map((w) => [w.start, w.end]));
+  const isWeekRow = (date: string) =>
+    ministries.every((m) => m.weekday === null || !ministryDates(rosters, m, month).includes(date));
+  const rowEnd = (date: string) => (isWeekRow(date) ? (weekEnds.get(date) ?? date) : date);
+  const next = dates.find((d) => rowEnd(d) >= today);
 
   return (
     <div className="rgrid-scroll">
@@ -184,25 +197,46 @@ export function RosterGrid({
         {dates.map((date) => (
           <div
             key={date}
-            className={["rgrid-row", date === next ? "next" : "", date < today ? "past" : ""].join(
-              " ",
-            )}
+            className={[
+              "rgrid-row",
+              date === next ? "next" : "",
+              rowEnd(date) < today ? "past" : "",
+              isWeekRow(date) ? "week" : "",
+            ].join(" ")}
           >
-            <div className="rgrid-date">
-              <strong>{Number(date.slice(8))}</strong>
-              <span className="rgrid-day">
-                {dateLabel(date, { weekday: "short" }).replace(".", "")}
-              </span>
-              <span className="rgrid-day-long first-cap">
-                {dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}
-              </span>
-              {date === next && (
-                <span className="rgrid-badge">{date === today ? "Hoje" : "Próximo"}</span>
-              )}
-            </div>
+            {isWeekRow(date) ? (
+              <div className="rgrid-date rgrid-week">
+                <small>Semana</small>
+                <strong>{rosterWeekLabel(date)}</strong>
+                {date === next && (
+                  <span className="rgrid-badge">
+                    {date <= today && today <= rowEnd(date) ? "Esta semana" : "Próxima"}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="rgrid-date">
+                <strong>{Number(date.slice(8))}</strong>
+                <span className="rgrid-day">
+                  {dateLabel(date, { weekday: "short" }).replace(".", "")}
+                </span>
+                <span className="rgrid-day-long first-cap">
+                  {dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}
+                </span>
+                {date === next && (
+                  <span className="rgrid-badge">{date === today ? "Hoje" : "Próximo"}</span>
+                )}
+              </div>
+            )}
             {columns.map((c) => {
-              const on = datesOn(month, c.ministry.weekday).includes(date);
+              const on = ministryDates(rosters, c.ministry, month).includes(date);
               const slots = rosterSlots(rosters, c.ministry, date);
+              const anyDay = c.ministry.weekday === null;
+              const served = on ? servedDate(rosters, c.ministry, date) : null;
+              const DayIcon = served ? CalendarCheck : CalendarClock;
+              const dayText = served
+                ? dateLabel(served, { weekday: "short", day: "numeric" }).replace(".", "")
+                : "Dia a combinar";
               return (
                 <div
                   key={`${c.ministry.id}-${c.label}`}
@@ -212,6 +246,26 @@ export function RosterGrid({
                     <MinistryIcon name={c.ministry.name} size={12} />
                     {c.group ? `${c.group} · ${c.label}` : c.label}
                   </span>
+                  {on &&
+                    anyDay &&
+                    c.start !== false &&
+                    (c.slots[0] === 0 || !c.ministry.roles.length) &&
+                    (onConfirmDay ? (
+                      <button
+                        type="button"
+                        className={`rgrid-daychip ${served ? "set" : ""}`}
+                        onClick={() => onConfirmDay(c.ministry, date)}
+                        title={served ? "Mudar o dia combinado" : "Confirmar o dia combinado"}
+                      >
+                        <DayIcon size={12} />
+                        <span className="first-cap">{dayText}</span>
+                      </button>
+                    ) : (
+                      <span className={`rgrid-daychip ${served ? "set" : ""}`}>
+                        <DayIcon size={12} />
+                        <span className="first-cap">{dayText}</span>
+                      </span>
+                    ))}
                   <span className="rgrid-slots">
                     {on ? (
                       c.slots.map((i) => (
@@ -219,7 +273,7 @@ export function RosterGrid({
                           key={i}
                           ids={slots[i] ?? []}
                           names={names}
-                          conflicts={conflicts?.get(date)}
+                          conflicts={served ? conflicts?.get(served) : undefined}
                           onEdit={onEdit ? () => onEdit(c.ministry, date, i) : undefined}
                         />
                       ))

@@ -33,7 +33,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
   dateLabel,
-  datesOn,
+  ministryDates,
+  ministryDayLabel,
+  servedDate,
+  weekDays,
+  rosterWeekLabel,
   localDate,
   rosterConflicts,
   rosterSlots,
@@ -53,6 +57,7 @@ import {
   deleteVolunteer,
   saveMinistry,
   saveRosters,
+  confirmRosterDay,
   saveVolunteer,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
@@ -79,6 +84,7 @@ function withRosters(d: JuntaData, changes: RosterInput[]): JuntaData {
   for (const c of changes) {
     const found = rosters.find((r) => r.ministry_id === c.ministry_id && r.date === c.date);
     const next = {
+      ...found,
       ...c,
       id: found?.id ?? `${c.ministry_id}:${c.date}`,
       updated_at: new Date().toISOString(),
@@ -94,14 +100,16 @@ function namesOf(data: JuntaData, ids: string[]) {
 /** One ministry at a glance, for the orbit stage: people, vacancies and the month. */
 function ministryArea(data: JuntaData, m: Ministry, month: string, onOpen: () => void): AreaItem {
   const today = localDate();
-  const dates = datesOn(month, m.weekday);
+  const dates = ministryDates(data.rosters, m, month);
   const next = dates.find((d) => d >= today);
   const conflicts = rosterConflicts(data, month);
   const people = data.volunteers.filter((v) => v.active && v.ministry_ids.includes(m.id));
   const all = dates.map((date) => ({ date, slots: rosterSlots(data.rosters, m, date) }));
   const vacancies = all.reduce((n, d) => n + d.slots.filter((s) => !s.length).length, 0);
+  const dayOf = (row: string) => servedDate(data.rosters, m, row) ?? "";
   const clashes = all.reduce(
-    (n, d) => n + d.slots.filter((s) => s.some((id) => conflicts.get(d.date)?.has(id))).length,
+    (n, d) =>
+      n + d.slots.filter((s) => s.some((id) => conflicts.get(dayOf(d.date))?.has(id))).length,
     0,
   );
   return {
@@ -112,18 +120,28 @@ function ministryArea(data: JuntaData, m: Ministry, month: string, onOpen: () =>
     badge: clashes || undefined,
     lead:
       m.description ||
-      `${weekdayNames[m.weekday]} · ${slotCount(m)} ${slotCount(m) === 1 ? "lugar" : "lugares"} por dia`,
+      `${ministryDayLabel(m)} · ${slotCount(m)} ${slotCount(m) === 1 ? "lugar" : "lugares"} por dia`,
     points: all.map(({ date, slots }) => {
-      const clash = slots.some((s) => s.some((id) => conflicts.get(date)?.has(id)));
+      const clash = slots.some((s) => s.some((id) => conflicts.get(dayOf(date))?.has(id)));
       const gaps = slots.filter((s) => !s.length).length;
       return {
-        title: `${dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}${date === next ? " · próximo" : ""}`,
+        title:
+          m.weekday === null
+            ? `Semana ${rosterWeekLabel(date)} · ${
+                servedDate(data.rosters, m, date)
+                  ? dateLabel(servedDate(data.rosters, m, date)!, {
+                      weekday: "short",
+                      day: "numeric",
+                    }).replace(".", "")
+                  : "a combinar"
+              }`
+            : `${dateLabel(date, { day: "numeric", month: "short" }).replace(".", "")}${date === next ? " · próximo" : ""}`,
         rows: m.roles.length
           ? slots.map((s, i) => ({
               label: slotLabel(m, i),
               value: s.length ? namesOf(data, s) : "Vaga",
               vacant: !s.length,
-              alert: s.some((id) => conflicts.get(date)?.has(id)),
+              alert: s.some((id) => conflicts.get(dayOf(date))?.has(id)),
             }))
           : undefined,
         sub: m.roles.length
@@ -232,6 +250,7 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
   const [editing, setEditing] = useState<{ ministry: Ministry; date: string; slot: number } | null>(
     null,
   );
+  const [confirming, setConfirming] = useState<{ ministry: Ministry; week: string } | null>(null);
   const today = localDate();
   const views = data.roster_views.filter((v) => v.kind === "custom");
   const view = selected?.kind === "view" ? (views.find((v) => v.id === selected.id) ?? null) : null;
@@ -250,11 +269,11 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
     list.reduce(
       (sum, m) =>
         sum +
-        datesOn(month, m.weekday).reduce(
+        ministryDates(data.rosters, m, month).reduce(
           (n, date) =>
             n +
             rosterSlots(data.rosters, m, date).filter((s) =>
-              s.some((id) => conflicts.get(date)?.has(id)),
+              s.some((id) => conflicts.get(servedDate(data.rosters, m, date) ?? "")?.has(id)),
             ).length,
           0,
         ),
@@ -280,7 +299,7 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
   const vacancies = ministries.reduce(
     (sum, m) =>
       sum +
-      datesOn(month, m.weekday).reduce(
+      ministryDates(data.rosters, m, month).reduce(
         (n, date) => n + rosterSlots(data.rosters, m, date).filter((s) => !s.length).length,
         0,
       ),
@@ -301,7 +320,7 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
   };
   const clear = () => {
     const changes = ministries.flatMap((m) =>
-      datesOn(month, m.weekday).map((date) => ({
+      ministryDates(data.rosters, m, month).map((date) => ({
         ministry_id: m.id,
         date,
         slots: Array.from({ length: slotCount(m) }, () => []),
@@ -315,11 +334,19 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
   };
   const shareWhatsApp = () => {
     const lines = [`*${title} · ${monthTitle(month)}*`];
-    const dates = [...new Set(ministries.flatMap((m) => datesOn(month, m.weekday)))].sort();
+    const dates = [
+      ...new Set(ministries.flatMap((m) => ministryDates(data.rosters, m, month))),
+    ].sort();
+    const longDay = (d: string) => dateLabel(d, { weekday: "long", day: "numeric", month: "long" });
     for (const date of dates) {
-      lines.push("", `*${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}*`);
-      for (const m of ministries) {
-        if (!datesOn(month, m.weekday).includes(date)) continue;
+      const here = ministries.filter((m) => ministryDates(data.rosters, m, month).includes(date));
+      const weekly = here.every((m) => m.weekday === null);
+      lines.push("", `*${weekly ? `Semana ${rosterWeekLabel(date)}` : longDay(date)}*`);
+      for (const m of here) {
+        if (m.weekday === null) {
+          const served = servedDate(data.rosters, m, date);
+          lines.push(`${m.name} · ${served ? longDay(served) : "dia a combinar"}`);
+        }
         const slots = rosterSlots(data.rosters, m, date);
         if (m.roles.length)
           slots.forEach((s, i) =>
@@ -592,9 +619,13 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
         onEdit={
           data.admin ? (ministry, date, slot) => setEditing({ ministry, date, slot }) : undefined
         }
+        onConfirmDay={
+          data.admin ? (ministry, week) => setConfirming({ ministry, week }) : undefined
+        }
       />
 
       {editing && <SlotForm {...editing} onClose={() => setEditing(null)} />}
+      {confirming && <ConfirmDayForm {...confirming} onClose={() => setConfirming(null)} />}
       {viewForm && (
         <ViewForm
           view={viewForm === "new" ? null : viewForm}
@@ -705,13 +736,26 @@ function SlotForm({
   const [all, setAll] = useState(false);
   // Where everyone already serves that day.
   const servingAt = new Map<string, string>();
-  for (const m of data.ministries)
-    rosterSlots(data.rosters, m, date).forEach((s, i) =>
+  // The real day of this row ("qualquer dia" weeks: the confirmed day, if any).
+  const day = servedDate(data.rosters, ministry, date);
+  for (const m of data.ministries) {
+    // The row of each ministry that falls on that day.
+    const row =
+      m.weekday === null
+        ? data.rosters.find(
+            (r) => r.ministry_id === m.id && r.confirmed_date && r.confirmed_date === day,
+          )?.date
+        : day && ministryDates(data.rosters, m, day.slice(0, 7)).includes(day)
+          ? day
+          : undefined;
+    if (!row) continue;
+    rosterSlots(data.rosters, m, row).forEach((s, i) =>
       s.forEach((id) => {
         if (!(m.id === ministry.id && i === slot))
           servingAt.set(id, m.roles.length ? `${m.name} · ${slotLabel(m, i)}` : m.name);
       }),
     );
+  }
   const active = data.volunteers.filter((v) => v.active);
   const own = active.filter((v) => v.ministry_ids.includes(ministry.id));
   const others = active.filter((v) => !v.ministry_ids.includes(ministry.id));
@@ -740,7 +784,11 @@ function SlotForm({
   return (
     <Modal
       title={`${ministry.name} · ${slotLabel(ministry, slot)}`}
-      description={`${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}. Marque duas pessoas para uma dupla. Em laranja, quem já serve noutro lugar nesse dia.`}
+      description={`${
+        ministry.weekday === null
+          ? `Semana ${rosterWeekLabel(date)} · ${day ? dateLabel(day, { weekday: "long", day: "numeric" }) : "dia a combinar"}`
+          : dateLabel(date, { weekday: "long", day: "numeric", month: "long" })
+      }. Marque duas pessoas para uma dupla. Em laranja, quem já serve noutro lugar nesse dia.`}
       open
       onClose={onClose}
     >
@@ -793,6 +841,98 @@ function SlotForm({
   );
 }
 
+/** "Qualquer dia" ministries: pick the day the team agreed on, within the week. */
+function ConfirmDayForm({
+  ministry,
+  week,
+  onClose,
+}: {
+  ministry: Ministry;
+  week: string;
+  onClose: () => void;
+}) {
+  const { data, act } = useJunta();
+  const current = servedDate(data.rosters, ministry, week);
+  const [picked, setPicked] = useState<string | null>(current);
+  const [busy, setBusy] = useState(false);
+  async function save(confirmed: string | null) {
+    setBusy(true);
+    const ok = await act(
+      () =>
+        confirmRosterDay({
+          data: { ministry_id: ministry.id, week, confirmed_date: confirmed },
+        }),
+      confirmed
+        ? `Dia confirmado: ${dateLabel(confirmed, { weekday: "long", day: "numeric", month: "long" })}.`
+        : "O dia voltou a ficar a combinar.",
+      (d) => {
+        const found = d.rosters.find((r) => r.ministry_id === ministry.id && r.date === week);
+        const next = {
+          id: found?.id ?? `${ministry.id}:${week}`,
+          ministry_id: ministry.id,
+          date: week,
+          slots: found?.slots ?? Array.from({ length: slotCount(ministry) }, () => []),
+          confirmed_date: confirmed,
+          updated_at: new Date().toISOString(),
+        };
+        return {
+          ...d,
+          rosters: found ? d.rosters.map((r) => (r === found ? next : r)) : [...d.rosters, next],
+        };
+      },
+    );
+    setBusy(false);
+    if (ok) onClose();
+  }
+  return (
+    <Modal
+      title={`${ministry.name} · semana de ${rosterWeekLabel(week)}`}
+      description="Escolha o dia que a equipe combinou. Ele aparece na escala e no link público."
+      open
+      onClose={onClose}
+    >
+      <div className="day-pick" role="radiogroup" aria-label="Dia combinado">
+        {weekDays(week).map((d) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={picked === d}
+            className={picked === d ? "on" : ""}
+            onClick={() => setPicked(d)}
+          >
+            <small>{dateLabel(d, { weekday: "short" }).replace(".", "")}</small>
+            <strong>{Number(d.slice(8))}</strong>
+          </button>
+        ))}
+      </div>
+      <div className="dialog-submit">
+        {current && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="mr-auto"
+            disabled={busy}
+            onClick={() => void save(null)}
+          >
+            Voltar para “a combinar”
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          disabled={busy || !picked || picked === current}
+          onClick={() => void save(picked)}
+        >
+          {busy ? "Salvando…" : "Confirmar dia"}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
 // ---- Ministérios ----
 function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
   const { data, act } = useJunta();
@@ -817,7 +957,9 @@ function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
                   {m.roles.length
                     ? `${m.roles.length} funções`
                     : `${m.slots} ${m.slots === 1 ? "pessoa" : "pessoas"}`}{" "}
-                  por {weekdayNames[m.weekday]?.toLowerCase().replace("-feira", "")}
+                  {m.weekday === null
+                    ? "por dia · dia a combinar"
+                    : `por ${weekdayNames[m.weekday]?.toLowerCase().replace("-feira", "")}`}
                   {m.description ? ` · ${m.description}` : ""}
                 </p>
                 {m.roles.length > 0 && <p className="min-roles">{m.roles.join(" · ")}</p>}
@@ -897,7 +1039,7 @@ function MinistryForm({ ministry, onClose }: { ministry: Ministry | null; onClos
         .split("\n")
         .map((r) => r.trim())
         .filter(Boolean),
-      weekday: Number(f.get("weekday")),
+      weekday: f.get("weekday") === "" ? null : Number(f.get("weekday")),
     };
     setBusy(true);
     const ok = await act(
@@ -955,12 +1097,13 @@ function MinistryForm({ ministry, onClose }: { ministry: Ministry | null; onClos
             />
           </Field>
           <Field label="Dia da semana">
-            <Select name="weekday" defaultValue={ministry?.weekday ?? 0}>
+            <Select name="weekday" defaultValue={ministry ? (ministry.weekday ?? "") : 0}>
               {weekdayNames.map((d, i) => (
                 <option key={d} value={i}>
                   {d}
                 </option>
               ))}
+              <option value="">Qualquer dia (a combinar)</option>
             </Select>
           </Field>
         </div>

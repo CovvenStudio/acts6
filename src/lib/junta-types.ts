@@ -327,8 +327,8 @@ export interface Ministry {
   slots: number;
   /** Named roles, one slot each ("Holyrics", "Transmissão"); empty for plain slots. */
   roles: string[];
-  /** 0 = Sunday ... 6 = Saturday. */
-  weekday: number;
+  /** 0 = Sunday ... 6 = Saturday; null = any day, agreed case by case. */
+  weekday: number | null;
   created_at: string;
 }
 /** Someone who serves in one or more ministries (not necessarily an app user). */
@@ -345,8 +345,11 @@ export interface Volunteer {
 export interface Roster {
   id: string;
   ministry_id: string;
+  /** The day served; for "qualquer dia" ministries, the first day of the week. */
   date: string;
   slots: string[][];
+  /** "Qualquer dia" ministries: the day the team agreed on, within that week. */
+  confirmed_date?: string | null;
   updated_at: string;
 }
 /**
@@ -389,6 +392,55 @@ export function datesOn(month: string, weekday: number) {
   }
   return out;
 }
+/** The weeks of a month (Sunday to Saturday), cut at the month's edges. */
+export function weeksOf(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const days = new Date(y ?? 2026, m ?? 1, 0).getDate();
+  const weeks: { start: string; end: string }[] = [];
+  for (let d = 1; d <= days; d++) {
+    const date = `${month}-${String(d).padStart(2, "0")}`;
+    if (d === 1 || new Date(`${date}T12:00:00`).getDay() === 0)
+      weeks.push({ start: date, end: date });
+    else weeks[weeks.length - 1]!.end = date;
+  }
+  return weeks;
+}
+/** "6–12 dez": a roster week, cut at the month's edges. */
+export function rosterWeekLabel(start: string) {
+  const week = weeksOf(start.slice(0, 7)).find((w) => w.start === start);
+  const end = week?.end ?? start;
+  const month = dateLabel(start, { month: "short" }).replace(".", "");
+  return start === end
+    ? `${Number(start.slice(8))} ${month}`
+    : `${Number(start.slice(8))}–${Number(end.slice(8))} ${month}`;
+}
+/** The days of the week that starts at `start`, within its month. */
+export function weekDays(start: string) {
+  const week = weeksOf(start.slice(0, 7)).find((w) => w.start === start);
+  const out: string[] = [];
+  for (let d = Number(start.slice(8)); d <= Number((week?.end ?? start).slice(8)); d++)
+    out.push(`${start.slice(0, 8)}${String(d).padStart(2, "0")}`);
+  return out;
+}
+/**
+ * The rows of a ministry's roster in the month: every date on its weekday, or,
+ * for "qualquer dia" ministries, one row per week (keyed by its first day).
+ */
+export function ministryDates(_rosters: Roster[], ministry: Ministry, month: string) {
+  if (ministry.weekday === null) return weeksOf(month).map((w) => w.start);
+  return datesOn(month, ministry.weekday);
+}
+/** The real day served on a roster row: the date, or the confirmed day of the week (or null). */
+export function servedDate(rosters: Roster[], ministry: Ministry, row: string) {
+  if (ministry.weekday !== null) return row;
+  return (
+    rosters.find((r) => r.ministry_id === ministry.id && r.date === row)?.confirmed_date ?? null
+  );
+}
+/** "Domingo", or "Qualquer dia". */
+export function ministryDayLabel(ministry: Ministry) {
+  return ministry.weekday === null ? "Qualquer dia" : (weekdayNames[ministry.weekday] ?? "");
+}
 /** How many people serve per day: one per named role, or `slots`. */
 export function slotCount(ministry: Ministry) {
   return ministry.roles.length || ministry.slots;
@@ -409,8 +461,11 @@ export function rosterSlots(rosters: Roster[], ministry: Ministry, date: string)
 export function rosterConflicts(data: Pick<JuntaData, "ministries" | "rosters">, month: string) {
   const where = new Map<string, Map<string, string[]>>();
   for (const m of data.ministries)
-    for (const date of datesOn(month, m.weekday))
-      rosterSlots(data.rosters, m, date).forEach((slot, i) =>
+    for (const row of ministryDates(data.rosters, m, month)) {
+      // Weeks still "a combinar" have no day yet, so nothing can clash.
+      const date = servedDate(data.rosters, m, row);
+      if (!date) continue;
+      rosterSlots(data.rosters, m, row).forEach((slot, i) =>
         slot.forEach((id) => {
           if (!where.has(date)) where.set(date, new Map());
           const day = where.get(date)!;
@@ -420,6 +475,7 @@ export function rosterConflicts(data: Pick<JuntaData, "ministries" | "rosters">,
           ]);
         }),
       );
+    }
   for (const day of where.values())
     for (const [id, places] of day) if (places.length < 2) day.delete(id);
   return where;
@@ -451,10 +507,12 @@ export function autoRoster(
         if (r.date.startsWith(month)) mark(id, r.date);
         else if ((last.get(id) ?? "") < r.date) last.set(id, r.date);
       }
-  const dates = [...new Set(data.ministries.flatMap((m) => datesOn(month, m.weekday)))].sort();
+  const dates = [
+    ...new Set(data.ministries.flatMap((m) => ministryDates(data.rosters, m, month))),
+  ].sort();
   for (const date of dates)
     for (const ministry of data.ministries) {
-      if (!datesOn(month, ministry.weekday).includes(date)) continue;
+      if (!ministryDates(data.rosters, ministry, month).includes(date)) continue;
       const slots = rosterSlots(data.rosters, ministry, date).map((s) => [...s]);
       const people = data.volunteers
         .filter((v) => v.active && v.ministry_ids.includes(ministry.id))

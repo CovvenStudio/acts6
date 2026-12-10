@@ -4,7 +4,7 @@ import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
 import type { Duty, JuntaData, Member, PublicRoster } from "./junta-types";
-import { ticketChanges, ticketUrl } from "./junta-types";
+import { ticketChanges, ticketUrl, weekDays } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
 const newId = () => crypto.randomUUID();
@@ -1466,7 +1466,7 @@ export const saveMinistry = createServerFn({ method: "POST" })
       description: z.string().max(300),
       slots: z.number().int().min(1).max(20),
       roles: z.array(z.string().trim().min(1).max(40)).max(20),
-      weekday: z.number().int().min(0).max(6),
+      weekday: z.number().int().min(0).max(6).nullable(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -1544,6 +1544,29 @@ export const saveRosters = createServerFn({ method: "POST" })
         { $set: { slots: r.slots, updated_at: nowIso() }, $setOnInsert: { _id: newId() } },
         { upsert: true },
       );
+    return true;
+  });
+
+/** "Qualquer dia" ministries: the day the team agreed on for a week (null = a combinar). */
+export const confirmRosterDay = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ ministry_id: uuid, week: day, confirmed_date: day.nullable() }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const ministry = await db.ministries.findOne({ _id: data.ministry_id });
+    if (!ministry) throw new Error("Ministério não encontrado.");
+    if (data.confirmed_date && !weekDays(data.week).includes(data.confirmed_date))
+      throw new Error("Escolha um dia dessa semana.");
+    const slots = Array.from({ length: ministry.roles.length || ministry.slots }, () => []);
+    await db.rosters.updateOne(
+      { ministry_id: data.ministry_id, date: data.week },
+      {
+        $set: { confirmed_date: data.confirmed_date, updated_at: nowIso() },
+        $setOnInsert: { _id: newId(), slots },
+      },
+      { upsert: true },
+    );
     return true;
   });
 

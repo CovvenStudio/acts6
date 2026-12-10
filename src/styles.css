@@ -6718,3 +6718,96 @@ body {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Ministries with no fixed day: a row per week, and the day the team agreed on */
+.rgrid-date.rgrid-week {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding-right: 6px;
+}
+.rgrid-date.rgrid-week strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.rgrid-week small {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.rgrid-cell .rgrid-daychip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 3px 8px;
+  border: 1px dashed #1c223033;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.rgrid-cell .rgrid-daychip.set {
+  border: 1px solid transparent;
+  background: #20242e;
+  color: #fff;
+}
+.rgrid-cell button.rgrid-daychip {
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+.rgrid-cell button.rgrid-daychip:not(.set):hover {
+  border-color: #20242e;
+  color: var(--foreground);
+}
+.rgrid-cell button.rgrid-daychip.set:hover {
+  background: #343a48;
+}
+.day-pick {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 18px;
+}
+.day-pick button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--foreground);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.day-pick button small {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  text-transform: capitalize;
+}
+.day-pick button strong {
+  font-size: 17px;
+  font-weight: 650;
+}
+.day-pick button:hover {
+  border-color: #20242e;
+}
+.day-pick button.on {
+  border-color: #20242e;
+  background: #20242e;
+  color: #fff;
+}
+.day-pick button.on small {
+  color: #ffffffb3;
+}
