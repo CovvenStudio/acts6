@@ -7199,9 +7199,9 @@ html[data-pulling] .fetch-pill {
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 14px;
 }
+/* Colours come from the shared .tone-N classes, so a ministry looks the same in every tab. */
 .mcard {
-  --tone: #2459c9;
-  --tone-bg: #ebf1ff;
+  --tone-bg: var(--tone-soft, #ebf1ff);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -7216,26 +7216,6 @@ html[data-pulling] .fetch-pill {
 }
 .mcard:hover {
   box-shadow: 0 12px 30px -16px #1c223040;
-}
-.mtone-1 {
-  --tone: #7a3fd1;
-  --tone-bg: #f3ecff;
-}
-.mtone-2 {
-  --tone: #b25e09;
-  --tone-bg: #fff3e3;
-}
-.mtone-3 {
-  --tone: #0f7a5c;
-  --tone-bg: #e5f6ef;
-}
-.mtone-4 {
-  --tone: #c0306a;
-  --tone-bg: #fdebf2;
-}
-.mtone-5 {
-  --tone: #3a4256;
-  --tone-bg: #eef0f4;
 }
 .mcard-head {
   display: flex;

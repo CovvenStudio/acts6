@@ -903,7 +903,7 @@ function MinistryList({
         const perDay = slotCount(m);
         const shown = people.slice(0, 6);
         return (
-          <article className={`mcard mtone-${index % 6}`} key={m.id}>
+          <article className={`mcard tone-${index % 6}`} key={m.id}>
             <header className="mcard-head">
               <span className="mcard-icon">
                 <MinistryIcon name={m.name} size={18} />
