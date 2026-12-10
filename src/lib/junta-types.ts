@@ -370,6 +370,12 @@ export type PublicEscala = Pick<
   "members" | "functions" | "services" | "schedules" | "assignments"
 >;
 export type EscalaView = "list" | "events" | "calendar";
+/** The view's name in a public link (?vista=…). */
+export const vistaParam = {
+  list: "lista",
+  events: "eventos",
+  calendar: "calendario",
+} as const satisfies Record<EscalaView, string>;
 /** What a public roster link shows: names only, nothing else about people. */
 export interface PublicRoster {
   name: string;

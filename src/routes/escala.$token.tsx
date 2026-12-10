@@ -4,8 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Brand } from "@/components/junta-common";
 import { RosterGrid } from "@/components/junta-roster-grid";
 import { getPublicRoster } from "@/lib/junta.functions";
-import { localDate, type EscalaView } from "@/lib/junta-types";
-import { PublicSchedule, vistaParam } from "@/components/junta-schedules";
+import { localDate, vistaParam, type EscalaView } from "@/lib/junta-types";
+import { PublicSchedule } from "@/components/junta-schedules";
 
 function shiftMonth(month: string, n: number) {
   const d = new Date(`${month}-15T12:00:00`);

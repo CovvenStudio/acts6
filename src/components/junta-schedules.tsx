@@ -50,7 +50,7 @@ import {
   type Service,
   type JuntaData,
 } from "@/lib/junta-types";
-import { findMe, type EscalaView, type PublicEscala } from "@/lib/junta-types";
+import { findMe, vistaParam, type EscalaView, type PublicEscala } from "@/lib/junta-types";
 import { JuntaProvider } from "./junta-context";
 import { generateSchedule, assignmentWarnings } from "@/lib/scheduler";
 import { occursOn, recurrenceLabel } from "@/lib/recurrence";
@@ -83,13 +83,6 @@ import {
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
 import { Busy } from "./loader";
-
-/** The view's name in a public link (?vista=…). */
-export const vistaParam = {
-  list: "lista",
-  events: "eventos",
-  calendar: "calendario",
-} as const satisfies Record<EscalaView, string>;
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const firstName = (name?: string) => name?.split(" ").slice(0, 2).join(" ");
