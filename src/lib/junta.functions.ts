@@ -4,7 +4,7 @@ import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
 import type { Duty, JuntaData, Member, PublicRoster } from "./junta-types";
-import { ticketChanges } from "./junta-types";
+import { ticketChanges, ticketUrl } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
 const newId = () => crypto.randomUUID();
@@ -807,10 +807,73 @@ export const updateMaintenance = createServerFn({ method: "POST" })
           [member.user_id],
           "Você é responsável por um chamado",
           before.title,
-          "/manutencoes",
+          ticketUrl(id),
         );
     }
     return true;
+  });
+
+/** Admins, or whoever opened the ticket, may delete it. */
+export const deleteMaintenance = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    const { db, user, admin } = context;
+    const ticket = await db.maintenance.findOne({ _id: data.id }, { projection: { owner_id: 1 } });
+    if (!ticket) throw new Error("Chamado não encontrado.");
+    if (!admin && ticket.owner_id !== user._id)
+      throw new Error("Só quem abriu o chamado ou um administrador pode excluí-lo.");
+    await db.maintenance.deleteOne({ _id: data.id });
+    return true;
+  });
+
+/** A comment on a ticket. Mentioned members and the responsible are notified. */
+export const commentMaintenance = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      id: uuid,
+      text: z.string().trim().min(1).max(2000),
+      mentions: z.array(uuid).max(20),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    const ticket = await db.maintenance.findOne(
+      { _id: data.id },
+      { projection: { title: 1, responsible_id: 1 } },
+    );
+    if (!ticket) throw new Error("Chamado não encontrado.");
+    const mentioned = await db.members
+      .find({ _id: { $in: data.mentions } }, { projection: { user_id: 1 } })
+      .toArray();
+    const comment = {
+      id: newId(),
+      at: nowIso(),
+      by: user.name,
+      by_user_id: user._id,
+      text: data.text,
+      mentions: mentioned.map((m) => m._id),
+    };
+    await db.maintenance.updateOne({ _id: data.id }, { $push: { comments: comment } });
+
+    const preview = data.text.length > 120 ? `${data.text.slice(0, 117)}…` : data.text;
+    const message = `${ticket.title}: “${preview}”`;
+    const url = ticketUrl(data.id);
+    const mentionedUsers = mentioned
+      .map((m) => m.user_id)
+      .filter((u): u is string => Boolean(u) && u !== user._id);
+    await notify(db, mentionedUsers, `${user.name} mencionou você`, message, url);
+    if (ticket.responsible_id) {
+      const responsible = await db.members.findOne(
+        { _id: ticket.responsible_id },
+        { projection: { user_id: 1 } },
+      );
+      const rid = responsible?.user_id;
+      if (rid && rid !== user._id && !mentionedUsers.includes(rid))
+        await notify(db, [rid], `${user.name} comentou no seu chamado`, message, url);
+    }
+    return comment;
   });
 
 export const saveAsset = createServerFn({ method: "POST" })

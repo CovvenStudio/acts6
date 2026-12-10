@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   Plus,
   Wrench,
@@ -14,11 +14,16 @@ import {
   CalendarPlus,
   CheckCircle2,
   UserPen,
+  Trash2,
+  MessageSquare,
+  History,
+  SendHorizontal,
+  AtSign,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
-import { Tag, Empty, Modal, Field, Submit } from "./junta-common";
+import { Tag, Empty, Modal, Field, Submit, Avatar } from "./junta-common";
 import {
   dateLabel,
   localDate,
@@ -27,8 +32,15 @@ import {
   type MaintenanceStatus,
   type Priority,
   type Asset,
+  type Member,
+  type TicketComment,
 } from "@/lib/junta-types";
-import { updateMaintenance, saveAsset } from "@/lib/junta.functions";
+import {
+  updateMaintenance,
+  saveAsset,
+  deleteMaintenance,
+  commentMaintenance,
+} from "@/lib/junta.functions";
 
 const statuses: MaintenanceStatus[] = ["Aberto", "Em andamento", "Concluído"];
 const priorities: Priority[] = ["Baixa", "Média", "Alta", "Urgente"];
@@ -45,6 +57,24 @@ export function MaintenancePage() {
   const [viewing, setViewing] = useState<string | null>(null);
   const [assetOpen, setAssetOpen] = useState<Asset | "new" | null>(null);
   const today = localDate();
+  // A notification links to /manutencoes?chamado=<id>: open that ticket.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("chamado");
+    if (id && data.maintenance.some((m) => m.id === id)) {
+      setTab("chamados");
+      setViewing(id);
+    }
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const closeTicket = () => {
+    setViewing(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("chamado")) {
+      url.searchParams.delete("chamado");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  };
   const tickets = data.maintenance.filter(
     (m) =>
       filter === "all" || (filter === "done" ? m.status === "Concluído" : m.status !== "Concluído"),
@@ -241,9 +271,9 @@ export function MaintenancePage() {
 
       <TicketSheet
         ticket={data.maintenance.find((m) => m.id === viewing) ?? null}
-        onClose={() => setViewing(null)}
+        onClose={closeTicket}
         onEdit={(m) => {
-          setViewing(null);
+          closeTicket();
           setEditing(m);
         }}
       />
@@ -490,8 +520,20 @@ function TicketSheet({
   onClose: () => void;
   onEdit: (m: Ticket) => void;
 }) {
-  const { data } = useJunta();
+  const { data, act } = useJunta();
+  const [pane, setPane] = useState<"comments" | "history">("comments");
   const today = localDate();
+  const comments = m?.comments ?? [];
+  const canDelete = Boolean(m && (data.admin || m.owner_id === data.userId));
+  const remove = async () => {
+    if (!m || !confirm(`Excluir o chamado “${m.title}”? Isso não pode ser desfeito.`)) return;
+    const ok = await act(
+      () => deleteMaintenance({ data: { id: m.id } }),
+      "Chamado excluído.",
+      (d) => ({ ...d, maintenance: d.maintenance.filter((x) => x.id !== m.id) }),
+    );
+    if (ok) onClose();
+  };
   const asset = m ? data.assets.find((a) => a.id === m.asset_id) : undefined;
   const responsible = m ? data.members.find((x) => x.id === m.responsible_id) : undefined;
   const owner = m ? data.members.find((x) => x.user_id === m.owner_id) : undefined;
@@ -675,63 +717,326 @@ function TicketSheet({
               </div>
             )}
 
-            <div className="ts-history">
-              <strong>Histórico</strong>
-              <ol>
-                {[...(m.history ?? [])].reverse().map((h, i) => (
-                  <li key={i}>
+            <div className="segmented ts-tabs">
+              <Button
+                variant="ghost"
+                size="sm"
+                className={pane === "comments" ? "selected" : ""}
+                onClick={() => setPane("comments")}
+              >
+                <MessageSquare />
+                Comentários
+                {comments.length > 0 && <span className="ts-count">{comments.length}</span>}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={pane === "history" ? "selected" : ""}
+                onClick={() => setPane("history")}
+              >
+                <History />
+                Histórico
+              </Button>
+            </div>
+
+            {pane === "comments" ? (
+              <TicketComments key={m.id} ticket={m} />
+            ) : (
+              <div className="ts-history">
+                <ol>
+                  {[...(m.history ?? [])].reverse().map((h, i) => (
+                    <li key={i}>
+                      <div className="ts-when">
+                        <b>{h.by}</b> editou ·{" "}
+                        {new Date(h.at).toLocaleString("pt-BR", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </div>
+                      <ul>
+                        {h.changes.map((c) => (
+                          <li key={c.field}>
+                            <span className="ts-field">{c.field}</span>
+                            {c.field === "Descrição" ? (
+                              <span className="ts-to">alterada</span>
+                            ) : (
+                              <>
+                                <s>{c.from}</s>
+                                <span aria-hidden="true">→</span>
+                                <span className="ts-to">{c.to}</span>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                  <li>
                     <div className="ts-when">
-                      <b>{h.by}</b> editou ·{" "}
-                      {new Date(h.at).toLocaleString("pt-BR", {
+                      <b>{owner?.name ?? "Alguém"}</b> abriu o chamado ·{" "}
+                      {dateLabel(m.created_at.slice(0, 10), {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
                       })}
                     </div>
-                    <ul>
-                      {h.changes.map((c) => (
-                        <li key={c.field}>
-                          <span className="ts-field">{c.field}</span>
-                          {c.field === "Descrição" ? (
-                            <span className="ts-to">alterada</span>
-                          ) : (
-                            <>
-                              <s>{c.from}</s>
-                              <span aria-hidden="true">→</span>
-                              <span className="ts-to">{c.to}</span>
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
                   </li>
-                ))}
-                <li>
-                  <div className="ts-when">
-                    <b>{owner?.name ?? "Alguém"}</b> abriu o chamado ·{" "}
-                    {dateLabel(m.created_at.slice(0, 10), {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </div>
-                </li>
-              </ol>
-            </div>
+                </ol>
+              </div>
+            )}
 
-            {data.admin && (
+            {(canDelete || data.admin) && (
               <div className="ts-foot">
-                <Button onClick={() => onEdit(m)}>
-                  <Pencil />
-                  Editar chamado
-                </Button>
+                {canDelete && (
+                  <Button variant="ghost" className="ts-delete" onClick={remove}>
+                    <Trash2 />
+                    Excluir
+                  </Button>
+                )}
+                {data.admin && (
+                  <Button onClick={() => onEdit(m)}>
+                    <Pencil />
+                    Editar chamado
+                  </Button>
+                )}
               </div>
             )}
           </>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+const plain = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Comment text with the @mentions highlighted. */
+function CommentText({ text, names }: { text: string; names: string[] }) {
+  if (!names.length) return <>{text}</>;
+  const re = new RegExp(`(@(?:${names.map(escapeRe).join("|")}))`, "g");
+  return (
+    <>
+      {text.split(re).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className="mention">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+function TicketComments({ ticket }: { ticket: Ticket }) {
+  const { data, act } = useJunta();
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState<Member[]>([]);
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const comments = ticket.comments ?? [];
+  const memberName = (id: string) => data.members.find((x) => x.id === id)?.name;
+  const people = data.members.filter((x) => x.active && x.user_id !== data.userId);
+  const matches =
+    query === null
+      ? []
+      : people
+          .filter((x) =>
+            plain(x.name)
+              .split(/\s+/)
+              .some((w) => w.startsWith(plain(query))),
+          )
+          .slice(0, 6);
+
+  function track(value: string, caret: number) {
+    setText(value);
+    const found = /(?:^|\s)@([\p{L}]*)$/u.exec(value.slice(0, caret));
+    setQuery(found ? (found[1] ?? "") : null);
+    setActive(0);
+  }
+  function pick(member: Member) {
+    const el = box.current;
+    const caret = el?.selectionStart ?? text.length;
+    const before = text.slice(0, caret).replace(/@[\p{L}]*$/u, `@${member.name} `);
+    const next = before + text.slice(caret);
+    setText(next);
+    setQuery(null);
+    setPicked((p) => (p.some((x) => x.id === member.id) ? p : [...p, member]));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(before.length, before.length);
+    });
+  }
+  function startMention() {
+    const el = box.current;
+    const caret = el?.selectionStart ?? text.length;
+    const lead = caret > 0 && !/\s/.test(text[caret - 1] ?? "") ? " @" : "@";
+    const next = text.slice(0, caret) + lead + text.slice(caret);
+    track(next, caret + lead.length);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(caret + lead.length, caret + lead.length);
+    });
+  }
+  function keys(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (matches.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setActive((a) => (a + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        pick(matches[active] ?? matches[0]!);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setQuery(null);
+        return;
+      }
+    }
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      void send();
+    }
+  }
+  async function send() {
+    const body = text.trim();
+    if (!body || busy) return;
+    const mentions = picked.filter((x) => body.includes(`@${x.name}`)).map((x) => x.id);
+    setBusy(true);
+    const ok = await act(
+      () => commentMaintenance({ data: { id: ticket.id, text: body, mentions } }),
+      mentions.length
+        ? `Comentário enviado. ${mentions.length === 1 ? "A pessoa marcada" : "As pessoas marcadas"} vai ser avisada.`
+        : "Comentário enviado.",
+      (d) => {
+        const comment: TicketComment = {
+          id: crypto.randomUUID(),
+          at: new Date().toISOString(),
+          by: d.profile.name || "Você",
+          by_user_id: d.userId,
+          text: body,
+          mentions,
+        };
+        return {
+          ...d,
+          maintenance: d.maintenance.map((x) =>
+            x.id === ticket.id ? { ...x, comments: [...(x.comments ?? []), comment] } : x,
+          ),
+        };
+      },
+    );
+    setBusy(false);
+    if (ok) {
+      setText("");
+      setPicked([]);
+      setQuery(null);
+    }
+  }
+
+  return (
+    <div className="ts-comments">
+      {comments.length ? (
+        <ol>
+          {comments.map((c) => {
+            const author = data.members.find((x) => x.user_id === c.by_user_id);
+            return (
+              <li key={c.id}>
+                <Avatar name={c.by} photo={author?.photo_url} />
+                <div>
+                  <div className="ts-when">
+                    <b>{c.by}</b> ·{" "}
+                    {new Date(c.at).toLocaleString("pt-BR", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                  <p>
+                    <CommentText
+                      text={c.text}
+                      names={c.mentions.map(memberName).filter((n): n is string => Boolean(n))}
+                    />
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="ts-empty">
+          Nenhum comentário ainda. Pergunte algo ou marque alguém com @ para avisar.
+        </p>
+      )}
+
+      <div className="ts-compose">
+        {matches.length > 0 && (
+          <ul className="mention-list" role="listbox" aria-label="Mencionar">
+            {matches.map((x, i) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={i === active}
+                  className={i === active ? "active" : ""}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pick(x);
+                  }}
+                  onMouseEnter={() => setActive(i)}
+                >
+                  <Avatar name={x.name} photo={x.photo_url} />
+                  <span>{x.name}</span>
+                  {!x.user_id && <small>sem conta</small>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <textarea
+          ref={box}
+          value={text}
+          rows={2}
+          maxLength={2000}
+          placeholder="Escreva um comentário… use @ para marcar alguém"
+          aria-label="Comentário"
+          onChange={(e) => track(e.target.value, e.target.selectionStart)}
+          onKeyDown={keys}
+          onClick={(e) => track(text, e.currentTarget.selectionStart)}
+          onBlur={() => setQuery(null)}
+        />
+        <div className="ts-compose-bar">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={startMention}
+            aria-label="Marcar alguém"
+          >
+            <AtSign />
+            Marcar
+          </Button>
+          <Button size="sm" onClick={() => void send()} disabled={!text.trim() || busy}>
+            <SendHorizontal />
+            Comentar
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

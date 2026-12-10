@@ -2,6 +2,7 @@
 // (serving at a culto, a scheduled visit, a maintenance deadline), in the app and as a push.
 import { newId, type Collections } from "./db";
 import { sendPush } from "./push";
+import { ticketUrl } from "@/lib/junta-types";
 
 /** Today and tomorrow in the church's time zone (APP_TIMEZONE, Lisbon by default). */
 function days(now = new Date()) {
@@ -103,7 +104,7 @@ export async function sendReminders(db: Collections, now = new Date()) {
       userId,
       title: "Prazo de chamado amanhã",
       body: m.title,
-      url: "/manutencoes",
+      url: ticketUrl(m._id),
     });
   }
 

@@ -108,7 +108,20 @@ export interface Maintenance {
   completed_at: string | null;
   /** Every edit after the ticket was opened: when, by whom and what changed. */
   history?: TicketEdit[];
+  /** Conversation about the ticket; mentions notify those members. */
+  comments?: TicketComment[];
 }
+export interface TicketComment {
+  id: string;
+  at: string;
+  by: string;
+  by_user_id: string;
+  text: string;
+  /** Member ids mentioned with @ in the text. */
+  mentions: string[];
+}
+/** Link that opens a ticket's details (used by notifications). */
+export const ticketUrl = (id: string) => `/manutencoes?chamado=${id}`;
 export interface TicketEdit {
   at: string;
   by: string;
