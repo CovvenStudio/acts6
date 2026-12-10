@@ -7073,3 +7073,46 @@ html[data-pulling] .fetch-pill {
   margin: 8px 0 26px;
   max-width: 420px;
 }
+
+/* Ticket sheet: the close button stays at the top while the content scrolls, with a finger-sized target */
+.ticket-sheet > [data-sheet-close] {
+  position: sticky;
+  top: -10px;
+  z-index: 5;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -12px -12px -40px 0;
+  border-radius: 50%;
+  opacity: 1;
+  color: var(--foreground);
+  background: #ffffffe6;
+  box-shadow:
+    0 1px 0 #ffffff inset,
+    0 4px 14px -6px #1c223040;
+  backdrop-filter: blur(12px);
+  touch-action: manipulation;
+}
+.ticket-sheet > [data-sheet-close] svg {
+  width: 18px;
+  height: 18px;
+}
+.ticket-sheet .ts-head {
+  padding-right: 44px;
+}
+/* Phones: the footer buttons wrap instead of pushing "Excluir" off the left edge */
+@media (max-width: 480px) {
+  .ts-foot {
+    flex-wrap: wrap;
+  }
+  .ts-foot > :not(.ts-delete) {
+    flex: 1 1 auto;
+  }
+  .ts-foot .ts-delete {
+    flex: 1 0 100%;
+    margin-right: 0;
+    order: 2;
+  }
+}
