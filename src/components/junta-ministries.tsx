@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import {
+  ArrowRight,
   Check,
   ChevronLeft,
   Eraser,
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
-import { Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
+import { Avatar, Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
 import { AreaPanel, type AreaItem } from "./junta-area-panel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -177,6 +178,7 @@ function ministryArea(data: JuntaData, m: Ministry, month: string, onOpen: () =>
 export function Ministries() {
   const { data } = useJunta();
   const [tab, setTab] = useState<Tab>("roster");
+  const [focus, setFocus] = useState<string | null>(null);
   const [ministry, setMinistry] = useState<Ministry | "new" | null>(null);
   const [person, setPerson] = useState<Volunteer | "new" | null>(null);
 
@@ -220,9 +222,16 @@ export function Ministries() {
       </div>
 
       {tab === "roster" ? (
-        <RosterView onMinistries={() => setTab("ministries")} />
+        <RosterView onMinistries={() => setTab("ministries")} initial={focus} />
       ) : tab === "ministries" ? (
-        <MinistryList onEdit={setMinistry} />
+        <MinistryList
+          onEdit={setMinistry}
+          onOpen={(id) => {
+            setFocus(id);
+            setTab("roster");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
       ) : (
         <PeopleList onEdit={setPerson} />
       )}
@@ -243,11 +252,19 @@ export function Ministries() {
 // ---- Escala: one ministry, or a saved view of several, one row per day ----
 type Selection = { kind: "ministry"; id: string } | { kind: "view"; id: string };
 
-function RosterView({ onMinistries }: { onMinistries: () => void }) {
+function RosterView({
+  onMinistries,
+  initial,
+}: {
+  onMinistries: () => void;
+  initial: string | null;
+}) {
   const { data, act } = useJunta();
   const queryClient = useQueryClient();
   const [month, setMonth] = useState(localDate().slice(0, 7));
-  const [selected, setSelected] = useState<Selection | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(
+    initial ? { kind: "ministry", id: initial } : null,
+  );
   const [viewForm, setViewForm] = useState<RosterViewType | "new" | null>(null);
   const [editing, setEditing] = useState<{ ministry: Ministry; date: string; slot: number } | null>(
     null,
@@ -936,8 +953,16 @@ function ConfirmDayForm({
 }
 
 // ---- Ministérios ----
-function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
+function MinistryList({
+  onEdit,
+  onOpen,
+}: {
+  onEdit: (m: Ministry) => void;
+  onOpen: (id: string) => void;
+}) {
   const { data, act } = useJunta();
+  const today = localDate();
+  const month = today.slice(0, 7);
   if (!data.ministries.length)
     return (
       <Empty title="Nenhum ministério cadastrado">
@@ -947,24 +972,44 @@ function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
       </Empty>
     );
   return (
-    <div className="basket-grid">
-      {data.ministries.map((m) => {
+    <div className="mcard-grid">
+      {data.ministries.map((m, index) => {
         const people = data.volunteers.filter((v) => v.ministry_ids.includes(m.id) && v.active);
+        const weekly = m.weekday === null;
+        // Rows of this month and the next, to find the next one coming up.
+        const rows = [month, shiftMonth(month, 1)].flatMap((mo) =>
+          ministryDates(data.rosters, m, mo),
+        );
+        const next = rows.find((d) => (weekly ? weekDays(d).at(-1)! >= today : d >= today));
+        const nextSlots = next ? rosterSlots(data.rosters, m, next) : [];
+        const nextNames = nextSlots
+          .flat()
+          .map((id) => data.volunteers.find((v) => v.id === id)?.name.split(" ")[0])
+          .filter(Boolean);
+        const nextOpen = nextSlots.filter((x) => !x.length).length;
+        const served = next ? servedDate(data.rosters, m, next) : null;
+        const monthOpen = ministryDates(data.rosters, m, month)
+          .filter((d) => (weekly ? weekDays(d).at(-1)! >= today : d >= today))
+          .reduce((n, d) => n + rosterSlots(data.rosters, m, d).filter((x) => !x.length).length, 0);
+        const perDay = slotCount(m);
+        const shown = people.slice(0, 6);
         return (
-          <article className="basket" key={m.id}>
-            <header className="basket-head">
-              <div className="min-w-0">
+          <article className={`mcard mtone-${index % 6}`} key={m.id}>
+            <header className="mcard-head">
+              <span className="mcard-icon">
+                <MinistryIcon name={m.name} size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
                 <h3>{m.name}</h3>
-                <p>
+                <p className="mcard-meta">
+                  {weekly
+                    ? "Dia a combinar"
+                    : `Todo ${weekdayNames[m.weekday!]?.toLowerCase().replace("-feira", "")}`}
+                  {" · "}
                   {m.roles.length
                     ? `${m.roles.length} funções`
-                    : `${m.slots} ${m.slots === 1 ? "pessoa" : "pessoas"}`}{" "}
-                  {m.weekday === null
-                    ? "por dia · dia a combinar"
-                    : `por ${weekdayNames[m.weekday]?.toLowerCase().replace("-feira", "")}`}
-                  {m.description ? ` · ${m.description}` : ""}
+                    : `${perDay} ${perDay === 1 ? "pessoa" : "pessoas"} por ${weekly ? "semana" : "dia"}`}
                 </p>
-                {m.roles.length > 0 && <p className="min-roles">{m.roles.join(" · ")}</p>}
               </div>
               {data.admin && (
                 <DropdownMenu>
@@ -1008,17 +1053,66 @@ function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
                 </DropdownMenu>
               )}
             </header>
-            <ul className="min-people">
-              {people.map((v) => (
-                <li key={v.id}>{v.name}</li>
-              ))}
-              {!people.length && <li className="text-muted-foreground">Ninguém ainda</li>}
-            </ul>
-            <footer className="basket-foot">
-              <span className="help-text">
-                <Users size={14} />
-                {people.length} {people.length === 1 ? "pessoa" : "pessoas"}
+
+            {m.description && <p className="mcard-desc">{m.description}</p>}
+            {m.roles.length > 0 && (
+              <div className="mcard-roles">
+                {m.roles.map((r) => (
+                  <span key={r}>{r}</span>
+                ))}
+              </div>
+            )}
+
+            <div className="mcard-next">
+              <span className="mcard-label">
+                {next
+                  ? weekly
+                    ? `Semana ${rosterWeekLabel(next)}${served ? ` · ${dateLabel(served, { weekday: "short", day: "numeric" }).replace(".", "")}` : " · dia a combinar"}`
+                    : `Próximo · ${dateLabel(next, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "")}`
+                  : "Próximo"}
               </span>
+              {next ? (
+                <strong className={nextNames.length ? "" : "empty"}>
+                  {nextNames.length ? nextNames.join(", ") : "Ninguém escalado ainda"}
+                  {nextNames.length > 0 && nextOpen > 0 && (
+                    <em>
+                      {" "}
+                      + {nextOpen} {nextOpen === 1 ? "vaga" : "vagas"}
+                    </em>
+                  )}
+                </strong>
+              ) : (
+                <strong className="empty">Sem datas</strong>
+              )}
+            </div>
+
+            <footer className="mcard-foot">
+              <div className="mcard-team" title={people.map((v) => v.name).join(", ")}>
+                {shown.length ? (
+                  <span className="mcard-stack">
+                    {shown.map((v, i) => (
+                      <Avatar key={v.id} name={v.name} variant={i} />
+                    ))}
+                    {people.length > shown.length && (
+                      <span className="mcard-more">+{people.length - shown.length}</span>
+                    )}
+                  </span>
+                ) : null}
+                <span className="mcard-count">
+                  {people.length
+                    ? `${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}`
+                    : "Ninguém ainda"}
+                  {monthOpen > 0 && (
+                    <span className="mcard-open">
+                      {monthOpen} {monthOpen === 1 ? "vaga" : "vagas"} no mês
+                    </span>
+                  )}
+                </span>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => onOpen(m.id)}>
+                Ver escala
+                <ArrowRight />
+              </Button>
             </footer>
           </article>
         );

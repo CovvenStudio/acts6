@@ -7192,3 +7192,168 @@ html[data-pulling] .fetch-pill {
   color: var(--muted-foreground);
   font-size: 14px;
 }
+
+/* Ministérios → cards */
+.mcard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+.mcard {
+  --tone: #2459c9;
+  --tone-bg: #ebf1ff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px #1c22300a;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.mcard:hover {
+  box-shadow: 0 12px 30px -16px #1c223040;
+}
+.mtone-1 {
+  --tone: #7a3fd1;
+  --tone-bg: #f3ecff;
+}
+.mtone-2 {
+  --tone: #b25e09;
+  --tone-bg: #fff3e3;
+}
+.mtone-3 {
+  --tone: #0f7a5c;
+  --tone-bg: #e5f6ef;
+}
+.mtone-4 {
+  --tone: #c0306a;
+  --tone-bg: #fdebf2;
+}
+.mtone-5 {
+  --tone: #3a4256;
+  --tone-bg: #eef0f4;
+}
+.mcard-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mcard-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone);
+}
+.mcard-head h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.mcard-meta {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.mcard-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #4a505c;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mcard-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mcard-roles span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: #4a505c;
+}
+.mcard-next {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--tone-bg);
+}
+.mcard-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tone);
+}
+.mcard-next strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.mcard-next strong.empty {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.mcard-next em {
+  font-style: normal;
+  color: #b42318;
+}
+.mcard-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.mcard-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mcard-stack {
+  display: flex;
+  flex: none;
+}
+.mcard-stack > * {
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 9.5px !important;
+  margin-left: -7px;
+  box-shadow: 0 0 0 2px var(--card);
+  border-radius: 50%;
+}
+.mcard-stack > :first-child {
+  margin-left: 0;
+}
+.mcard-more {
+  display: grid;
+  place-items: center;
+  background: #eef0f4;
+  color: #4a505c;
+  font-weight: 600;
+}
+.mcard-count {
+  display: grid;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  line-height: 1.3;
+  min-width: 0;
+}
+.mcard-open {
+  color: #b42318;
+  font-size: 11.5px;
+}
