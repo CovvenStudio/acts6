@@ -22,6 +22,7 @@ import {
   type Frequency,
 } from "@/lib/recurrence";
 import { Select } from "./select";
+import { askConfirm } from "@/lib/confirm";
 
 const sections: { frequency: Frequency; title: string; hint: string }[] = [
   { frequency: "weekly", title: "Toda semana", hint: "Cultos e encontros semanais" },
@@ -163,26 +164,29 @@ export function Services() {
                             variant="ghost"
                             title="Excluir"
                             onClick={() =>
-                              confirm(
+                              void askConfirm(
                                 `Excluir a função “${f.name}”? Ela sai dos membros e dos cultos.`,
-                              ) &&
-                              act(
-                                () => deleteFunction({ data: { id: f.id } }),
-                                "Função excluída.",
-                                (d) => ({
-                                  ...d,
-                                  functions: d.functions.filter((x) => x.id !== f.id),
-                                  members: d.members.map((m) => ({
-                                    ...m,
-                                    function_ids: m.function_ids.filter((x) => x !== f.id),
-                                  })),
-                                  services: d.services.map((sv) => ({
-                                    ...sv,
-                                    demands: Object.fromEntries(
-                                      Object.entries(sv.demands).filter(([k]) => k !== f.id),
-                                    ),
-                                  })),
-                                }),
+                              ).then(
+                                (ok) =>
+                                  ok &&
+                                  act(
+                                    () => deleteFunction({ data: { id: f.id } }),
+                                    "Função excluída.",
+                                    (d) => ({
+                                      ...d,
+                                      functions: d.functions.filter((x) => x.id !== f.id),
+                                      members: d.members.map((m) => ({
+                                        ...m,
+                                        function_ids: m.function_ids.filter((x) => x !== f.id),
+                                      })),
+                                      services: d.services.map((sv) => ({
+                                        ...sv,
+                                        demands: Object.fromEntries(
+                                          Object.entries(sv.demands).filter(([k]) => k !== f.id),
+                                        ),
+                                      })),
+                                    }),
+                                  ),
                               )
                             }
                           >
@@ -377,7 +381,7 @@ function ServiceForm({ service, onClose }: { service: Service | null; onClose: (
     if (!service) return;
     const slots = data.assignments.filter((a) => a.service_id === service.id).length;
     const warning = slots ? ` As ${slots} vaga(s) dele nas escalas também serão apagadas.` : "";
-    if (!confirm(`Excluir “${service.name}” de vez?${warning}`)) return;
+    if (!(await askConfirm(`Excluir “${service.name}” de vez?${warning}`))) return;
     setBusy(true);
     const ok = await act(
       () => deleteService({ data: { id: service.id } }),

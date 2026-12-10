@@ -56,6 +56,7 @@ import {
   saveVolunteer,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
+import { askConfirm } from "@/lib/confirm";
 
 type Tab = "roster" | "ministries" | "people";
 type RosterInput = Pick<Roster, "ministry_id" | "date" | "slots">;
@@ -508,17 +509,20 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(
+                        void askConfirm(
                           `Excluir a visão “${view.name}”? O link público dela deixa de funcionar.`,
-                        ) &&
-                        void act(
-                          () => deleteRosterView({ data: { id: view.id } }),
-                          "Visão excluída.",
-                          (d) => ({
-                            ...d,
-                            roster_views: d.roster_views.filter((x) => x.id !== view.id),
-                          }),
-                        ).then((ok) => ok && setSelected(null))
+                        ).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteRosterView({ data: { id: view.id } }),
+                              "Visão excluída.",
+                              (d) => ({
+                                ...d,
+                                roster_views: d.roster_views.filter((x) => x.id !== view.id),
+                              }),
+                            ).then((ok) => ok && setSelected(null)),
+                        )
                       }
                     >
                       <Trash2 />
@@ -529,9 +533,9 @@ function RosterView({ onMinistries }: { onMinistries: () => void }) {
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onSelect={() =>
-                      confirm(
+                      void askConfirm(
                         `Limpar a escala de ${title} em ${monthTitle(month).toLowerCase()}?`,
-                      ) && void clear()
+                      ).then((ok) => ok && void clear())
                     }
                   >
                     <Eraser />
@@ -834,19 +838,22 @@ function MinistryList({ onEdit }: { onEdit: (m: Ministry) => void }) {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(`Excluir ${m.name} e as escalas dele?`) &&
-                        void act(
-                          () => deleteMinistry({ data: { id: m.id } }),
-                          "Ministério excluído.",
-                          (d) => ({
-                            ...d,
-                            ministries: d.ministries.filter((x) => x.id !== m.id),
-                            rosters: d.rosters.filter((r) => r.ministry_id !== m.id),
-                            volunteers: d.volunteers.map((v) => ({
-                              ...v,
-                              ministry_ids: v.ministry_ids.filter((id) => id !== m.id),
-                            })),
-                          }),
+                        void askConfirm(`Excluir ${m.name} e as escalas dele?`).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteMinistry({ data: { id: m.id } }),
+                              "Ministério excluído.",
+                              (d) => ({
+                                ...d,
+                                ministries: d.ministries.filter((x) => x.id !== m.id),
+                                rosters: d.rosters.filter((r) => r.ministry_id !== m.id),
+                                volunteers: d.volunteers.map((v) => ({
+                                  ...v,
+                                  ministry_ids: v.ministry_ids.filter((id) => id !== m.id),
+                                })),
+                              }),
+                            ),
                         )
                       }
                     >
@@ -1039,18 +1046,21 @@ function PeopleList({ onEdit }: { onEdit: (v: Volunteer) => void }) {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(`Excluir ${v.name}? Ela sai também das escalas.`) &&
-                        void act(
-                          () => deleteVolunteer({ data: { id: v.id } }),
-                          "Pessoa excluída.",
-                          (d) => ({
-                            ...d,
-                            volunteers: d.volunteers.filter((x) => x.id !== v.id),
-                            rosters: d.rosters.map((r) => ({
-                              ...r,
-                              slots: r.slots.map((s) => s.filter((id) => id !== v.id)),
-                            })),
-                          }),
+                        void askConfirm(`Excluir ${v.name}? Ela sai também das escalas.`).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteVolunteer({ data: { id: v.id } }),
+                              "Pessoa excluída.",
+                              (d) => ({
+                                ...d,
+                                volunteers: d.volunteers.filter((x) => x.id !== v.id),
+                                rosters: d.rosters.map((r) => ({
+                                  ...r,
+                                  slots: r.slots.map((s) => s.filter((id) => id !== v.id)),
+                                })),
+                              }),
+                            ),
                         )
                       }
                     >

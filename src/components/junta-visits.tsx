@@ -43,6 +43,7 @@ import {
   setVisitStatus,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
+import { askConfirm } from "@/lib/confirm";
 
 type Tab = "visits" | "families";
 
@@ -243,11 +244,14 @@ function VisitRow({
       }),
     );
   const remove = () =>
-    confirm(`Excluir a visita à ${family?.name ?? "família"}?`) &&
-    act(
-      () => deleteVisit({ data: { id: v.id } }),
-      "Visita excluída.",
-      (d) => ({ ...d, visits: d.visits.filter((x) => x.id !== v.id) }),
+    void askConfirm(`Excluir a visita à ${family?.name ?? "família"}?`).then(
+      (ok) =>
+        ok &&
+        act(
+          () => deleteVisit({ data: { id: v.id } }),
+          "Visita excluída.",
+          (d) => ({ ...d, visits: d.visits.filter((x) => x.id !== v.id) }),
+        ),
     );
 
   return (
@@ -434,17 +438,20 @@ function FamilyList({
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(
+                        void askConfirm(
                           `Excluir a ${f.name}?${visits.length ? ` As ${visits.length} visita(s) dela também serão excluídas.` : ""}`,
-                        ) &&
-                        void act(
-                          () => deleteFamily({ data: { id: f.id } }),
-                          "Família excluída.",
-                          (d) => ({
-                            ...d,
-                            families: d.families.filter((x) => x.id !== f.id),
-                            visits: d.visits.filter((x) => x.family_id !== f.id),
-                          }),
+                        ).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteFamily({ data: { id: f.id } }),
+                              "Família excluída.",
+                              (d) => ({
+                                ...d,
+                                families: d.families.filter((x) => x.id !== f.id),
+                                visits: d.visits.filter((x) => x.family_id !== f.id),
+                              }),
+                            ),
                         )
                       }
                     >

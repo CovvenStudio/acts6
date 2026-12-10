@@ -46,6 +46,7 @@ import {
   deleteMaintenanceComment,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
+import { askConfirm } from "@/lib/confirm";
 
 const statuses: MaintenanceStatus[] = ["Aberto", "Em andamento", "Concluído"];
 const priorities: Priority[] = ["Baixa", "Média", "Alta", "Urgente"];
@@ -534,7 +535,8 @@ function TicketSheet({
   const comments = m?.comments ?? [];
   const canDelete = Boolean(m && (data.admin || m.owner_id === data.userId));
   const remove = async () => {
-    if (!m || !confirm(`Excluir o chamado “${m.title}”? Isso não pode ser desfeito.`)) return;
+    if (!m || !(await askConfirm(`Excluir o chamado “${m.title}”? Isso não pode ser desfeito.`)))
+      return;
     const ok = await act(
       () => deleteMaintenance({ data: { id: m.id } }),
       "Chamado excluído.",
@@ -1075,11 +1077,14 @@ function TicketComments({ ticket }: { ticket: Ticket }) {
     return ok;
   };
   const remove = (c: TicketComment) =>
-    confirm("Excluir este comentário?") &&
-    act(
-      () => deleteMaintenanceComment({ data: { id: ticket.id, commentId: c.id } }),
-      "Comentário excluído.",
-      (d) => mapComments(d, (list) => list.filter((x) => x.id !== c.id)),
+    void askConfirm("Excluir este comentário?").then(
+      (ok) =>
+        ok &&
+        act(
+          () => deleteMaintenanceComment({ data: { id: ticket.id, commentId: c.id } }),
+          "Comentário excluído.",
+          (d) => mapComments(d, (list) => list.filter((x) => x.id !== c.id)),
+        ),
     );
 
   return (

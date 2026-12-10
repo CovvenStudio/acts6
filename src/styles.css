@@ -6329,3 +6329,119 @@ body {
   color: #9aa0ab;
   cursor: default;
 }
+
+/* Confirmations (askConfirm): small glass card, red action for destructive ones */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #11141b33;
+  backdrop-filter: blur(3px);
+  animation: confirm-fade 0.15s ease-out;
+}
+.confirm-box {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 201;
+  width: min(400px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+  padding: 24px 24px 20px;
+  border: 1px solid #ffffff;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fffffff7, #ffffffee);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 30px 70px -20px #1c22305c;
+  animation: confirm-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.confirm-box:focus {
+  outline: none;
+}
+@keyframes confirm-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+}
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--i1, #3a4254), var(--i2, #12151c));
+  color: #fff;
+  box-shadow: 0 6px 14px -6px #12151c80;
+}
+.confirm-box.danger .confirm-icon {
+  background: #fdecea;
+  color: #b42318;
+  box-shadow: inset 0 0 0 1px #b4231822;
+}
+.confirm-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.confirm-title {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.confirm-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}
+.confirm-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.confirm-btn.ghost {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--foreground);
+}
+.confirm-btn.ghost:hover {
+  background: #1c223008;
+}
+.confirm-btn.primary {
+  background: #20242e;
+  color: #fff;
+}
+.confirm-btn.primary:hover {
+  background: #2c3240;
+}
+.confirm-box.danger .confirm-btn.primary {
+  background: #c4321f;
+}
+.confirm-box.danger .confirm-btn.primary:hover {
+  background: #a92816;
+}
+.confirm-btn:focus-visible {
+  outline: 3px solid #4278f540;
+  outline-offset: 1px;
+}

@@ -75,6 +75,7 @@ import {
   resolveSwap,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
+import { askConfirm } from "@/lib/confirm";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const firstName = (name?: string) => name?.split(" ").slice(0, 2).join(" ");
@@ -196,15 +197,18 @@ export function Schedules() {
   });
   const removeSchedule = () =>
     schedule &&
-    confirm(
+    void askConfirm(
       schedule.status === "published"
         ? `Excluir a escala de ${monthLabel(month)}? Ela já foi publicada: os membros deixarão de vê-la.`
         : `Excluir o rascunho de ${monthLabel(month)}?`,
-    ) &&
-    act(
-      () => deleteSchedule({ data: { id: schedule.id } }),
-      "Escala excluída.",
-      (d) => dropSchedule(d, schedule.id),
+    ).then(
+      (ok) =>
+        ok &&
+        act(
+          () => deleteSchedule({ data: { id: schedule.id } }),
+          "Escala excluída.",
+          (d) => dropSchedule(d, schedule.id),
+        ),
     );
   const unpublish = () =>
     schedule &&
@@ -219,7 +223,10 @@ export function Schedules() {
   async function regenerate() {
     if (
       !schedule ||
-      !confirm("Gerar de novo? As alterações feitas à mão neste mês serão perdidas.")
+      !(await askConfirm("Gerar de novo? As alterações feitas à mão neste mês serão perdidas.", {
+        confirmLabel: "Gerar de novo",
+        danger: true,
+      }))
     )
       return;
     setBusy(true);
@@ -682,14 +689,17 @@ export function Schedules() {
                           variant="ghost"
                           title="Tirar da escala"
                           onClick={() =>
-                            confirm(`Tirar ${m?.name ?? "esta vaga"} da escala?`) &&
-                            act(
-                              () => removeAssignment({ data: { id: a.id } }),
-                              "Removido da escala.",
-                              (d) => ({
-                                ...d,
-                                assignments: d.assignments.filter((x) => x.id !== a.id),
-                              }),
+                            void askConfirm(`Tirar ${m?.name ?? "esta vaga"} da escala?`).then(
+                              (ok) =>
+                                ok &&
+                                act(
+                                  () => removeAssignment({ data: { id: a.id } }),
+                                  "Removido da escala.",
+                                  (d) => ({
+                                    ...d,
+                                    assignments: d.assignments.filter((x) => x.id !== a.id),
+                                  }),
+                                ),
                             )
                           }
                         >
@@ -1285,9 +1295,9 @@ function EventBody({
   const month = o.date.slice(0, 7);
   const needed = Object.values(o.service.demands).reduce((n, v) => n + v, 0);
 
-  const remove = (a: Assignment) => {
+  const remove = async (a: Assignment) => {
     const name = data.members.find((m) => m.id === a.member_id)?.name ?? "esta vaga";
-    if (!confirm(`Tirar ${name} de ${o.service.name}?`)) return;
+    if (!(await askConfirm(`Tirar ${name} de ${o.service.name}?`))) return;
     void act(
       () => removeAssignment({ data: { id: a.id } }),
       "Removido da escala.",
@@ -1301,7 +1311,7 @@ function EventBody({
   const when = dateLabel(o.date, { weekday: "long", day: "numeric", month: "long" });
   async function cancelDay() {
     const extra = o.list.length ? ` Quem estava escalado (${o.list.length}) sai da escala.` : "";
-    if (!confirm(`Cancelar ${o.service.name} em ${when}?${extra}`)) return;
+    if (!(await askConfirm(`Cancelar ${o.service.name} em ${when}?${extra}`))) return;
     setBusy(true);
     await act(
       () => skipOccurrence({ data: { service_id: o.service.id, date: o.date } }),

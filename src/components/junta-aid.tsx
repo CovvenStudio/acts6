@@ -48,6 +48,7 @@ import {
   setBasketItem,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
+import { askConfirm } from "@/lib/confirm";
 
 type Tab = "families" | "food";
 type FoodTab = "baskets" | "types" | "foods";
@@ -499,19 +500,22 @@ function TypeList({ onEdit }: { onEdit: (t: BasketType) => void }) {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(
+                        void askConfirm(
                           `Excluir o tipo “${t.name}”?${families.length ? ` ${families.length} família(s) ficarão sem tipo de cabaz.` : ""}`,
-                        ) &&
-                        void act(
-                          () => deleteBasketType({ data: { id: t.id } }),
-                          "Tipo de cabaz excluído.",
-                          (d) => ({
-                            ...d,
-                            basket_types: d.basket_types.filter((x) => x.id !== t.id),
-                            aid_families: d.aid_families.map((f) =>
-                              f.basket_type_id === t.id ? { ...f, basket_type_id: null } : f,
+                        ).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteBasketType({ data: { id: t.id } }),
+                              "Tipo de cabaz excluído.",
+                              (d) => ({
+                                ...d,
+                                basket_types: d.basket_types.filter((x) => x.id !== t.id),
+                                aid_families: d.aid_families.map((f) =>
+                                  f.basket_type_id === t.id ? { ...f, basket_type_id: null } : f,
+                                ),
+                              }),
                             ),
-                          }),
                         )
                       }
                     >
@@ -687,20 +691,23 @@ function FoodList({ onEdit }: { onEdit: (f: Food) => void }) {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(
+                        void askConfirm(
                           `Excluir ${f.name}?${types.length ? " Ele sai também dos tipos de cabaz." : ""}`,
-                        ) &&
-                        void act(
-                          () => deleteFood({ data: { id: f.id } }),
-                          "Alimento excluído.",
-                          (d) => ({
-                            ...d,
-                            foods: d.foods.filter((x) => x.id !== f.id),
-                            basket_types: d.basket_types.map((t) => ({
-                              ...t,
-                              items: t.items.filter((i) => i.food_id !== f.id),
-                            })),
-                          }),
+                        ).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteFood({ data: { id: f.id } }),
+                              "Alimento excluído.",
+                              (d) => ({
+                                ...d,
+                                foods: d.foods.filter((x) => x.id !== f.id),
+                                basket_types: d.basket_types.map((t) => ({
+                                  ...t,
+                                  items: t.items.filter((i) => i.food_id !== f.id),
+                                })),
+                              }),
+                            ),
                         )
                       }
                     >
@@ -851,15 +858,18 @@ function FamilyList({ onEdit }: { onEdit: (f: AidFamily) => void }) {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() =>
-                        confirm(`Excluir a ${f.name} e os cabazes dela?`) &&
-                        void act(
-                          () => deleteAidFamily({ data: { id: f.id } }),
-                          "Família excluída.",
-                          (d) => ({
-                            ...d,
-                            aid_families: d.aid_families.filter((x) => x.id !== f.id),
-                            baskets: d.baskets.filter((b) => b.family_id !== f.id),
-                          }),
+                        void askConfirm(`Excluir a ${f.name} e os cabazes dela?`).then(
+                          (ok) =>
+                            ok &&
+                            void act(
+                              () => deleteAidFamily({ data: { id: f.id } }),
+                              "Família excluída.",
+                              (d) => ({
+                                ...d,
+                                aid_families: d.aid_families.filter((x) => x.id !== f.id),
+                                baskets: d.baskets.filter((b) => b.family_id !== f.id),
+                              }),
+                            ),
                         )
                       }
                     >
