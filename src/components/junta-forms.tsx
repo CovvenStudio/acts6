@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { Field, Modal, Submit } from "./junta-common";
 import { RichTextField } from "./rich-text";
-import { localDate, monthLabel } from "@/lib/junta-types";
+import { findMe, localDate, monthLabel } from "@/lib/junta-types";
 import { saveAvailability, saveMaintenance } from "@/lib/junta.functions";
 import { Select } from "./select";
 export function GlobalForms() {
   const { data, act, openAvailability, setOpenAvailability, openMaintenance, setOpenMaintenance } =
     useJunta();
+  const myMemberId = findMe(data)?.id;
   const [month, setMonth] = useState(localDate().slice(0, 7)),
     [selected, setSelected] = useState<string[]>([]),
     [reason, setReason] = useState(""),
@@ -57,6 +58,7 @@ export function GlobalForms() {
       priority: String(f.get("priority")) as "Baixa" | "Média" | "Alta" | "Urgente",
       due_date: String(f.get("due")) || null,
       recurrence_months: Number(f.get("recurrence")) || null,
+      responsible_id: String(f.get("responsible")) || null,
     };
     setBusy(true);
     const ok = await act(
@@ -70,7 +72,6 @@ export function GlobalForms() {
             id: crypto.randomUUID(),
             owner_id: d.userId,
             status: "Aberto",
-            responsible_id: null,
             before_photos: [],
             after_photos: [],
             cost: null,
@@ -182,6 +183,18 @@ export function GlobalForms() {
                   {a.name} · {a.location}
                 </option>
               ))}
+            </Select>
+          </Field>
+          <Field label="Responsável (opcional)">
+            <Select name="responsible" defaultValue="">
+              <option value="">Definir depois</option>
+              {data.members
+                .filter((m) => m.active)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.id === myMemberId ? `${m.name} (você)` : m.name}
+                  </option>
+                ))}
             </Select>
           </Field>
           <div className="form-grid">

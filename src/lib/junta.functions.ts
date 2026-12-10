@@ -689,16 +689,23 @@ export const saveMaintenance = createServerFn({ method: "POST" })
       priority,
       due_date: day.nullable(),
       recurrence_months: z.number().int().positive().nullable(),
+      responsible_id: uuid.nullable().optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     const { db, user } = context;
+    const { responsible_id = null, ...values } = data;
+    const responsible = responsible_id
+      ? await db.members.findOne({ _id: responsible_id }, { projection: { user_id: 1 } })
+      : null;
+    if (responsible_id && !responsible) throw new Error("Responsável não encontrado.");
+    const id = newId();
     await db.maintenance.insertOne({
-      _id: newId(),
-      ...data,
+      _id: id,
+      ...values,
       status: "Aberto",
       owner_id: user._id,
-      responsible_id: null,
+      responsible_id,
       before_photos: [],
       after_photos: [],
       cost: null,
@@ -710,8 +717,16 @@ export const saveMaintenance = createServerFn({ method: "POST" })
       (await adminIds(db)).filter((id) => id !== user._id),
       "Novo chamado de manutenção",
       `${user.name}: ${data.title}`,
-      "/manutencoes",
+      ticketUrl(id),
     );
+    if (responsible?.user_id && responsible.user_id !== user._id)
+      await notify(
+        db,
+        [responsible.user_id],
+        "Você é responsável por um chamado",
+        `${user.name}: ${data.title}`,
+        ticketUrl(id),
+      );
     return true;
   });
 

@@ -16,7 +16,10 @@ import {
   ShoppingBasket,
   HandHelping,
   ChevronLeft,
+  LayoutGrid,
+  ChevronRight,
 } from "lucide-react";
+import { Drawer } from "vaul";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "./junta-common";
 import { useJunta } from "./junta-context";
@@ -265,21 +268,136 @@ export function Shell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      <nav className="bottom-nav" aria-label="Navegação principal no celular">
-        {nav.map(({ label, icon: Icon, to, demo }) => (
-          <Link
-            key={to}
-            to={data.demo ? demo : to}
-            className="bottom-link"
-            activeProps={{ className: "active" }}
-            activeOptions={{ exact: true }}
-          >
-            <Icon strokeWidth={1.7} />
-            {label === "Manutenções" ? "Cuidados" : label}
-          </Link>
-        ))}
-      </nav>
+      <MobileNav badges={badges} late={late} current={current.to} onLeave={() => void leave()} />
       <GlobalForms />
     </div>
+  );
+}
+
+/** Main pages on the phone's tab bar; everything else is in the Menu drawer. */
+const tabs = ["/inicio", "/escalas", "/manutencoes", "/visitacao"];
+
+function MobileNav({
+  badges,
+  late,
+  current,
+  onLeave,
+}: {
+  badges: Partial<Record<string, number>>;
+  late: boolean;
+  current: string;
+  onLeave: () => void;
+}) {
+  const { data } = useJunta();
+  const [open, setOpen] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Close the drawer after navigating.
+  useEffect(() => setOpen(false), [pathname]);
+  const inMenu = !tabs.includes(current);
+  const badge = (to: string) => {
+    const n = badges[to] ?? 0;
+    return n > 0 ? (
+      <span className={`tab-badge ${to === "/manutencoes" && late ? "hot" : ""}`}>{n}</span>
+    ) : null;
+  };
+  return (
+    <>
+      <nav className="bottom-nav" aria-label="Navegação principal no celular">
+        {nav
+          .filter((n) => tabs.includes(n.to))
+          .map(({ label, icon: Icon, to, demo }) => (
+            <Link
+              key={to}
+              to={data.demo ? demo : to}
+              className="bottom-link"
+              activeProps={{ className: "active" }}
+              activeOptions={{ exact: true }}
+            >
+              <span className="tab-icon">
+                <Icon strokeWidth={1.8} />
+                {badge(to)}
+              </span>
+              <span className="tab-label">{label}</span>
+            </Link>
+          ))}
+        <button
+          type="button"
+          className={`bottom-link ${inMenu ? "active" : ""}`}
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+        >
+          <span className="tab-icon">
+            <LayoutGrid strokeWidth={1.8} />
+          </span>
+          <span className="tab-label">Menu</span>
+        </button>
+      </nav>
+
+      <Drawer.Root open={open} onOpenChange={setOpen}>
+        <Drawer.Portal>
+          <Drawer.Overlay className="menu-overlay" />
+          <Drawer.Content className="menu-drawer" aria-describedby={undefined}>
+            <div className="menu-handle" aria-hidden="true" />
+            <Drawer.Title className="sr-only">Menu</Drawer.Title>
+            <Link to={data.demo ? "/demo/perfil" : "/perfil"} className="menu-user">
+              <Avatar name={data.profile.name || "Membro"} photo={data.profile.photo_url} />
+              <span>
+                <strong>{data.profile.name || "Membro"}</strong>
+                <small>{data.profile.email || (data.admin ? "Administrador" : "Membro")}</small>
+              </span>
+              <ChevronRight size={16} />
+            </Link>
+            {groups.map((group) => (
+              <section key={group} className="menu-group">
+                <h3>{group}</h3>
+                <div className="menu-grid">
+                  {nav
+                    .filter((n) => n.group === group)
+                    .map(({ label, icon: Icon, to, demo, tone }) => (
+                      <Link
+                        key={to}
+                        to={data.demo ? demo : to}
+                        className="menu-item"
+                        activeProps={{ className: "active" }}
+                        activeOptions={{ exact: true }}
+                      >
+                        <span className={`side-icon icon-${tone}`}>
+                          <Icon size={15} strokeWidth={2} />
+                        </span>
+                        <span className="menu-label">{label}</span>
+                        {(badges[to] ?? 0) > 0 && (
+                          <span
+                            className={`side-badge ${to === "/manutencoes" && late ? "hot" : ""}`}
+                          >
+                            {badges[to]}
+                          </span>
+                        )}
+                      </Link>
+                    ))}
+                </div>
+              </section>
+            ))}
+            <div className="menu-foot">
+              <p>
+                “Cada um exerça o dom que recebeu para servir os outros.”{" "}
+                <small>1 Pedro 4:10</small>
+              </p>
+              {data.demo ? (
+                <Link to="/entrar" className="menu-leave">
+                  <LogIn size={15} />
+                  Entrar
+                </Link>
+              ) : (
+                <button type="button" className="menu-leave" onClick={onLeave}>
+                  <LogOut size={15} />
+                  Sair
+                </button>
+              )}
+            </div>
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
+    </>
   );
 }
