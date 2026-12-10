@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import {
   ChevronDown,
   Undo2,
@@ -120,6 +121,13 @@ export function Schedules() {
   const { data, act } = useJunta();
   const today = localDate();
   const [month, setMonth] = useState(today.slice(0, 7));
+  // A notification links to /escalas?mes=YYYY-MM: show that month.
+  const linkedMonth = useRouterState({
+    select: (s) => (s.location.search as Record<string, unknown>)["mes"],
+  });
+  useEffect(() => {
+    if (typeof linkedMonth === "string" && /^\d{4}-\d{2}$/.test(linkedMonth)) setMonth(linkedMonth);
+  }, [linkedMonth]);
   const [view, setView] = useState<EscalaView>("calendar");
   const [onlyMine, setOnlyMine] = useState(false);
   const [editing, setEditing] = useState<Assignment | null>(null);

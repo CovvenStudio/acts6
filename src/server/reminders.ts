@@ -75,7 +75,7 @@ export async function sendReminders(db: Collections, now = new Date()) {
       userId,
       title: `Amanhã você serve · ${service?.time ?? ""}`.trim(),
       body: `${service?.name ?? "Culto"}${role ? ` — ${role}` : ""}`,
-      url: "/escalas",
+      url: `/escalas?mes=${tomorrow.slice(0, 7)}`,
     });
   }
   for (const v of visits) {
@@ -123,6 +123,7 @@ export async function sendReminders(db: Collections, now = new Date()) {
       message: r.body,
       read: false,
       created_at: now.toISOString(),
+      url: r.url,
     });
     await sendPush(db, [r.userId], { title: r.title, body: r.body, url: r.url, tag: r.key });
     sent++;

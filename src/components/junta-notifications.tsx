@@ -22,8 +22,8 @@ function when(iso: string) {
 export function NotificationItem({ n, onOpen }: { n: Notification; onOpen?: () => void }) {
   const navigate = useNavigate();
   const { data } = useJunta();
-  // In the demo the links point at the real app, which needs a sign-in: keep them inert there.
-  const url = !data.demo && n.url && n.url !== "/inicio" ? n.url : null;
+  // Links are app paths; the demo serves the same pages under /demo.
+  const url = n.url && n.url !== "/inicio" ? (data.demo ? `/demo${n.url}` : n.url) : null;
   const body = (
     <>
       <div className="notif-top">
@@ -92,7 +92,14 @@ export function NotificationBell() {
         {latest.length ? (
           <div className="notif-list">
             {latest.map((n) => (
-              <NotificationItem key={n.id} n={n} onOpen={() => setOpen(false)} />
+              <NotificationItem
+                key={n.id}
+                n={n}
+                onOpen={() => {
+                  setOpen(false);
+                  void markRead();
+                }}
+              />
             ))}
           </div>
         ) : (

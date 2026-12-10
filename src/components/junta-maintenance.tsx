@@ -20,6 +20,7 @@ import {
   SendHorizontal,
   AtSign,
 } from "lucide-react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
@@ -105,23 +106,23 @@ export function MaintenancePage() {
   const [viewing, setViewing] = useState<string | null>(null);
   const [assetOpen, setAssetOpen] = useState<Asset | "new" | null>(null);
   const today = localDate();
-  // A notification links to /manutencoes?chamado=<id>: open that ticket.
+  // A notification links to /manutencoes?chamado=<id>: open that ticket (also when already here).
+  const navigate = useNavigate();
+  const linked = useRouterState({
+    select: (s) => (s.location.search as Record<string, unknown>)["chamado"],
+  });
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("chamado");
-    if (id && data.maintenance.some((m) => m.id === id)) {
+    if (typeof linked === "string" && data.maintenance.some((m) => m.id === linked)) {
       setTab("chamados");
-      setViewing(id);
+      setViewing(linked);
     }
-    // Only on arrival.
+    // Only when the link changes, not on every data refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [linked]);
   const closeTicket = () => {
     setViewing(null);
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("chamado")) {
-      url.searchParams.delete("chamado");
-      window.history.replaceState(window.history.state, "", url);
-    }
+    if (linked)
+      void navigate({ href: window.location.pathname, replace: true, resetScroll: false });
   };
   const tickets = data.maintenance.filter(
     (m) =>

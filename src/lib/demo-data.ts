@@ -246,6 +246,7 @@ export const demoData: JuntaData = {
       message: "Confira seus próximos compromissos.",
       read: false,
       created_at: "2026-12-01T12:00:00Z",
+      url: "/escalas?mes=2026-12",
     },
   ],
   swaps: [],

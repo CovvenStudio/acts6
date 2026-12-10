@@ -67,6 +67,27 @@ async function notify(
     console.error("push", error),
   );
 }
+/** Notifications saved before they carried a link: work out the page from the text. */
+function guessNotificationUrl(
+  n: { title: string; message: string },
+  tickets: { _id: string; title: string }[],
+): string {
+  const { title, message } = n;
+  if (title === "Escala publicada") {
+    const month = /\d{4}-\d{2}/.exec(message)?.[0];
+    return month ? `/escalas?mes=${month}` : "/escalas";
+  }
+  if (/troca|serve/i.test(title)) return "/escalas";
+  if (/visita/i.test(title)) return "/visitacao";
+  if (/chamado|mencionou/i.test(title)) {
+    // The ticket whose title appears in the message (the longest, if several do).
+    const ticket = tickets
+      .filter((t) => t.title && message.includes(t.title))
+      .sort((a, b) => b.title.length - a.title.length)[0];
+    return ticket ? ticketUrl(ticket._id) : "/manutencoes";
+  }
+  return "";
+}
 async function adminIds(db: Collections) {
   return (await db.users.find({ role: "admin" }, { projection: { _id: 1 } }).toArray()).map(
     (u) => u._id,
@@ -180,7 +201,10 @@ export const getJunta = createServerFn({ method: "GET" })
       availability: all(availability),
       maintenance: all(maintenance),
       assets: all(assets),
-      notifications: all(notifications),
+      notifications: all(notifications).map((n) => ({
+        ...n,
+        url: n.url ?? guessNotificationUrl(n, maintenance),
+      })),
       swaps: all(swaps),
       families: all(families),
       visits: all(visits),
@@ -603,7 +627,7 @@ export const publishMonth = createServerFn({ method: "POST" })
       users,
       "Escala publicada",
       `A escala de ${schedule.month} já está disponível.`,
-      "/escalas",
+      `/escalas?mes=${schedule.month}`,
     );
     return true;
   });
