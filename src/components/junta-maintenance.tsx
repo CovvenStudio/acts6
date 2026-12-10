@@ -24,6 +24,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { Tag, Empty, Modal, Field, Submit, Avatar } from "./junta-common";
+import { RichTextField, MarkdownText } from "./rich-text";
+import { markdownPlain } from "@/lib/markdown";
 import {
   dateLabel,
   localDate,
@@ -163,7 +165,7 @@ export function MaintenancePage() {
                           {m.title}
                         </button>
                       </h3>
-                      {m.description && <p title={m.description}>{m.description}</p>}
+                      {m.description && <p>{markdownPlain(m.description)}</p>}
                     </div>
                   </div>
                   <div className="mc-meta">
@@ -354,9 +356,12 @@ function UpdateTicket({ ticket, onClose }: { ticket: Ticket; onClose: () => void
         <Field label="Título">
           <input name="title" required minLength={3} defaultValue={ticket.title} />
         </Field>
-        <Field label="Descrição">
-          <textarea name="description" defaultValue={ticket.description} />
-        </Field>
+        <RichTextField
+          label="Descrição"
+          name="description"
+          defaultValue={ticket.description}
+          placeholder="Descreva o problema ou a manutenção"
+        />
         <Field label="Item / patrimônio">
           <select name="asset" defaultValue={ticket.asset_id ?? ""}>
             <option value="">Sem item relacionado</option>
@@ -564,8 +569,14 @@ function TicketSheet({
               {overdue && <Tag tone="danger">Atrasada</Tag>}
               <Tag tone={priorityTone(m.priority)}>Prioridade {m.priority.toLowerCase()}</Tag>
             </div>
-            <SheetDescription className="ts-desc">
-              {m.description || "Sem descrição."}
+            <SheetDescription asChild>
+              {m.description.trim() ? (
+                <div className="ts-desc">
+                  <MarkdownText text={m.description} />
+                </div>
+              ) : (
+                <p className="ts-desc">Sem descrição.</p>
+              )}
             </SheetDescription>
 
             <dl className="ts-list">

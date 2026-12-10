@@ -3,6 +3,7 @@ import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { Field, Modal, Submit } from "./junta-common";
+import { RichTextField } from "./rich-text";
 import { localDate, monthLabel } from "@/lib/junta-types";
 import { saveAvailability, saveMaintenance } from "@/lib/junta.functions";
 export function GlobalForms() {
@@ -167,9 +168,11 @@ export function GlobalForms() {
           <Field label="Título">
             <input name="title" required minLength={3} placeholder="O que precisa de cuidado?" />
           </Field>
-          <Field label="Descrição">
-            <textarea name="description" placeholder="Descreva o problema ou a manutenção" />
-          </Field>
+          <RichTextField
+            label="Descrição"
+            name="description"
+            placeholder="Descreva o problema ou a manutenção"
+          />
           <Field label="Item / patrimônio">
             <select name="asset">
               <option value="">Sem item relacionado</option>
