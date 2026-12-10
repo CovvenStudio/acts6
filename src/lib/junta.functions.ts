@@ -149,6 +149,11 @@ export const getJunta = createServerFn({ method: "GET" })
           .toArray()
       ).map((u) => [u._id, u.photo_url]),
     );
+    // The member record of this account: linked, or matched by the login e-mail.
+    const email = user.email.toLowerCase();
+    const myMember =
+      members.find((m) => m.user_id === user._id) ??
+      members.find((m) => m.email?.toLowerCase() === email);
     return {
       userId: user._id,
       admin,
@@ -157,7 +162,8 @@ export const getJunta = createServerFn({ method: "GET" })
         id: user._id,
         name: user.name,
         email: user.email,
-        phone: user.phone,
+        // An admin may have saved the phone on the member record (Membros) only.
+        phone: user.phone || myMember?.phone || "",
         photo_url: user.photo_url,
         created_at: user.created_at,
       },
@@ -1021,8 +1027,14 @@ export const saveProfile = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ name: z.string().min(2), phone: z.string() }))
   .handler(async ({ data, context }) => {
-    await context.db.users.updateOne({ _id: context.user._id }, { $set: data });
-    await context.db.members.updateOne({ user_id: context.user._id }, { $set: data });
+    const { db, user } = context;
+    await db.users.updateOne({ _id: user._id }, { $set: data });
+    // Same values on the member record, found by account or by the login e-mail.
+    const email = user.email.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await db.members.updateOne(
+      { $or: [{ user_id: user._id }, { email: { $regex: `^${email}$`, $options: "i" } }] },
+      { $set: data },
+    );
     return true;
   });
 export const readNotifications = createServerFn({ method: "POST" })
