@@ -260,8 +260,70 @@ export interface Food {
   id: string;
   name: string;
   unit: string;
+  /** An emoji chosen for the food; empty = guessed from the name (see foodIcon). */
+  icon?: string;
   created_at: string;
 }
+
+/** Emoji guessed from a food's name, first match wins. */
+const foodIconGuesses: [RegExp, string][] = [
+  [/arroz/, "🍚"],
+  [/massa|esparguete|macarr|spaghetti|lasanha/, "🍝"],
+  [/feij|gr[aã]o|lentilh|ervilh/, "🫘"],
+  [/atum|sardinh|peixe|bacalhau|cavala/, "🐟"],
+  [/azeite|azeitona/, "🫒"],
+  [/[oó]leo/, "🛢️"],
+  [/leite/, "🥛"],
+  [/a[cç][uú]car/, "🍬"],
+  [/bolach|biscoit/, "🍪"],
+  [/caf[eé]/, "☕"],
+  [/ch[aá]\b/, "🍵"],
+  [/farinha|trigo/, "🌾"],
+  [/cereal|aveia|flocos|granola/, "🥣"],
+  [/sal\b/, "🧂"],
+  [/ovo/, "🥚"],
+  [/batata/, "🥔"],
+  [/cebola/, "🧅"],
+  [/alho/, "🧄"],
+  [/tomate|polpa/, "🍅"],
+  [/cenoura/, "🥕"],
+  [/milho/, "🌽"],
+  [/fruta|ma[cç][aã]/, "🍎"],
+  [/banana/, "🍌"],
+  [/laranja/, "🍊"],
+  [/p[aã]o|tosta/, "🍞"],
+  [/queijo/, "🧀"],
+  [/fiambre|presunto|chouri|salsich/, "🌭"],
+  [/frango|galinha/, "🍗"],
+  [/carne/, "🥩"],
+  [/chocolate|cacau/, "🍫"],
+  [/mel\b|compota|doce/, "🍯"],
+  [/sumo|n[eé]ctar/, "🧃"],
+  [/[aá]gua/, "💧"],
+  [/beb[eé]|papa|leite em p[oó]/, "🍼"],
+  [/fralda/, "👶"],
+  [/papel/, "🧻"],
+  [/sabonete|sab[aã]o/, "🧼"],
+  [/champ|gel de banho|detergente|lix[ií]via/, "🧴"],
+  [/escova|pasta de dentes/, "🪥"],
+  [/lata|conserva|enlatad/, "🥫"],
+];
+/** The food's own emoji, or one guessed from its name. */
+export function foodIcon(food: Pick<Food, "name" | "icon">) {
+  if (food.icon) return food.icon;
+  const name = food.name.toLowerCase();
+  return foodIconGuesses.find(([re]) => re.test(name))?.[1] ?? "🥫";
+}
+/** Emojis offered when choosing a food's icon. */
+export const foodIconChoices = [
+  ...new Set(foodIconGuesses.map(([, icon]) => icon)),
+  "🥜",
+  "🍐",
+  "🥬",
+  "🧈",
+  "🍲",
+  "📦",
+];
 export interface BasketItem {
   food_id: string;
   quantity: number;
@@ -312,6 +374,48 @@ export function foodStock(data: Pick<JuntaData, "food_moves" | "baskets">) {
 }
 const round = (n: number) => Math.round(n * 1000) / 1000;
 /** Units still missing per food, over the month's baskets not yet delivered. */
+const unitPlural: Record<string, string> = { pacote: "pacotes", lata: "latas", caixa: "caixas" };
+/** "2 latas", "1,5 kg". */
+export function foodAmount(n: number, unit: string) {
+  const number = n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
+  return `${number} ${Math.abs(n) > 1 ? (unitPlural[unit] ?? unit) : unit}`;
+}
+
+/** A food the Junta asks people to donate: how much is missing, or null if only out of stock. */
+export interface DonationItem {
+  name: string;
+  unit: string;
+  icon: string;
+  missing: number | null;
+}
+/** What people can donate: what the month's baskets still need beyond the stock, then the
+ *  foods some basket uses that are out of stock. */
+export function donationList(
+  data: Pick<JuntaData, "foods" | "basket_types" | "baskets" | "food_moves">,
+  month: string,
+): DonationItem[] {
+  const stock = foodStock(data);
+  const need = missingFood(data, month);
+  const used = new Set(data.basket_types.flatMap((t) => t.items.map((i) => i.food_id)));
+  const list = data.foods.flatMap((f): DonationItem[] => {
+    const have = Math.max(0, stock.get(f.id) ?? 0);
+    const gap = round((need.get(f.id) ?? 0) - have);
+    const item = { name: f.name, unit: f.unit, icon: foodIcon(f) };
+    if (gap > 0) return [{ ...item, missing: gap }];
+    if (have <= 0 && used.has(f.id)) return [{ ...item, missing: null }];
+    return [];
+  });
+  return list.sort(
+    (a, b) =>
+      Number(b.missing !== null) - Number(a.missing !== null) || a.name.localeCompare(b.name),
+  );
+}
+/** What a public donation link shows. */
+export interface PublicDonations {
+  month: string;
+  items: DonationItem[];
+}
+
 export function missingFood(data: Pick<JuntaData, "basket_types" | "baskets">, month: string) {
   const missing = new Map<string, number>();
   for (const b of data.baskets) {

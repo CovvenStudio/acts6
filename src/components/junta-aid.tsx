@@ -14,6 +14,7 @@ import {
   Trash2,
   Undo2,
   Users,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,8 @@ import {
   type BasketType,
   type Food,
   type JuntaData,
+  foodIcon,
+  foodIconChoices,
 } from "@/lib/junta-types";
 import {
   adjustStock,
@@ -51,6 +54,7 @@ import {
 } from "@/lib/junta.functions";
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
+import { ShareDonations } from "./junta-donations";
 
 type Tab = "baskets" | "stock" | "types";
 
@@ -127,6 +131,7 @@ export function Assistance() {
   const [basketForm, setBasketForm] = useState<Basket | { family_id: string } | "new" | null>(null);
   const [food, setFood] = useState<Food | "new" | null>(null);
   const [type, setType] = useState<BasketType | "new" | null>(null);
+  const [sharing, setSharing] = useState(false);
   // From Famílias: /assistencias?familia=<id> opens a new basket for that family.
   const linked = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["familia"],
@@ -157,6 +162,12 @@ export function Assistance() {
             >
               <Plus />
               Novo cabaz
+            </Button>
+          )}
+          {tab === "stock" && data.foods.length > 0 && (
+            <Button variant="outline" onClick={() => setSharing(true)}>
+              <Share2 />
+              Partilhar o que falta
             </Button>
           )}
           {tab === "stock" && data.admin && (
@@ -223,6 +234,7 @@ export function Assistance() {
         />
       )}
       {food && <FoodForm food={food === "new" ? null : food} onClose={() => setFood(null)} />}
+      {sharing && <ShareDonations onClose={() => setSharing(false)} />}
       {type && <TypeForm type={type === "new" ? null : type} onClose={() => setType(null)} />}
     </>
   );
@@ -312,7 +324,10 @@ function Baskets({
               const short = have < need;
               return (
                 <li key={foodId} className={short ? "short" : "ok"}>
-                  <strong>{f.name}</strong>
+                  <strong>
+                    <span className="food-icon">{foodIcon(f)}</span>
+                    {f.name}
+                  </strong>
                   <span>falta {amount(need, f.unit)}</span>
                   <em>{have ? `${amount(have, f.unit)} no estoque` : "sem estoque"}</em>
                 </li>
@@ -528,7 +543,10 @@ function BasketCard({
                   {done && <Check size={12} strokeWidth={3} />}
                 </button>
                 <span className="basket-food">
-                  {f.name}
+                  <span>
+                    <span className="food-icon">{foodIcon(f)}</span>
+                    {f.name}
+                  </span>
                   {!done && !locked && (
                     <small className={onShelf ? "basket-stock" : "basket-stock out"}>
                       {onShelf ? `${number(onShelf)} no estoque` : "sem estoque"}
@@ -790,6 +808,9 @@ function Stock({ onEdit }: { onEdit: (f: Food) => void }) {
           return (
             <div className="stock-row" key={f.id}>
               <span className="stock-name">
+                <span className="stock-icon" aria-hidden>
+                  {foodIcon(f)}
+                </span>
                 <strong>{f.name}</strong>
                 <small>
                   {types.length ? types.map((t) => t.name).join(", ") : "Em nenhum cabaz"}
@@ -1018,7 +1039,10 @@ function TypeList({ onEdit, onStock }: { onEdit: (t: BasketType) => void; onStoc
                 const f = data.foods.find((x) => x.id === i.food_id);
                 return f ? (
                   <li key={i.food_id}>
-                    <span>{f.name}</span>
+                    <span>
+                      <span className="food-icon">{foodIcon(f)}</span>
+                      {f.name}
+                    </span>
                     <span className="basket-qty">{amount(i.quantity, f.unit)}</span>
                   </li>
                 ) : null;
@@ -1102,7 +1126,10 @@ function TypeForm({ type, onClose }: { type: BasketType | null; onClose: () => v
           <div className="type-pick">
             {data.foods.map((food) => (
               <label key={food.id}>
-                <span>{food.name}</span>
+                <span>
+                  <span className="food-icon">{foodIcon(food)}</span>
+                  {food.name}
+                </span>
                 <input
                   name={`q-${food.id}`}
                   type="number"
@@ -1128,10 +1155,12 @@ function TypeForm({ type, onClose }: { type: BasketType | null; onClose: () => v
 function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void }) {
   const { act } = useJunta();
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(food?.name ?? "");
+  const [icon, setIcon] = useState(food?.icon ?? "");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const values = { name: String(f.get("name")).trim(), unit: String(f.get("unit")) };
+    const values = { name: String(f.get("name")).trim(), unit: String(f.get("unit")), icon };
     setBusy(true);
     const ok = await act(
       () => saveFood({ data: { ...values, ...(food ? { id: food.id } : {}) } }),
@@ -1157,10 +1186,37 @@ function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void })
             name="name"
             required
             minLength={2}
-            defaultValue={food?.name}
+            value={name}
+            onChange={(e) => setName(e.currentTarget.value)}
             placeholder="Ex.: Arroz"
           />
         </Field>
+        <div className="field">Ícone</div>
+        <div className="icon-pick" role="radiogroup" aria-label="Ícone do alimento">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!icon}
+            className={!icon ? "selected auto" : "auto"}
+            title="Escolhido pelo nome"
+            onClick={() => setIcon("")}
+          >
+            {foodIcon({ name, icon: "" })}
+            <small>Auto</small>
+          </button>
+          {foodIconChoices.map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              role="radio"
+              aria-checked={icon === choice}
+              className={icon === choice ? "selected" : ""}
+              onClick={() => setIcon(choice)}
+            >
+              {choice}
+            </button>
+          ))}
+        </div>
         <Field label="Unidade">
           <Select name="unit" defaultValue={food?.unit ?? "kg"}>
             {[...new Set([...foodUnits, ...(food ? [food.unit] : [])])].map((u) => (

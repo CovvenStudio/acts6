@@ -137,6 +137,8 @@ export async function collections() {
     volunteers: c<Stored<Volunteer>>("volunteers"),
     rosters: c<Stored<Roster>>("rosters"),
     rosterViews: c<Stored<RosterView>>("roster_views"),
+    /** Public links that are not rosters: _id is the secret token. */
+    publicLinks: c<{ _id: string; kind: "donations"; created_at: string }>("public_links"),
     pushSubscriptions: c<PushSubscriptionDoc>("push_subscriptions"),
     reminders: c<ReminderDoc>("reminders"),
   };

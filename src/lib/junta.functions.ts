@@ -3,7 +3,15 @@ import { z } from "zod";
 import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
-import type { Duty, JuntaData, Member, PublicEscala, PublicRoster } from "./junta-types";
+import {
+  donationList,
+  type Duty,
+  type JuntaData,
+  type Member,
+  type PublicDonations,
+  type PublicEscala,
+  type PublicRoster,
+} from "./junta-types";
 import { ticketChanges, ticketUrl, weekDays } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
@@ -1380,6 +1388,7 @@ export const saveFood = createServerFn({ method: "POST" })
       id: uuid.optional(),
       name: z.string().trim().min(2).max(60),
       unit: z.string().trim().min(1).max(20),
+      icon: z.string().max(16),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -1849,6 +1858,57 @@ export const getPublicRoster = createServerFn({ method: "GET" })
       await db.volunteers.find({ _id: { $in: ids } }, { projection: { name: 1 } }).toArray()
     ).map((v) => ({ id: v._id, name: v.name }));
     return { name: view.name, month: data.month, ministries, rosters, volunteers };
+  });
+
+// ---- Estoque: the public list of foods to donate ----
+/** The public link of the donation list (created on first use; always shows today's list). */
+export const getDonationLink = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    const found = await context.db.publicLinks.findOne({ kind: "donations" });
+    if (found) return found._id;
+    const token = linkToken();
+    await context.db.publicLinks.insertOne({ _id: token, kind: "donations", created_at: nowIso() });
+    return token;
+  });
+
+/** Turns the donation link off (a new one is made next time). */
+export const resetDonationLink = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    await context.db.publicLinks.deleteMany({ kind: "donations" });
+    return true;
+  });
+
+/** The foods missing this month, for anyone with the link: names and amounts only. */
+export const getPublicDonations = createServerFn({ method: "GET" })
+  .middleware([withDb])
+  .validator(z.object({ token: z.string().min(16).max(64) }))
+  .handler(async ({ data, context }): Promise<PublicDonations | null> => {
+    const { db } = context;
+    if (!(await db.publicLinks.findOne({ _id: data.token, kind: "donations" }))) return null;
+    const current = monthsAgo(0);
+    // Every basket, of any month, counts: the stock is what came in minus what they took.
+    const [foods, basketTypes, baskets, foodMoves] = await Promise.all([
+      db.foods.find().sort({ name: 1 }).toArray(),
+      db.basketTypes.find().toArray(),
+      db.baskets.find().toArray(),
+      db.foodMoves.find().toArray(),
+    ]);
+    return {
+      month: current,
+      items: donationList(
+        {
+          foods: foods.map(out),
+          basket_types: basketTypes.map(out),
+          baskets: baskets.map((b) => ({ ...out(b), type_id: b.type_id ?? null })),
+          food_moves: foodMoves.map(out),
+        },
+        current,
+      ),
+    };
   });
 
 // ---- Push notifications ----

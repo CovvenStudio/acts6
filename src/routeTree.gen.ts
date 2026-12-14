@@ -33,6 +33,7 @@ import { Route as DemoMembrosRouteImport } from './routes/demo/membros'
 import { Route as DemoMinisteriosRouteImport } from './routes/demo/ministerios'
 import { Route as DemoPerfilRouteImport } from './routes/demo/perfil'
 import { Route as DemoVisitacaoRouteImport } from './routes/demo/visitacao'
+import { Route as DoarTokenRouteImport } from './routes/doar.$token'
 import { Route as EscalaTokenRouteImport } from './routes/escala.$token'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
@@ -157,6 +158,11 @@ const DemoVisitacaoRoute = DemoVisitacaoRouteImport.update({
   path: '/visitacao',
   getParentRoute: () => DemoRoute,
 } as any)
+const DoarTokenRoute = DoarTokenRouteImport.update({
+  id: '/doar/$token',
+  path: '/doar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EscalaTokenRoute = EscalaTokenRouteImport.update({
   id: '/escala/$token',
   path: '/escala/$token',
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/demo/ministerios': typeof DemoMinisteriosRoute
   '/demo/perfil': typeof DemoPerfilRoute
   '/demo/visitacao': typeof DemoVisitacaoRoute
+  '/doar/$token': typeof DoarTokenRoute
   '/escala/$token': typeof EscalaTokenRoute
   '/demo/': typeof DemoIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/demo/ministerios': typeof DemoMinisteriosRoute
   '/demo/perfil': typeof DemoPerfilRoute
   '/demo/visitacao': typeof DemoVisitacaoRoute
+  '/doar/$token': typeof DoarTokenRoute
   '/escala/$token': typeof EscalaTokenRoute
   '/demo': typeof DemoIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
@@ -260,6 +268,7 @@ export interface FileRoutesById {
   '/demo/ministerios': typeof DemoMinisteriosRoute
   '/demo/perfil': typeof DemoPerfilRoute
   '/demo/visitacao': typeof DemoVisitacaoRoute
+  '/doar/$token': typeof DoarTokenRoute
   '/escala/$token': typeof EscalaTokenRoute
   '/demo/': typeof DemoIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
@@ -291,6 +300,7 @@ export interface FileRouteTypes {
     | '/demo/ministerios'
     | '/demo/perfil'
     | '/demo/visitacao'
+    | '/doar/$token'
     | '/escala/$token'
     | '/demo/'
     | '/api/auth/callback'
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/demo/ministerios'
     | '/demo/perfil'
     | '/demo/visitacao'
+    | '/doar/$token'
     | '/escala/$token'
     | '/demo'
     | '/api/auth/callback'
@@ -349,6 +360,7 @@ export interface FileRouteTypes {
     | '/demo/ministerios'
     | '/demo/perfil'
     | '/demo/visitacao'
+    | '/doar/$token'
     | '/escala/$token'
     | '/demo/'
     | '/api/auth/callback'
@@ -361,6 +373,7 @@ export interface RootRouteChildren {
   PainelRoute: typeof PainelRouteWithChildren
   DemoRoute: typeof DemoRouteWithChildren
   EntrarRoute: typeof EntrarRoute
+  DoarTokenRoute: typeof DoarTokenRoute
   EscalaTokenRoute: typeof EscalaTokenRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
@@ -537,6 +550,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DemoVisitacaoRouteImport
       parentRoute: typeof DemoRoute
     }
+    '/doar/$token': {
+      id: '/doar/$token'
+      path: '/doar/$token'
+      fullPath: '/doar/$token'
+      preLoaderRoute: typeof DoarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/escala/$token': {
       id: '/escala/$token'
       path: '/escala/$token'
@@ -630,6 +650,7 @@ const rootRouteChildren: RootRouteChildren = {
   PainelRoute: PainelRouteWithChildren,
   DemoRoute: DemoRouteWithChildren,
   EntrarRoute: EntrarRoute,
+  DoarTokenRoute: DoarTokenRoute,
   EscalaTokenRoute: EscalaTokenRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
