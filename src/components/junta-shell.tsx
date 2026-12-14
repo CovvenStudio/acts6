@@ -39,6 +39,14 @@ const nav = [
     tone: "blue",
   },
   {
+    label: "Ministérios",
+    icon: HandHelping,
+    to: "/ministerios",
+    demo: "/demo/ministerios",
+    group: "Serviço",
+    tone: "violet",
+  },
+  {
     label: "Manutenções",
     icon: Wrench,
     to: "/manutencoes",
@@ -69,14 +77,6 @@ const nav = [
     demo: "/demo/assistencias",
     group: "Cuidado",
     tone: "green",
-  },
-  {
-    label: "Ministérios",
-    icon: HandHelping,
-    to: "/ministerios",
-    demo: "/demo/ministerios",
-    group: "Cuidado",
-    tone: "violet",
   },
   {
     label: "Membros",
