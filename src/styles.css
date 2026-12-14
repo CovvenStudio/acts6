@@ -8694,12 +8694,38 @@ button.wk-chip:hover {
 .meeting-mode {
   margin-bottom: 16px;
 }
+.meeting-link-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid #ddd0fb;
+  border-radius: 12px;
+  background: #f6f2ff;
+}
+.meeting-link-box > svg {
+  color: #6d28d9;
+}
 .meeting-link {
-  display: block;
-  margin-top: 6px;
   overflow-wrap: anywhere;
-  font-size: 12px;
-  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  color: #3b2a6b;
+  user-select: all;
+}
+.meeting-link-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+.visit-details a.meeting-join,
+.visit-details a.meeting-join:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary-foreground);
+  text-decoration: none;
 }
 .meeting-notes {
   white-space: pre-line;

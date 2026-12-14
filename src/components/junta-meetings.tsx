@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { MapPin, Pencil, Trash2, UsersRound, Video } from "lucide-react";
+import { Copy, ExternalLink, MapPin, Pencil, Trash2, UsersRound, Video } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { Avatar, Field, LevelTag, Modal, Submit } from "./junta-common";
@@ -72,6 +73,14 @@ export function MeetingDetails({
   const { data, act } = useJunta();
   const m = data.meetings.find((x) => x.id === meeting.id) ?? meeting;
   const me = findMe(data);
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(m.link);
+      toast.success("Link copiado.");
+    } catch {
+      toast.info(m.link);
+    }
+  }
   async function remove() {
     if (
       !(await askConfirm(
@@ -99,13 +108,22 @@ export function MeetingDetails({
           <>
             <dt>Link</dt>
             <dd>
-              <Button size="sm" asChild>
-                <a href={m.link} target="_blank" rel="noreferrer">
-                  <Video />
-                  Entrar na reunião
-                </a>
-              </Button>
-              <small className="meeting-link">{m.link}</small>
+              <span className="meeting-link-box">
+                <Video size={16} />
+                <span className="meeting-link">{m.link}</span>
+                <span className="meeting-link-actions">
+                  <Button size="sm" variant="outline" onClick={() => void copyLink()}>
+                    <Copy />
+                    Copiar
+                  </Button>
+                  <Button size="sm" className="meeting-join" asChild>
+                    <a href={m.link} target="_blank" rel="noreferrer">
+                      Entrar
+                      <ExternalLink />
+                    </a>
+                  </Button>
+                </span>
+              </span>
             </dd>
           </>
         ) : (
