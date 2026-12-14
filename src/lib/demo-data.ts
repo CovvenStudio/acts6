@@ -453,6 +453,7 @@ export const demoData: JuntaData = {
       updated_at: "2026-12-04T12:00:00Z",
     },
   ],
+  food_categories: [],
   food_moves: [
     ...(
       [

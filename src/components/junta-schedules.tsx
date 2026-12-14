@@ -1988,6 +1988,7 @@ export function PublicSchedule({
     families: [],
     visits: [],
     food_moves: [],
+    food_categories: [],
     foods: [],
     basket_types: [],
     baskets: [],

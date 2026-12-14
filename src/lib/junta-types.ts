@@ -264,6 +264,14 @@ export interface Food {
   unit: string;
   /** A line icon chosen for the food (lucide name); empty = guessed from the name. */
   icon?: string;
+  /** Its category (a built-in kind or a FoodCategory id); empty = guessed from the icon. */
+  category?: string;
+  created_at: string;
+}
+/** A category of food the Junta created, beside the built-in ones. */
+export interface FoodCategory {
+  id: string;
+  name: string;
   created_at: string;
 }
 
@@ -298,12 +306,33 @@ export const foodGroupLabels: [FoodGroup, string][] = [
   ["produce", "Frutas e legumes"],
   ["care", "Higiene e bebé"],
 ];
-/** The donation list split by kind, for long lists (30, 50 foods). */
+/** Every category, the built-in ones first, then those the Junta created. */
+export function foodCategories(data: Pick<JuntaData, "food_categories">): FoodCategory[] {
+  return [
+    ...foodGroupLabels.map(([id, name]) => ({ id, name, created_at: "" })),
+    ...data.food_categories,
+  ];
+}
+export function isBuiltInCategory(id: string) {
+  return foodGroupLabels.some(([g]) => g === id);
+}
+/** The food's category id: the one chosen, or the kind of its icon. */
+export function foodCategoryOf(
+  food: Pick<Food, "name" | "icon" | "category">,
+  categories: FoodCategory[],
+) {
+  if (food.category && categories.some((c) => c.id === food.category)) return food.category;
+  return foodIconGroup(foodIcon(food));
+}
+/** The donation list split by category (it comes sorted by category), for long lists. */
 export function donationGroups(items: DonationItem[]) {
-  return foodGroupLabels.flatMap(([group, label]) => {
-    const list = items.filter((i) => foodIconGroup(i.icon) === group);
-    return list.length ? [{ group, label, items: list }] : [];
-  });
+  const groups: { group: string; label: string; items: DonationItem[] }[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last?.label === item.category) last.items.push(item);
+    else groups.push({ group: item.category, label: item.category, items: [item] });
+  }
+  return groups;
 }
 export function foodIconGroup(icon: FoodIconName) {
   return (Object.keys(foodIconGroups) as (keyof typeof foodIconGroups)[]).find((g) =>
@@ -411,20 +440,28 @@ export interface DonationItem {
   name: string;
   unit: string;
   icon: FoodIconName;
+  /** The name of its category, to group the list. */
+  category: string;
   missing: number | null;
 }
 /** What people can donate: what the month's baskets still need beyond the stock, then
  *  every food that is out of stock. */
 export function donationList(
-  data: Pick<JuntaData, "foods" | "basket_types" | "baskets" | "food_moves">,
+  data: Pick<JuntaData, "foods" | "basket_types" | "baskets" | "food_moves" | "food_categories">,
   month: string,
 ): DonationItem[] {
   const stock = foodStock(data);
   const need = missingFood(data, month);
+  const categories = foodCategories(data);
+  const order = new Map(categories.map((c, i) => [c.id, i]));
+  const rank = new Map<string, number>();
   const list = data.foods.flatMap((f): DonationItem[] => {
     const have = Math.max(0, stock.get(f.id) ?? 0);
     const gap = round((need.get(f.id) ?? 0) - have);
-    const item = { name: f.name, unit: f.unit, icon: foodIcon(f) };
+    const category = foodCategoryOf(f, categories);
+    const label = categories.find((c) => c.id === category)?.name ?? "Outros";
+    rank.set(label, order.get(category) ?? 99);
+    const item = { name: f.name, unit: f.unit, icon: foodIcon(f), category: label };
     if (gap > 0) return [{ ...item, missing: gap }];
     // Nothing on the shelf: ask for it even before any basket is made.
     if (have <= 0) return [{ ...item, missing: null }];
@@ -432,7 +469,9 @@ export function donationList(
   });
   return list.sort(
     (a, b) =>
-      Number(b.missing !== null) - Number(a.missing !== null) || a.name.localeCompare(b.name),
+      (rank.get(a.category) ?? 99) - (rank.get(b.category) ?? 99) ||
+      Number(b.missing !== null) - Number(a.missing !== null) ||
+      a.name.localeCompare(b.name),
   );
 }
 /** What a public donation link shows. */
@@ -714,6 +753,7 @@ export interface JuntaData {
   families: Family[];
   visits: Visit[];
   foods: Food[];
+  food_categories: FoodCategory[];
   basket_types: BasketType[];
   baskets: Basket[];
   food_moves: FoodMove[];

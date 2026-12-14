@@ -8232,8 +8232,8 @@ button.wk-chip:hover {
 }
 .don-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -8241,26 +8241,30 @@ button.wk-chip:hover {
 .don-grid li {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 8px 10px 8px 8px;
-  border-radius: 12px;
+  min-height: 42px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 10px;
   background: #fff;
 }
 .don-item {
   display: grid;
   min-width: 0;
 }
+.don-grid .food-tile.sm {
+  margin: 0;
+}
 .don-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #1c2230;
 }
 .don-qty {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #8a5a0c;
 }
@@ -8392,26 +8396,6 @@ button.wk-chip:hover {
 @media (max-width: 560px) {
   .don-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .don-grid li {
-    gap: 8px;
-    padding: 7px 8px 7px 7px;
-  }
-  .don-grid .food-tile {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-  }
-  .don-grid .food-tile svg {
-    width: 16px;
-    height: 16px;
-  }
-  .don-name {
-    font-size: 13px;
-  }
-  .don-qty {
-    font-size: 11px;
   }
 }
 @media (max-width: 760px) {
@@ -8586,4 +8570,64 @@ button.wk-chip:hover {
 }
 .week-pick-list[hidden] {
   display: none;
+}
+
+/* Estoque: foods grouped by category; the categories dialog */
+.stock-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  border-top: 1px solid var(--border);
+  background: #fafbfc;
+}
+.stock-group small {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.stock-group + .stock-row {
+  border-top: 0;
+}
+.food-category-pick {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.food-category-pick > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.category-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.category-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 8px 6px 14px;
+  border-top: 1px solid var(--border);
+}
+.category-list li:first-child {
+  border-top: 0;
+}
+.category-list strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.category-list small {
+  font-size: 12px;
+  color: var(--muted-foreground);
 }

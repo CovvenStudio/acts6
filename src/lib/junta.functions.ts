@@ -153,15 +153,17 @@ export const getJunta = createServerFn({ method: "GET" })
       db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
       db.swaps.find().sort({ created_at: -1 }).toArray(),
     ]);
-    const [families, visits, foods, basketTypes, baskets, foodMoves] = await Promise.all([
-      db.families.find().sort({ name: 1 }).toArray(),
-      db.visits.find().sort({ week_start: 1 }).toArray(),
-      db.foods.find().sort({ name: 1 }).toArray(),
-      db.basketTypes.find().sort({ name: 1 }).toArray(),
-      // Every basket and stock movement: the stock is what came in minus what went into baskets.
-      db.baskets.find().sort({ month: -1, created_at: 1 }).toArray(),
-      db.foodMoves.find().sort({ created_at: -1 }).toArray(),
-    ]);
+    const [families, visits, foods, basketTypes, baskets, foodMoves, foodCategories] =
+      await Promise.all([
+        db.families.find().sort({ name: 1 }).toArray(),
+        db.visits.find().sort({ week_start: 1 }).toArray(),
+        db.foods.find().sort({ name: 1 }).toArray(),
+        db.basketTypes.find().sort({ name: 1 }).toArray(),
+        // Every basket and stock movement: the stock is what came in minus what went into baskets.
+        db.baskets.find().sort({ month: -1, created_at: 1 }).toArray(),
+        db.foodMoves.find().sort({ created_at: -1 }).toArray(),
+        db.foodCategories.find().sort({ name: 1 }).toArray(),
+      ]);
     const [ministries, volunteers, rosters, rosterViews] = await Promise.all([
       db.ministries.find().sort({ name: 1 }).toArray(),
       db.volunteers.find().sort({ name: 1 }).toArray(),
@@ -224,6 +226,7 @@ export const getJunta = createServerFn({ method: "GET" })
         created_at: b.created_at ?? b.updated_at,
       })),
       food_moves: all(foodMoves),
+      food_categories: all(foodCategories),
       ministries: all(ministries).map((m) => ({ ...m, roles: m.roles ?? [] })),
       volunteers: all(volunteers),
       rosters: all(rosters),
@@ -1420,6 +1423,7 @@ export const saveFood = createServerFn({ method: "POST" })
       name: z.string().trim().min(2).max(60),
       unit: z.string().trim().min(1).max(20),
       icon: z.string().max(16),
+      category: z.string().trim().min(1, "Escolha o tipo do alimento.").max(64),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -1431,6 +1435,32 @@ export const saveFood = createServerFn({ method: "POST" })
   });
 
 /** Deletes a food and takes it out of every basket type. */
+/** A category of food the Junta adds to the built-in ones (or renames). */
+export const saveFoodCategory = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  // The id comes from the app, so a new category can be picked right away in the food form.
+  .validator(z.object({ id: uuid, name: z.string().trim().min(2).max(40) }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.foodCategories.updateOne(
+      { _id: data.id },
+      { $set: { name: data.name }, $setOnInsert: { created_at: nowIso() } },
+      { upsert: true },
+    );
+    return true;
+  });
+
+/** Deletes a created category; its foods go back to the built-in kind of their icon. */
+export const deleteFoodCategory = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.foods.updateMany({ category: data.id }, { $set: { category: "" } });
+    await context.db.foodCategories.deleteOne({ _id: data.id });
+    return true;
+  });
+
 export const deleteFood = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ id: uuid }))
@@ -1922,11 +1952,12 @@ export const getPublicDonations = createServerFn({ method: "GET" })
     if (!(await db.publicLinks.findOne({ _id: data.token, kind: "donations" }))) return null;
     const current = monthsAgo(0);
     // Every basket, of any month, counts: the stock is what came in minus what they took.
-    const [foods, basketTypes, baskets, foodMoves] = await Promise.all([
+    const [foods, basketTypes, baskets, foodMoves, foodCategories] = await Promise.all([
       db.foods.find().sort({ name: 1 }).toArray(),
       db.basketTypes.find().toArray(),
       db.baskets.find().toArray(),
       db.foodMoves.find().toArray(),
+      db.foodCategories.find().toArray(),
     ]);
     return {
       month: current,
@@ -1936,6 +1967,7 @@ export const getPublicDonations = createServerFn({ method: "GET" })
           basket_types: basketTypes.map(out),
           baskets: baskets.map((b) => ({ ...out(b), type_id: b.type_id ?? null })),
           food_moves: foodMoves.map(out),
+          food_categories: foodCategories.map(out),
         },
         current,
       ),

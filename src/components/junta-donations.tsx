@@ -36,10 +36,9 @@ function monthName(month: string) {
     year: "numeric",
   });
 }
+/** "6 latas" when the baskets need a known amount; nothing when it is only out of stock. */
 function need(item: DonationItem) {
-  return item.missing === null
-    ? "em falta"
-    : `${item.missing > 1 ? "faltam" : "falta"} ${foodAmount(item.missing, item.unit)}`;
+  return item.missing === null ? "" : foodAmount(item.missing, item.unit);
 }
 
 /** The list of foods to donate, as the public page and the image show it: grouped by kind,
@@ -67,12 +66,10 @@ export function DonationSheet({ items, month }: { items: DonationItem[]; month: 
             <ul className="don-grid">
               {g.items.map((item) => (
                 <li key={item.name}>
-                  <FoodIcon icon={item.icon} />
+                  <FoodIcon icon={item.icon} size="sm" />
                   <span className="don-item">
                     <span className="don-name">{item.name}</span>
-                    <span className={`don-qty ${item.missing === null ? "out" : ""}`}>
-                      {need(item)}
-                    </span>
+                    {item.missing !== null && <span className="don-qty">{need(item)}</span>}
                   </span>
                 </li>
               ))}
@@ -120,14 +117,14 @@ async function donationPng(items: DonationItem[], month: string, svgs: SVGSVGEle
     pad = 56;
   const groups = donationGroups(items);
   const ordered = groups.flatMap((g) => g.items);
-  const cols = items.length > 24 ? 3 : 2;
+  const cols = items.length > 12 ? 3 : 2;
   const colGap = 14,
     rowGap = 12,
     cellW = (W - 2 * pad - colGap * (cols - 1)) / cols,
-    cellH = cols === 3 ? 84 : 92,
-    tile = cols === 3 ? 52 : 58,
-    nameSize = cols === 3 ? 25 : 29,
-    qtySize = cols === 3 ? 21 : 23,
+    cellH = cols === 3 ? 64 : 70,
+    tile = cols === 3 ? 42 : 46,
+    nameSize = cols === 3 ? 23 : 26,
+    qtySize = cols === 3 ? 19 : 21,
     groupHead = 62;
   const serif = (weight: number, size: number, italic = false) =>
     `${italic ? "italic " : ""}${weight} ${size}px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`;
@@ -264,10 +261,13 @@ async function donationPng(items: DonationItem[], month: string, svgs: SVGSVGEle
       const maxW = cellW - (tx - x) - 14;
       ctx.fillStyle = "#1c2230";
       ctx.font = sans(600, nameSize);
-      ctx.fillText(fit(item.name, maxW), tx, mid - 4);
+      const qty = need(item);
+      ctx.textBaseline = qty ? "alphabetic" : "middle";
+      ctx.fillText(fit(item.name, maxW), tx, qty ? mid - 3 : mid + 1);
+      ctx.textBaseline = "alphabetic";
       ctx.fillStyle = item.missing === null ? "#a61b1b" : "#8a5a0c";
       ctx.font = sans(600, qtySize);
-      ctx.fillText(fit(need(item), maxW), tx, mid + qtySize + 2);
+      if (qty) ctx.fillText(fit(qty, maxW), tx, mid + qtySize + 1);
     });
     y += Math.ceil(g.items.length / cols) * (cellH + rowGap);
   }

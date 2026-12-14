@@ -15,6 +15,7 @@ import {
   Undo2,
   Users,
   Share2,
+  Tags,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,12 @@ import {
   type Basket,
   type BasketType,
   type Food,
+  type FoodCategory,
   type JuntaData,
+  foodCategories,
+  foodCategoryOf,
   foodIconChoices,
+  isBuiltInCategory,
 } from "@/lib/junta-types";
 import {
   adjustStock,
@@ -47,12 +52,14 @@ import {
   fillBasket,
   saveBasket,
   saveBasketType,
+  deleteFoodCategory,
   saveFood,
+  saveFoodCategory,
   setBasketDelivered,
   setBasketItem,
 } from "@/lib/junta.functions";
 import { Select } from "./select";
-import { askConfirm } from "@/lib/confirm";
+import { askConfirm, askText } from "@/lib/confirm";
 import { ShareDonations } from "./junta-donations";
 import { FoodIcon } from "./food-icon";
 
@@ -132,6 +139,7 @@ export function Assistance() {
   const [food, setFood] = useState<Food | "new" | null>(null);
   const [type, setType] = useState<BasketType | "new" | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [managing, setManaging] = useState(false);
   // From Famílias: /assistencias?familia=<id> opens a new basket for that family.
   const linked = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["familia"],
@@ -168,6 +176,12 @@ export function Assistance() {
             <Button variant="outline" onClick={() => setSharing(true)}>
               <Share2 />
               Partilhar o que falta
+            </Button>
+          )}
+          {tab === "stock" && data.admin && (
+            <Button variant="outline" onClick={() => setManaging(true)}>
+              <Tags />
+              Categorias
             </Button>
           )}
           {tab === "stock" && data.admin && (
@@ -235,6 +249,7 @@ export function Assistance() {
       )}
       {food && <FoodForm food={food === "new" ? null : food} onClose={() => setFood(null)} />}
       {sharing && <ShareDonations onClose={() => setSharing(false)} />}
+      {managing && <FoodCategories onClose={() => setManaging(false)} />}
       {type && <TypeForm type={type === "new" ? null : type} onClose={() => setType(null)} />}
     </>
   );
@@ -779,6 +794,7 @@ function Stock({ onEdit }: { onEdit: (f: Food) => void }) {
   const month = localDate().slice(0, 7);
   const stock = foodStock(data);
   const missing = missingFood(data, month);
+  const categories = foodCategories(data);
 
   if (!data.foods.length)
     return (
@@ -801,76 +817,88 @@ function Stock({ onEdit }: { onEdit: (f: Food) => void }) {
           <span>Falta nos cabazes de {monthTitle(month).split(" ")[0]?.toLowerCase()}</span>
           <span />
         </div>
-        {data.foods.map((f) => {
-          const have = stock.get(f.id) ?? 0;
-          const need = missing.get(f.id) ?? 0;
-          const types = data.basket_types.filter((t) => t.items.some((i) => i.food_id === f.id));
-          return (
-            <div className="stock-row" key={f.id}>
-              <span className="stock-name">
-                <FoodIcon food={f} />
-                <strong>{f.name}</strong>
-                <small>
-                  {types.length ? types.map((t) => t.name).join(", ") : "Em nenhum cabaz"}
-                </small>
-              </span>
-              <StockInput food={f} value={have} />
-              <span className={`stock-qty ${need > Math.max(0, have) ? "buy" : "muted"}`}>
-                <small>Falta nos cabazes</small>
-                {need ? amount(need, f.unit) : "—"}
-              </span>
-              <span className="visit-actions">
-                {data.admin && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="ghost" title="Mais opções">
-                        <MoreHorizontal />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => onEdit(f)}>
-                        <Pencil />
-                        Editar alimento
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onSelect={() =>
-                          void askConfirm(
-                            `Excluir ${f.name}? Ele sai dos tipos de cabaz, dos cabazes e do estoque.`,
-                          ).then(
-                            (ok) =>
-                              ok &&
-                              void act(
-                                () => deleteFood({ data: { id: f.id } }),
-                                "Alimento excluído.",
-                                (d) => ({
-                                  ...d,
-                                  foods: d.foods.filter((x) => x.id !== f.id),
-                                  food_moves: d.food_moves.filter((m) => m.food_id !== f.id),
-                                  basket_types: d.basket_types.map((t) => ({
-                                    ...t,
-                                    items: t.items.filter((i) => i.food_id !== f.id),
-                                  })),
-                                  baskets: d.baskets.map((b) => {
-                                    const filled = { ...b.filled };
-                                    delete filled[f.id];
-                                    return { ...b, filled };
-                                  }),
-                                }),
-                              ),
-                          )
-                        }
-                      >
-                        <Trash2 />
-                        Excluir alimento
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </span>
-            </div>
-          );
+        {categories.flatMap((c) => {
+          const foods = data.foods.filter((f) => foodCategoryOf(f, categories) === c.id);
+          if (!foods.length) return [];
+          return [
+            <div className="stock-group" key={`group-${c.id}`}>
+              {c.name}
+              <small>{foods.length}</small>
+            </div>,
+            ...foods.map((f) => {
+              const have = stock.get(f.id) ?? 0;
+              const need = missing.get(f.id) ?? 0;
+              const types = data.basket_types.filter((t) =>
+                t.items.some((i) => i.food_id === f.id),
+              );
+              return (
+                <div className="stock-row" key={f.id}>
+                  <span className="stock-name">
+                    <FoodIcon food={f} />
+                    <strong>{f.name}</strong>
+                    <small>
+                      {types.length ? types.map((t) => t.name).join(", ") : "Em nenhum cabaz"}
+                    </small>
+                  </span>
+                  <StockInput food={f} value={have} />
+                  <span className={`stock-qty ${need > Math.max(0, have) ? "buy" : "muted"}`}>
+                    <small>Falta nos cabazes</small>
+                    {need ? amount(need, f.unit) : "—"}
+                  </span>
+                  <span className="visit-actions">
+                    {data.admin && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon" variant="ghost" title="Mais opções">
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => onEdit(f)}>
+                            <Pencil />
+                            Editar alimento
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={() =>
+                              void askConfirm(
+                                `Excluir ${f.name}? Ele sai dos tipos de cabaz, dos cabazes e do estoque.`,
+                              ).then(
+                                (ok) =>
+                                  ok &&
+                                  void act(
+                                    () => deleteFood({ data: { id: f.id } }),
+                                    "Alimento excluído.",
+                                    (d) => ({
+                                      ...d,
+                                      foods: d.foods.filter((x) => x.id !== f.id),
+                                      food_moves: d.food_moves.filter((m) => m.food_id !== f.id),
+                                      basket_types: d.basket_types.map((t) => ({
+                                        ...t,
+                                        items: t.items.filter((i) => i.food_id !== f.id),
+                                      })),
+                                      baskets: d.baskets.map((b) => {
+                                        const filled = { ...b.filled };
+                                        delete filled[f.id];
+                                        return { ...b, filled };
+                                      }),
+                                    }),
+                                  ),
+                              )
+                            }
+                          >
+                            <Trash2 />
+                            Excluir alimento
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </span>
+                </div>
+              );
+            }),
+          ];
         })}
       </div>
     </>
@@ -1151,14 +1179,36 @@ function TypeForm({ type, onClose }: { type: BasketType | null; onClose: () => v
 }
 
 function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void }) {
-  const { act } = useJunta();
+  const { data, act } = useJunta();
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(food?.name ?? "");
   const [icon, setIcon] = useState(food?.icon ?? "");
+  const categories = foodCategories(data);
+  const [category, setCategory] = useState(food ? foodCategoryOf(food, categories) : "");
+  async function newCategory() {
+    const label = await askText("Nova categoria de alimentos", {
+      placeholder: "Ex.: Produtos de limpeza",
+      confirmLabel: "Criar",
+    });
+    if (!label?.trim()) return;
+    const id = crypto.randomUUID();
+    const created = { id, name: label.trim(), created_at: new Date().toISOString() };
+    const ok = await act(
+      () => saveFoodCategory({ data: { id, name: created.name } }),
+      "Categoria criada.",
+      (d) => ({ ...d, food_categories: [...d.food_categories, created] }),
+    );
+    if (ok) setCategory(id);
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const values = { name: String(f.get("name")).trim(), unit: String(f.get("unit")), icon };
+    const values = {
+      name: String(f.get("name")).trim(),
+      unit: String(f.get("unit")),
+      icon,
+      category,
+    };
     setBusy(true);
     const ok = await act(
       () => saveFood({ data: { ...values, ...(food ? { id: food.id } : {}) } }),
@@ -1189,6 +1239,30 @@ function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void })
             placeholder="Ex.: Arroz"
           />
         </Field>
+        <div className="field">Tipo</div>
+        <div className="food-category-pick">
+          <Select
+            name="category"
+            required
+            value={category}
+            onChange={(e) => setCategory(e.currentTarget.value)}
+          >
+            <option value="" disabled>
+              Escolha o tipo do alimento
+            </option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          {data.admin && (
+            <Button type="button" variant="outline" onClick={() => void newCategory()}>
+              <Plus />
+              Nova
+            </Button>
+          )}
+        </div>
         <div className="field">Ícone</div>
         <div className="icon-pick" role="radiogroup" aria-label="Ícone do alimento">
           <button
@@ -1227,6 +1301,93 @@ function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void })
         </Field>
         <Submit busy={busy} onCancel={onClose} />
       </form>
+    </Modal>
+  );
+}
+
+/** Estoque → Categorias: the built-in kinds of food and those the Junta created. */
+function FoodCategories({ onClose }: { onClose: () => void }) {
+  const { data, act } = useJunta();
+  const categories = foodCategories(data);
+  const count = (id: string) =>
+    data.foods.filter((f) => foodCategoryOf(f, categories) === id).length;
+  async function edit(c?: FoodCategory) {
+    const name = (
+      await askText(c ? "Renomear categoria" : "Nova categoria de alimentos", {
+        value: c?.name ?? "",
+        placeholder: "Ex.: Produtos de limpeza",
+        confirmLabel: c ? "Salvar" : "Criar",
+      })
+    )?.trim();
+    if (!name) return;
+    const id = c?.id ?? crypto.randomUUID();
+    await act(
+      () => saveFoodCategory({ data: { id, name } }),
+      c ? "Categoria renomeada." : "Categoria criada.",
+      (d) => ({
+        ...d,
+        food_categories: c
+          ? d.food_categories.map((x) => (x.id === id ? { ...x, name } : x))
+          : [...d.food_categories, { id, name, created_at: new Date().toISOString() }],
+      }),
+    );
+  }
+  async function remove(c: FoodCategory) {
+    const n = count(c.id);
+    if (
+      !(await askConfirm(
+        `Excluir a categoria ${c.name}?${n ? ` Os ${n} alimentos dela voltam para a categoria do seu ícone.` : ""}`,
+        { confirmLabel: "Excluir", danger: true },
+      ))
+    )
+      return;
+    await act(
+      () => deleteFoodCategory({ data: { id: c.id } }),
+      "Categoria excluída.",
+      (d) => ({
+        ...d,
+        food_categories: d.food_categories.filter((x) => x.id !== c.id),
+        foods: d.foods.map((f) => (f.category === c.id ? { ...f, category: "" } : f)),
+      }),
+    );
+  }
+  return (
+    <Modal
+      title="Categorias de alimentos"
+      description="Organizam o estoque e a lista de doações. Cada alimento tem a sua."
+      open
+      onClose={onClose}
+    >
+      <ul className="category-list">
+        {categories.map((c) => (
+          <li key={c.id}>
+            <span>
+              <strong>{c.name}</strong>
+              <small>
+                {count(c.id)} {count(c.id) === 1 ? "alimento" : "alimentos"}
+                {isBuiltInCategory(c.id) ? " · padrão" : ""}
+              </small>
+            </span>
+            {!isBuiltInCategory(c.id) && (
+              <span className="visit-actions">
+                <Button size="icon" variant="ghost" title="Renomear" onClick={() => void edit(c)}>
+                  <Pencil />
+                </Button>
+                <Button size="icon" variant="ghost" title="Excluir" onClick={() => void remove(c)}>
+                  <Trash2 />
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="dialog-submit">
+        <Button variant="outline" onClick={() => void edit()}>
+          <Plus />
+          Nova categoria
+        </Button>
+        <Button onClick={onClose}>Concluir</Button>
+      </div>
     </Modal>
   );
 }
