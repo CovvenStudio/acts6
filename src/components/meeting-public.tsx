@@ -1,4 +1,4 @@
-import { CalendarPlus, Clock, ExternalLink, MapPin, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock, MapPin, Navigation, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { googleCalendarUrl, icsFile } from "@/lib/calendar-links";
 import { dateLabel, type PublicMeeting } from "@/lib/junta-types";
@@ -62,26 +62,50 @@ export function PublicMeetingCard({ meeting: m }: { meeting: PublicMeeting }) {
         )}
       </ul>
       {m.notes && <p className="pm-notes">{m.notes}</p>}
-      <div className="pm-actions">
-        {m.mode === "online" && (
-          <Button asChild>
-            <a href={m.link} target="_blank" rel="noreferrer">
-              <Video />
-              Entrar na reunião
-            </a>
-          </Button>
-        )}
-        <Button variant="outline" asChild>
-          <a href={googleCalendarUrl(m)} target="_blank" rel="noreferrer">
-            <CalendarPlus />
-            Google Agenda
-            <ExternalLink className="pm-ext" />
+      {m.mode === "online" ? (
+        <Button size="lg" className="pm-primary" asChild>
+          <a href={m.link} target="_blank" rel="noreferrer">
+            <Video />
+            Entrar na reunião
           </a>
         </Button>
-        <Button variant="outline" onClick={downloadIcs}>
-          <CalendarPlus />
-          Outro calendário (.ics)
-        </Button>
+      ) : (
+        m.address && (
+          <Button size="lg" className="pm-primary" asChild>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m.address)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Navigation />
+              Abrir no mapa
+            </a>
+          </Button>
+        )
+      )}
+      <div className="pm-calendar">
+        <span className="pm-calendar-label">
+          <CalendarPlus size={14} />
+          Adicionar ao meu calendário
+        </span>
+        <div className="pm-calendar-options">
+          <a className="pm-option" href={googleCalendarUrl(m)} target="_blank" rel="noreferrer">
+            <span className="pm-option-icon google">G</span>
+            <span>
+              <strong>Google Agenda</strong>
+              <small>Android e navegador</small>
+            </span>
+          </a>
+          <button type="button" className="pm-option" onClick={downloadIcs}>
+            <span className="pm-option-icon apple">
+              <CalendarDays size={18} />
+            </span>
+            <span>
+              <strong>Apple / Outlook</strong>
+              <small>iPhone, Mac e Windows</small>
+            </span>
+          </button>
+        </div>
       </div>
     </article>
   );
