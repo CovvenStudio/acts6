@@ -112,6 +112,15 @@ export function Visits() {
   );
 }
 
+/** "13–19 de dezembro", or "27 dez – 2 jan" when the week spans two months: one line. */
+function rowLabel(start: string) {
+  const end = addDays(start, 6);
+  if (start.slice(5, 7) === end.slice(5, 7)) return weekLabel(start);
+  const short = (d: string) =>
+    `${Number(d.slice(8))} ${dateLabel(d, { month: "short" }).replace(".", "")}`;
+  return `${short(start)} – ${short(end)}`;
+}
+
 /** The year's weeks, Sunday to Saturday: week 1 is the one that holds 1 January. */
 function yearWeeks(year: number) {
   const weeks: string[] = [];
@@ -205,7 +214,7 @@ function VisitWeeks({
             <section key={w} className={`wk-row ${w === current ? "current" : ""}`}>
               <div className="wk-head">
                 <strong>Semana {all.indexOf(w) + 1}</strong>
-                <small>{weekLabel(w)}</small>
+                <small>{rowLabel(w)}</small>
                 {w === current && <span className="wk-now">Esta semana</span>}
                 {data.admin && (
                   <Button

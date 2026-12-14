@@ -7829,6 +7829,9 @@ html[data-pulling] .fetch-pill {
   font-weight: 600;
 }
 .wk-head small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--muted-foreground);
 }
