@@ -8486,3 +8486,48 @@ button.wk-chip:hover {
   border-radius: 999px;
   background: #f3eefc;
 }
+
+/* Planejar visita: the chosen week, closed; a click opens the list */
+.week-pick-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  margin-bottom: 16px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  cursor: pointer;
+}
+.week-pick-field:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+}
+.week-pick-field strong {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.week-pick-field span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.week-pick-field .wk-now {
+  margin: 0;
+  font-style: normal;
+}
+.week-pick-field svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.week-pick-list[hidden] {
+  display: none;
+}

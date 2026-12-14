@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   BellRing,
   BookOpen,
+  ChevronDown,
   CalendarCheck,
   CheckCircle2,
   HeartHandshake,
@@ -438,6 +439,11 @@ function WeekPick({ defaultValue }: { defaultValue: string }) {
   const { data } = useJunta();
   const current = sundayOf(localDate());
   const [value, setValue] = useState(defaultValue);
+  const [open, setOpen] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) list.current?.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   const [months, setMonths] = useState(() => {
     // Enough months to show the chosen week.
     let n = 2;
@@ -455,8 +461,22 @@ function WeekPick({ defaultValue }: { defaultValue: string }) {
   let lastMonth = "";
   return (
     <div className="week-pick">
+      {!open && (
+        <button type="button" className="week-pick-field" onClick={() => setOpen(true)}>
+          <strong>Semana {weekNumber(chosen)}</strong>
+          <span>{rowLabel(chosen)}</span>
+          {chosen === current && <em className="wk-now">Esta semana</em>}
+          <ChevronDown size={16} />
+        </button>
+      )}
       <input type="hidden" name="week" value={value} />
-      <div className="week-pick-list" role="radiogroup" aria-label="Semana">
+      <div
+        className="week-pick-list"
+        role="radiogroup"
+        aria-label="Semana"
+        hidden={!open}
+        ref={list}
+      >
         {weeks.map((w) => {
           const month = w < current ? "" : addDays(w, 3).slice(0, 7);
           const head =
@@ -474,7 +494,10 @@ function WeekPick({ defaultValue }: { defaultValue: string }) {
                 role="radio"
                 aria-checked={chosen === w}
                 className={`week-pick-item ${chosen === w ? "selected" : ""}`}
-                onClick={() => setValue(monday)}
+                onClick={() => {
+                  setValue(monday);
+                  setOpen(false);
+                }}
               >
                 <strong>Semana {weekNumber(w)}</strong>
                 <span>{rowLabel(w)}</span>
