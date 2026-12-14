@@ -12,7 +12,7 @@ import {
   type PublicEscala,
   type PublicRoster,
 } from "./junta-types";
-import { ticketChanges, ticketUrl, weekDays } from "./junta-types";
+import { localDate, ticketChanges, ticketUrl, weekDays } from "./junta-types";
 import { juntaTemplate } from "./junta-template";
 
 const newId = () => crypto.randomUUID();
@@ -153,7 +153,7 @@ export const getJunta = createServerFn({ method: "GET" })
       db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
       db.swaps.find().sort({ created_at: -1 }).toArray(),
     ]);
-    const [families, visits, foods, basketTypes, baskets, foodMoves, foodCategories] =
+    const [families, visits, foods, basketTypes, baskets, foodMoves, foodCategories, meetings] =
       await Promise.all([
         db.families.find().sort({ name: 1 }).toArray(),
         db.visits.find().sort({ week_start: 1 }).toArray(),
@@ -163,6 +163,10 @@ export const getJunta = createServerFn({ method: "GET" })
         db.baskets.find().sort({ month: -1, created_at: 1 }).toArray(),
         db.foodMoves.find().sort({ created_at: -1 }).toArray(),
         db.foodCategories.find().sort({ name: 1 }).toArray(),
+        db.meetings
+          .find({ date: { $gte: `${monthsAgo(3)}-01` } })
+          .sort({ date: 1 })
+          .toArray(),
       ]);
     const [ministries, volunteers, rosters, rosterViews] = await Promise.all([
       db.ministries.find().sort({ name: 1 }).toArray(),
@@ -218,6 +222,7 @@ export const getJunta = createServerFn({ method: "GET" })
       swaps: all(swaps),
       families: all(families).map((f) => ({ ...f, members: f.members ?? [] })),
       visits: all(visits).map((v) => ({ ...v, devotional_id: v.devotional_id ?? null })),
+      meetings: all(meetings),
       foods: all(foods),
       basket_types: all(basketTypes),
       baskets: all(baskets).map((b) => ({
@@ -1403,6 +1408,98 @@ export const deleteVisit = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     await context.db.visits.deleteOne({ _id: data.id });
+    return true;
+  });
+
+// ---- Eventos avulsos (reuniões) on the Escalas calendar ----
+const hhmm = z.string().regex(/^\d{2}:\d{2}$/);
+const meetingSchema = z
+  .object({
+    id: uuid.optional(),
+    title: z.string().trim().min(2, "Dê um título ao evento.").max(80),
+    date: day,
+    time: hhmm,
+    end_time: hhmm.nullable(),
+    member_ids: z.array(uuid).min(1, "Escolha quem deve estar presente."),
+    mode: z.enum(["presencial", "online"]),
+    place: z.string().trim().max(120),
+    address: z.string().trim().max(200),
+    link: z.string().trim().max(500),
+    notes: z.string().trim().max(1000),
+  })
+  .refine((m) => m.mode !== "online" || /^https?:\/\//.test(m.link), {
+    message: "Cole o link da reunião (começa por https://).",
+  });
+
+function meetingText(m: { date: string; time: string; mode: string; place: string; link: string }) {
+  const day = new Date(`${m.date}T12:00:00`).toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return `${day} às ${m.time}${m.mode === "online" ? " · online" : m.place ? ` · ${m.place}` : ""}`;
+}
+
+/** Creates or changes an evento avulso; those who should be there are told. */
+export const saveMeeting = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(meetingSchema)
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const { id, ...values } = data;
+    const url = `/escalas?mes=${values.date.slice(0, 7)}`;
+    if (!id) {
+      await db.meetings.insertOne({ _id: newId(), ...values, created_at: nowIso() });
+      await notify(
+        db,
+        await userIdsOf(db, values.member_ids),
+        values.title,
+        meetingText(values),
+        url,
+      );
+      return true;
+    }
+    const before = await db.meetings.findOne({ _id: id });
+    if (!before) throw new Error("Evento não encontrado.");
+    await db.meetings.updateOne({ _id: id }, { $set: values });
+    const added = values.member_ids.filter((m) => !before.member_ids.includes(m));
+    const kept = values.member_ids.filter((m) => before.member_ids.includes(m));
+    const moved =
+      before.date !== values.date ||
+      before.time !== values.time ||
+      before.mode !== values.mode ||
+      before.place !== values.place ||
+      before.link !== values.link;
+    await notify(db, await userIdsOf(db, added), values.title, meetingText(values), url);
+    if (moved)
+      await notify(
+        db,
+        await userIdsOf(db, kept),
+        `Evento alterado: ${values.title}`,
+        meetingText(values),
+        url,
+      );
+    return true;
+  });
+
+export const deleteMeeting = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const meeting = await db.meetings.findOne({ _id: data.id });
+    if (!meeting) return true;
+    await db.meetings.deleteOne({ _id: data.id });
+    if (meeting.date >= localDate())
+      await notify(
+        db,
+        await userIdsOf(db, meeting.member_ids),
+        `Evento cancelado: ${meeting.title}`,
+        meetingText(meeting),
+        `/escalas?mes=${meeting.date.slice(0, 7)}`,
+      );
     return true;
   });
 

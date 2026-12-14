@@ -43,6 +43,9 @@ export async function sendReminders(db: Collections, now = new Date()) {
     .find({ _id: { $in: visits.map((v) => v.family_id) } }, { projection: { name: 1 } })
     .toArray();
 
+  // Eventos avulsos (meetings) tomorrow.
+  const meetings = await db.meetings.find({ date: tomorrow }).toArray();
+
   // Maintenance due tomorrow, for whoever is responsible.
   const due = await db.maintenance
     .find({ due_date: tomorrow, status: { $ne: "Concluído" }, responsible_id: { $ne: null } })
@@ -51,6 +54,7 @@ export async function sendReminders(db: Collections, now = new Date()) {
   const memberIds = [
     ...assignments.map((a) => a.member_id!),
     ...visits.flatMap((v) => v.member_ids),
+    ...meetings.flatMap((m) => m.member_ids),
     ...due.map((m) => m.responsible_id!),
   ];
   const members = await db.members
@@ -95,6 +99,22 @@ export async function sendReminders(db: Collections, now = new Date()) {
           v.devotional_id === memberId ? " · você leva o devocional" : ""
         }`,
         url: "/visitacao",
+      });
+    }
+  }
+  for (const m of meetings) {
+    for (const memberId of m.member_ids) {
+      const userId = userOf(memberId);
+      if (!userId) continue;
+      reminders.push({
+        key: `meeting:${m._id}:${memberId}:${tomorrow}`,
+        userId,
+        title: `Amanhã · ${m.title} · ${m.time}`,
+        body:
+          m.mode === "online"
+            ? "Online — o link está no app."
+            : [m.place, m.address].filter(Boolean).join(" · ") || "Presencial",
+        url: `/escalas?mes=${tomorrow.slice(0, 7)}`,
       });
     }
   }

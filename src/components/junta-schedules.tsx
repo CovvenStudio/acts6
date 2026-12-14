@@ -25,11 +25,13 @@ import {
   Link2,
   Link2Off,
   BarChart3,
+  CalendarPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { VisitDetails, VisitEvent } from "./junta-visits";
+import { MeetingDetails, MeetingEvent, MeetingForm } from "./junta-meetings";
 import { monthVisits, type Visit } from "@/lib/junta-types";
 import {
   Avatar,
@@ -51,7 +53,14 @@ import {
   type Service,
   type JuntaData,
 } from "@/lib/junta-types";
-import { findMe, vistaParam, type EscalaView, type PublicEscala } from "@/lib/junta-types";
+import {
+  findMe,
+  monthMeetings,
+  vistaParam,
+  type EscalaView,
+  type Meeting,
+  type PublicEscala,
+} from "@/lib/junta-types";
 import { JuntaProvider } from "./junta-context";
 import { generateSchedule, assignmentWarnings } from "@/lib/scheduler";
 import { occursOn, recurrenceLabel } from "@/lib/recurrence";
@@ -131,6 +140,7 @@ export function Schedules() {
   const [view, setView] = useState<EscalaView>("calendar");
   const [onlyMine, setOnlyMine] = useState(false);
   const [editing, setEditing] = useState<Assignment | null>(null);
+  const [meetingForm, setMeetingForm] = useState<Meeting | "new" | null>(null);
   const [swapping, setSwapping] = useState<Assignment | null>(null);
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
@@ -410,6 +420,12 @@ export function Schedules() {
         </div>
         <div className="heading-actions">
           <ViewSwitch view={view} onChange={setView} />
+          {data.admin && (
+            <Button variant="outline" size="sm" onClick={() => setMeetingForm("new")}>
+              <CalendarPlus />
+              Novo evento
+            </Button>
+          )}
 
           {schedule ? (
             <>
@@ -649,6 +665,7 @@ export function Schedules() {
           today={today}
           hasSchedule={Boolean(schedule)}
           onEdit={setEditing}
+          onEditMeeting={setMeetingForm}
         />
       ) : view === "calendar" ? (
         <MonthCalendar
@@ -658,6 +675,7 @@ export function Schedules() {
           today={today}
           hasSchedule={Boolean(schedule)}
           onEdit={setEditing}
+          onEditMeeting={setMeetingForm}
         />
       ) : !schedule ? (
         <Empty title={`Ainda não há escala para ${monthLabel(month)}`}>
@@ -788,6 +806,13 @@ export function Schedules() {
       )}
 
       {editing && <EditAssignment assignment={editing} onClose={() => setEditing(null)} />}
+      {meetingForm && (
+        <MeetingForm
+          meeting={meetingForm === "new" ? null : meetingForm}
+          date={month === today.slice(0, 7) ? today : `${month}-01`}
+          onClose={() => setMeetingForm(null)}
+        />
+      )}
       <Modal
         title="Pedir troca"
         description="Os membros habilitados para a função serão avisados."
@@ -944,6 +969,7 @@ function EventsView({
   today,
   hasSchedule,
   onEdit,
+  onEditMeeting = () => {},
 }: {
   month: string;
   items: Assignment[];
@@ -951,6 +977,7 @@ function EventsView({
   today: string;
   hasSchedule: boolean;
   onEdit: (a: Assignment) => void;
+  onEditMeeting?: (m: Meeting) => void;
 }) {
   const { data } = useJunta();
   const occurrences = useOccurrences(month, items);
@@ -958,13 +985,15 @@ function EventsView({
   const [open, setOpen] = useState<Occurrence | null>(null);
   const visits = monthVisits(data.visits, month);
   const [visit, setVisit] = useState<Visit | null>(null);
+  const meetings = monthMeetings(data.meetings, month);
+  const [meeting, setMeeting] = useState<Meeting | null>(null);
   const current =
     open && occurrences.find((o) => o.date === open.date && o.service.id === open.service.id);
   const services = [...data.services]
     .filter((s) => occurrences.some((o) => o.service.id === s.id))
     .sort((a, b) => (a.weekday ?? 7) - (b.weekday ?? 7) || a.time.localeCompare(b.time));
 
-  if (!services.length && !visits.length)
+  if (!services.length && !visits.length && !meetings.length)
     return <Empty title="Nenhum culto ou evento neste mês">Cadastre-os em “Eventos”.</Empty>;
 
   return (
@@ -1031,6 +1060,23 @@ function EventsView({
             </section>
           );
         })}
+        {meetings.length > 0 && (
+          <section className="ev-group meeting-group">
+            <header className="ev-head">
+              <span className="ev-dot" aria-hidden="true" />
+              <h3>Eventos avulsos</h3>
+              <span className="ev-when">Reuniões e outros encontros</span>
+              <span className="ev-count">
+                {meetings.length} {meetings.length === 1 ? "evento" : "eventos"}
+              </span>
+            </header>
+            <div className="ev-dates">
+              {meetings.map((m) => (
+                <MeetingEvent key={m.id} m={m} className="cal-event" showDate onOpen={setMeeting} />
+              ))}
+            </div>
+          </section>
+        )}
         {visits.length > 0 && (
           <section className="ev-group visit-group">
             <header className="ev-head">
@@ -1050,6 +1096,9 @@ function EventsView({
         )}
       </div>
       {visit && <VisitDetails visit={visit} onClose={() => setVisit(null)} />}
+      {meeting && (
+        <MeetingDetails meeting={meeting} onClose={() => setMeeting(null)} onEdit={onEditMeeting} />
+      )}
       {current && (
         <Modal
           title={current.service.name}
@@ -1080,6 +1129,7 @@ function MonthCalendar({
   today,
   hasSchedule,
   onEdit,
+  onEditMeeting = () => {},
 }: {
   month: string;
   items: Assignment[];
@@ -1087,6 +1137,7 @@ function MonthCalendar({
   today: string;
   hasSchedule: boolean;
   onEdit: (a: Assignment) => void;
+  onEditMeeting?: (m: Meeting) => void;
 }) {
   const { data } = useJunta();
   const occurrences = useOccurrences(month, items);
@@ -1094,6 +1145,8 @@ function MonthCalendar({
   const [open, setOpen] = useState<Occurrence | null>(null);
   const visits = monthVisits(data.visits, month);
   const [visit, setVisit] = useState<Visit | null>(null);
+  const meetings = monthMeetings(data.meetings, month);
+  const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [y, m] = month.split("-").map(Number);
   const first = new Date(y ?? 2026, (m ?? 1) - 1, 1).getDay();
   const daysInMonth = new Date(y ?? 2026, m ?? 1, 0).getDate();
@@ -1105,9 +1158,11 @@ function MonthCalendar({
 
   // Weekdays with events get a little more room so names are not cut off.
   const busyDays = new Set(
-    [...occurrences.map((o) => o.date), ...visits.map((v) => v.date ?? "")].map(
-      (date) => (first + Number(date.slice(8)) - 1) % 7,
-    ),
+    [
+      ...occurrences.map((o) => o.date),
+      ...visits.map((v) => v.date ?? ""),
+      ...meetings.map((m) => m.date),
+    ].map((date) => (first + Number(date.slice(8)) - 1) % 7),
   );
   const columns = {
     gridTemplateColumns: weekdays
@@ -1125,6 +1180,7 @@ function MonthCalendar({
       w,
       list: occurrences.filter((o) => weekOf(o.date) === w),
       visits: visits.filter((v) => v.date && weekOf(v.date) === w),
+      meetings: meetings.filter((m) => weekOf(m.date) === w),
       label: startDay === endDay ? `${startDay} ${short}` : `${startDay}–${endDay} ${short}`,
       current: today.startsWith(month) && weekOf(today) === w,
     };
@@ -1196,6 +1252,11 @@ function MonthCalendar({
                     </button>
                   );
                 })}
+                {meetings
+                  .filter((m) => m.date === date)
+                  .map((m) => (
+                    <MeetingEvent key={m.id} m={m} className="cal-event" onOpen={setMeeting} />
+                  ))}
                 {visits
                   .filter((v) => v.date === date)
                   .map((v) => (
@@ -1209,8 +1270,8 @@ function MonthCalendar({
 
       <div className="board-mobile">
         {weeks
-          .filter((wk) => wk.list.length || wk.visits.length)
-          .map(({ w, list, visits: weekVisits, label, current: isNow }) => (
+          .filter((wk) => wk.list.length || wk.visits.length || wk.meetings.length)
+          .map(({ w, list, visits: weekVisits, meetings: weekMeetings, label, current: isNow }) => (
             <section key={w} className={`board-card ${isNow ? "current" : ""}`}>
               <h3>
                 {label}
@@ -1254,6 +1315,15 @@ function MonthCalendar({
                   </span>
                 </button>
               ))}
+              {weekMeetings.map((m) => (
+                <MeetingEvent
+                  key={m.id}
+                  m={m}
+                  className="board-card-row"
+                  showDate
+                  onOpen={setMeeting}
+                />
+              ))}
               {weekVisits.map((v) => (
                 <VisitEvent
                   key={v.id}
@@ -1267,6 +1337,9 @@ function MonthCalendar({
           ))}
       </div>
       {visit && <VisitDetails visit={visit} onClose={() => setVisit(null)} />}
+      {meeting && (
+        <MeetingDetails meeting={meeting} onClose={() => setMeeting(null)} onEdit={onEditMeeting} />
+      )}
 
       {current && (
         <Modal
@@ -1989,6 +2062,7 @@ export function PublicSchedule({
     visits: [],
     food_moves: [],
     food_categories: [],
+    meetings: [],
     foods: [],
     basket_types: [],
     baskets: [],

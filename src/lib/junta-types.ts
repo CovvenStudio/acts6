@@ -752,6 +752,7 @@ export interface JuntaData {
   swaps: SwapRequest[];
   families: Family[];
   visits: Visit[];
+  meetings: Meeting[];
   foods: Food[];
   food_categories: FoodCategory[];
   basket_types: BasketType[];
@@ -800,6 +801,38 @@ export function findMe(
 }
 
 /** Scheduled (or done) visits on a date in the given month, for the Escalas agenda. */
+/** A one-off event on the Escalas calendar, such as a meeting: who comes, where or the link. */
+export interface Meeting {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  end_time: string | null;
+  /** Members who should be there. */
+  member_ids: string[];
+  mode: "presencial" | "online";
+  /** Presencial: the place ("Sala 2 da igreja") and its address. */
+  place: string;
+  address: string;
+  /** Online: the meeting link. */
+  link: string;
+  notes: string;
+  created_at: string;
+}
+export function monthMeetings(meetings: Meeting[], month: string) {
+  return meetings
+    .filter((m) => m.date.startsWith(month))
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+}
+/** "qui, 18 de dez · 19:30–21:00". */
+export function meetingWhen(m: Pick<Meeting, "date" | "time" | "end_time">) {
+  const day = dateLabel(m.date, { weekday: "short", day: "numeric", month: "short" }).replaceAll(
+    ".",
+    "",
+  );
+  return `${day} · ${m.time}${m.end_time ? `–${m.end_time}` : ""}`;
+}
+
 export function monthVisits(visits: Visit[], month: string) {
   return visits
     .filter((v) => v.status !== "pending" && v.date?.startsWith(month))

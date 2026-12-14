@@ -454,6 +454,22 @@ export const demoData: JuntaData = {
     },
   ],
   food_categories: [],
+  meetings: [
+    {
+      id: "meeting-1",
+      title: "Reunião da Junta Diaconal",
+      date: addDays(thisWeek, 9),
+      time: "20:00",
+      end_time: "21:30",
+      member_ids: ["demo-0", "demo-1", "demo-2", "demo-3"],
+      mode: "presencial",
+      place: "Sala 2 da igreja",
+      address: "Rua da Igreja, 10, Lisboa",
+      link: "",
+      notes: "Pauta: cabazes de Natal e escala de janeiro.",
+      created_at: "2026-12-01T12:00:00Z",
+    },
+  ],
   food_moves: [
     ...(
       [
