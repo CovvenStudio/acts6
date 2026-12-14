@@ -46,7 +46,7 @@ export function DonationSheet({ items, month }: { items: DonationItem[]; month: 
   return (
     <article className="don-sheet">
       <header className="don-head">
-        <span className="don-kicker">Diaconia · Junta Diaconal</span>
+        <span className="don-kicker">Junta Diaconal</span>
         <h1>Repartir com quem precisa</h1>
         <p>
           Alimentos em falta nos cabazes de {monthName(month)} para as famílias que a igreja
@@ -65,7 +65,8 @@ export function DonationSheet({ items, month }: { items: DonationItem[]; month: 
         </ul>
       ) : (
         <p className="don-none">
-          Neste momento os cabazes estão completos. Damos graças a Deus por cada oferta.
+          Precisamos de alimentos não perecíveis para os cabazes: arroz, massa, leite, enlatados,
+          azeite, açúcar. Toda a oferta é bem-vinda.
         </p>
       )}
       <blockquote className="don-verse">
@@ -152,7 +153,7 @@ async function donationPng(items: DonationItem[], month: string, svgs: SVGSVGEle
   ctx.fillStyle = "#c9a24a";
   ctx.font = sans(700, 24);
   ctx.letterSpacing = "4px";
-  ctx.fillText("DIACONIA · JUNTA DIACONAL", pad + 20, 112);
+  ctx.fillText("JUNTA DIACONAL", pad + 20, 112);
   ctx.letterSpacing = "0px";
   ctx.fillRect(pad + 20, 136, 72, 3);
   ctx.fillStyle = "#ffffff";
@@ -178,7 +179,7 @@ async function donationPng(items: DonationItem[], month: string, svgs: SVGSVGEle
     ctx.fillStyle = "#1c2230";
     ctx.font = sans(500, 30);
     ctx.textAlign = "center";
-    ctx.fillText("Neste momento os cabazes estão completos.", W / 2, y + rowH / 2);
+    ctx.fillText("Precisamos de alimentos não perecíveis.", W / 2, y + rowH / 2);
     ctx.textAlign = "left";
     y += rowH + gap;
   }

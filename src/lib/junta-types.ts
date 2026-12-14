@@ -396,21 +396,21 @@ export interface DonationItem {
   icon: FoodIconName;
   missing: number | null;
 }
-/** What people can donate: what the month's baskets still need beyond the stock, then the
- *  foods some basket uses that are out of stock. */
+/** What people can donate: what the month's baskets still need beyond the stock, then
+ *  every food that is out of stock. */
 export function donationList(
   data: Pick<JuntaData, "foods" | "basket_types" | "baskets" | "food_moves">,
   month: string,
 ): DonationItem[] {
   const stock = foodStock(data);
   const need = missingFood(data, month);
-  const used = new Set(data.basket_types.flatMap((t) => t.items.map((i) => i.food_id)));
   const list = data.foods.flatMap((f): DonationItem[] => {
     const have = Math.max(0, stock.get(f.id) ?? 0);
     const gap = round((need.get(f.id) ?? 0) - have);
     const item = { name: f.name, unit: f.unit, icon: foodIcon(f) };
     if (gap > 0) return [{ ...item, missing: gap }];
-    if (have <= 0 && used.has(f.id)) return [{ ...item, missing: null }];
+    // Nothing on the shelf: ask for it even before any basket is made.
+    if (have <= 0) return [{ ...item, missing: null }];
     return [];
   });
   return list.sort(
