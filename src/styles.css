@@ -7705,3 +7705,65 @@ html[data-pulling] .fetch-pill {
     grid-template-columns: 1fr;
   }
 }
+
+/* Form validation bubble (replaces the browser's own) and the text field in dialogs */
+.form-hint {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #20242e;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 12px 28px -10px #1c223066;
+  pointer-events: none;
+  animation: form-hint-in 0.16s ease-out;
+}
+.form-hint.above {
+  transform: translateY(-100%);
+}
+.form-hint::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  background: #20242e;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.form-hint.above::before {
+  top: auto;
+  bottom: -5px;
+}
+.form-hint svg {
+  flex: none;
+  color: #ffb4a8;
+}
+@keyframes form-hint-in {
+  from {
+    opacity: 0;
+    margin-top: -4px;
+  }
+}
+.confirm-input {
+  width: 100%;
+  height: 42px;
+  margin-top: 14px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 14px;
+}
+.confirm-input:focus {
+  outline: 3px solid #4278f526;
+  border-color: var(--highlight);
+}

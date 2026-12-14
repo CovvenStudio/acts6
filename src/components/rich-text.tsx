@@ -1,5 +1,6 @@
 // Rich text stored as Markdown: a visual editor with a toolbar, a raw Markdown mode
 // and a preview. `MarkdownText` renders it (no raw HTML, so it is safe to show anyone's text).
+import { askText } from "@/lib/confirm";
 import { useState, type ReactNode } from "react";
 import { useEditor, useEditorState, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -102,10 +103,16 @@ function Toolbar({ editor }: { editor: Editor }) {
       chain().extendMarkRange("link").unsetLink().run();
       return;
     }
-    const url = window.prompt("Endereço do link (https://…)");
-    if (!url) return;
-    const href = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
-    chain().extendMarkRange("link").setLink({ href }).run();
+    void askText("Adicionar link", {
+      description: "Cole o endereço da página. O texto selecionado vira o link.",
+      placeholder: "https://…",
+      type: "text",
+      confirmLabel: "Adicionar",
+    }).then((url) => {
+      if (!url) return;
+      const href = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
+      chain().extendMarkRange("link").setLink({ href }).run();
+    });
   };
   return (
     <div className="rte-tools" role="toolbar" aria-label="Formatação">

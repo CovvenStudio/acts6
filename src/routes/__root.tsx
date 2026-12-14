@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/confirm-host";
+import { FormHintHost } from "@/components/form-hint-host";
 
 function NotFoundComponent() {
   return (
@@ -165,6 +166,7 @@ function RootComponent() {
       <Outlet />
       <Toaster position="top-center" richColors />
       <ConfirmHost />
+      <FormHintHost />
     </QueryClientProvider>
   );
 }

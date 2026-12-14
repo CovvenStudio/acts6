@@ -44,6 +44,7 @@ import {
 } from "@/lib/junta.functions";
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
+import { showFormHint } from "@/lib/form-hint";
 
 /** Who may schedule a visit or mark it done: an admin or one of its diáconos. */
 function canHandleVisit(data: JuntaData, v: Visit) {
@@ -324,7 +325,8 @@ function VisitForm({
       notes: String(f.get("notes")).trim(),
     };
     if (!values.member_ids.length) {
-      alert("Escolha pelo menos um diácono.");
+      const box = e.currentTarget.querySelector('input[name="member"]');
+      showFormHint(box?.closest(".visit-pick") ?? box, "Escolha pelo menos um diácono.");
       return;
     }
     setBusy(true);

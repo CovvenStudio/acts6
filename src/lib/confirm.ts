@@ -8,7 +8,9 @@ export interface ConfirmRequest {
   confirmLabel: string;
   cancelLabel: string;
   danger: boolean;
-  resolve: (ok: boolean) => void;
+  /** Set when the dialog asks for a text (askText). */
+  input?: { placeholder: string; value: string; type: string };
+  resolve: (ok: boolean, value?: string) => void;
 }
 
 type Listener = (request: ConfirmRequest | null) => void;
@@ -45,5 +47,35 @@ export function askConfirm(
   const cancelLabel = options.cancelLabel ?? (lower === "cancelar" ? "Voltar" : "Cancelar");
   return new Promise((resolve) =>
     listener?.({ title, description, confirmLabel, cancelLabel, danger, resolve }),
+  );
+}
+
+/** A themed replacement for window.prompt: resolves with the text, or null if cancelled. */
+export function askText(
+  title: string,
+  options: {
+    description?: string;
+    placeholder?: string;
+    value?: string;
+    type?: string;
+    confirmLabel?: string;
+  } = {},
+): Promise<string | null> {
+  if (!listener)
+    return Promise.resolve(typeof window !== "undefined" ? window.prompt(title) : null);
+  return new Promise((resolve) =>
+    listener?.({
+      title,
+      description: options.description ?? "",
+      confirmLabel: options.confirmLabel ?? "OK",
+      cancelLabel: "Cancelar",
+      danger: false,
+      input: {
+        placeholder: options.placeholder ?? "",
+        value: options.value ?? "",
+        type: options.type ?? "text",
+      },
+      resolve: (ok, value) => resolve(ok ? (value ?? "").trim() || null : null),
+    }),
   );
 }

@@ -62,6 +62,7 @@ import {
 } from "@/lib/junta.functions";
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
+import { showFormHint } from "@/lib/form-hint";
 import { Busy } from "./loader";
 
 type Tab = "roster" | "ministries" | "people";
@@ -586,7 +587,10 @@ function ViewForm({
       kind: "custom" as const,
     };
     if (!values.ministry_ids.length) {
-      alert("Escolha pelo menos um ministério.");
+      showFormHint(
+        e.currentTarget.querySelector('input[name="ministry"]')?.closest(".form-check"),
+        "Escolha pelo menos um ministério.",
+      );
       return;
     }
     let id = view?.id ?? `demo-view-${crypto.randomUUID()}`;
