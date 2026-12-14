@@ -1534,39 +1534,7 @@ export const setBasketDelivered = createServerFn({ method: "POST" })
   });
 
 // ---- Estoque de alimentos ----
-/** Records food that came in (a donation, a purchase): one or more foods at once. */
-export const addFoodEntry = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .validator(
-    z.object({
-      items: z
-        .array(z.object({ food_id: uuid, quantity: z.number().positive().max(100000) }))
-        .min(1, "Indique a quantidade de pelo menos um alimento."),
-      note: z.string().trim().max(200),
-      date: day,
-    }),
-  )
-  .handler(async ({ data, context }) => {
-    const { db, user } = context;
-    const known = await db.foods.countDocuments({ _id: { $in: data.items.map((i) => i.food_id) } });
-    if (known !== new Set(data.items.map((i) => i.food_id)).size)
-      throw new Error("Alimento não encontrado.");
-    await db.foodMoves.insertMany(
-      data.items.map((i) => ({
-        _id: newId(),
-        food_id: i.food_id,
-        quantity: i.quantity,
-        kind: "in" as const,
-        note: data.note,
-        date: data.date,
-        by: user.name,
-        created_at: nowIso(),
-      })),
-    );
-    return true;
-  });
-
-/** After counting the shelf: sets the stock of a food to what was counted. */
+/** Sets how much of a food is on the shelf (any member: whoever receives or counts it). */
 export const adjustStock = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(
@@ -1577,7 +1545,6 @@ export const adjustStock = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    assertAdmin(context);
     const { db, user } = context;
     const diff = Math.round((data.counted - (await stockOf(db, data.food_id))) * 1000) / 1000;
     if (!diff) return true;
@@ -1586,26 +1553,11 @@ export const adjustStock = createServerFn({ method: "POST" })
       food_id: data.food_id,
       quantity: diff,
       kind: "adjust",
-      note: data.note || "Contagem do estoque",
+      note: data.note,
       date: nowIso().slice(0, 10),
       by: user.name,
       created_at: nowIso(),
     });
-    return true;
-  });
-
-/** Undoes a stock movement (e.g. an entry typed wrong). */
-export const deleteFoodMove = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .validator(z.object({ id: uuid }))
-  .handler(async ({ data, context }) => {
-    assertAdmin(context);
-    const { db } = context;
-    const move = await db.foodMoves.findOne({ _id: data.id });
-    if (!move) return true;
-    if (move.quantity > 0 && (await stockOf(db, move.food_id)) - move.quantity < 0)
-      throw new Error("Esta entrada já foi usada nos cabazes: tire do cabaz antes de excluí-la.");
-    await db.foodMoves.deleteOne({ _id: data.id });
     return true;
   });
 

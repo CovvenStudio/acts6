@@ -1,11 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  ArrowDownToLine,
   Check,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
   Minus,
   MoreHorizontal,
   PackageCheck,
@@ -13,11 +11,9 @@ import {
   Pencil,
   Plus,
   ShoppingBasket,
-  ShoppingCart,
   Trash2,
   Undo2,
   Users,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -39,16 +35,13 @@ import {
   type Basket,
   type BasketType,
   type Food,
-  type FoodMove,
   type JuntaData,
 } from "@/lib/junta-types";
 import {
-  addFoodEntry,
   adjustStock,
   deleteBasket,
   deleteBasketType,
   deleteFood,
-  deleteFoodMove,
   fillBasket,
   saveBasket,
   saveBasketType,
@@ -134,7 +127,6 @@ export function Assistance() {
   const [basketForm, setBasketForm] = useState<Basket | { family_id: string } | "new" | null>(null);
   const [food, setFood] = useState<Food | "new" | null>(null);
   const [type, setType] = useState<BasketType | "new" | null>(null);
-  const [entry, setEntry] = useState(false);
   // From Famílias: /assistencias?familia=<id> opens a new basket for that family.
   const linked = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["familia"],
@@ -167,19 +159,11 @@ export function Assistance() {
               Novo cabaz
             </Button>
           )}
-          {tab === "stock" && (
-            <>
-              {data.admin && (
-                <Button variant="outline" onClick={() => setFood("new")}>
-                  <Plus />
-                  Novo alimento
-                </Button>
-              )}
-              <Button onClick={() => setEntry(true)} disabled={!data.foods.length}>
-                <ArrowDownToLine />
-                Registrar entrada
-              </Button>
-            </>
+          {tab === "stock" && data.admin && (
+            <Button onClick={() => setFood("new")}>
+              <Plus />
+              Novo alimento
+            </Button>
           )}
           {tab === "types" && data.admin && (
             <Button onClick={() => setType("new")}>
@@ -222,7 +206,7 @@ export function Assistance() {
           onStock={() => setTab("stock")}
         />
       ) : tab === "stock" ? (
-        <Stock onEdit={setFood} onEntry={() => setEntry(true)} />
+        <Stock onEdit={setFood} />
       ) : (
         <TypeList onEdit={setType} onStock={() => setTab("stock")} />
       )}
@@ -240,7 +224,6 @@ export function Assistance() {
       )}
       {food && <FoodForm food={food === "new" ? null : food} onClose={() => setFood(null)} />}
       {type && <TypeForm type={type === "new" ? null : type} onClose={() => setType(null)} />}
-      {entry && <EntryForm onClose={() => setEntry(false)} />}
     </>
   );
 }
@@ -326,14 +309,12 @@ function Baskets({
               const f = data.foods.find((x) => x.id === foodId);
               if (!f) return null;
               const have = Math.max(0, stock.get(foodId) ?? 0);
-              const buy = round(Math.max(0, need - have));
+              const short = have < need;
               return (
-                <li key={foodId} className={buy ? "short" : "ok"}>
+                <li key={foodId} className={short ? "short" : "ok"}>
                   <strong>{f.name}</strong>
-                  <span>
-                    falta {amount(need, f.unit)} · estoque {number(have)}
-                  </span>
-                  <em>{buy ? `comprar ${amount(buy, f.unit)}` : "há no estoque"}</em>
+                  <span>falta {amount(need, f.unit)}</span>
+                  <em>{have ? `${amount(have, f.unit)} no estoque` : "sem estoque"}</em>
                 </li>
               );
             })}
@@ -774,18 +755,12 @@ function BasketForm({
   );
 }
 
-// ---- Estoque: what came in, what is on the shelf, what to buy ----
-function Stock({ onEdit, onEntry }: { onEdit: (f: Food) => void; onEntry: () => void }) {
+// ---- Estoque: how much of each food there is; baskets take from it as they are filled ----
+function Stock({ onEdit }: { onEdit: (f: Food) => void }) {
   const { data, act } = useJunta();
-  const [adjusting, setAdjusting] = useState<Food | null>(null);
   const month = localDate().slice(0, 7);
   const stock = foodStock(data);
   const missing = missingFood(data, month);
-  const food = (id: string) => data.foods.find((f) => f.id === id);
-  const moves = data.food_moves.slice(0, 30);
-  const toBuy = data.foods.filter(
-    (f) => (missing.get(f.id) ?? 0) > Math.max(0, stock.get(f.id) ?? 0),
-  ).length;
 
   if (!data.foods.length)
     return (
@@ -798,35 +773,19 @@ function Stock({ onEdit, onEntry }: { onEdit: (f: Food) => void; onEntry: () => 
 
   return (
     <>
-      <div className="stock-summary">
-        <div>
-          <small>Alimentos</small>
-          <strong>{data.foods.length}</strong>
-        </div>
-        <div>
-          <small>Sem estoque</small>
-          <strong className={data.foods.some((f) => (stock.get(f.id) ?? 0) <= 0) ? "warn" : ""}>
-            {data.foods.filter((f) => (stock.get(f.id) ?? 0) <= 0).length}
-          </strong>
-        </div>
-        <div>
-          <small>A comprar para {monthTitle(month).split(" ")[0]?.toLowerCase()}</small>
-          <strong className={toBuy ? "danger" : ""}>{toBuy}</strong>
-        </div>
-      </div>
-
+      <p className="help-text mb-4">
+        Indique quanto há de cada alimento. Ao montar os cabazes, a quantidade diminui sozinha.
+      </p>
       <div className="mem-list">
         <div className="stock-row mem-head">
           <span>Alimento</span>
           <span>Em estoque</span>
-          <span>Falta nos cabazes</span>
-          <span>A comprar</span>
+          <span>Falta nos cabazes de {monthTitle(month).split(" ")[0]?.toLowerCase()}</span>
           <span />
         </div>
         {data.foods.map((f) => {
           const have = stock.get(f.id) ?? 0;
           const need = missing.get(f.id) ?? 0;
-          const buy = round(Math.max(0, need - Math.max(0, have)));
           const types = data.basket_types.filter((t) => t.items.some((i) => i.food_id === f.id));
           return (
             <div className="stock-row" key={f.id}>
@@ -836,24 +795,10 @@ function Stock({ onEdit, onEntry }: { onEdit: (f: Food) => void; onEntry: () => 
                   {types.length ? types.map((t) => t.name).join(", ") : "Em nenhum cabaz"}
                 </small>
               </span>
-              <span className={`stock-qty ${have <= 0 ? "out" : ""}`}>
-                <small>Em estoque</small>
-                {amount(have, f.unit)}
-              </span>
-              <span className="stock-qty muted">
+              <StockInput food={f} value={have} />
+              <span className={`stock-qty ${need > Math.max(0, have) ? "buy" : "muted"}`}>
                 <small>Falta nos cabazes</small>
                 {need ? amount(need, f.unit) : "—"}
-              </span>
-              <span className={`stock-qty ${buy ? "buy" : "muted"}`}>
-                <small>A comprar</small>
-                {buy ? (
-                  <>
-                    <ShoppingCart size={13} />
-                    {amount(buy, f.unit)}
-                  </>
-                ) : (
-                  "—"
-                )}
               </span>
               <span className="visit-actions">
                 {data.admin && (
@@ -864,10 +809,6 @@ function Stock({ onEdit, onEntry }: { onEdit: (f: Food) => void; onEntry: () => 
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setAdjusting(f)}>
-                        <ClipboardCheck />
-                        Corrigir estoque (contagem)
-                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => onEdit(f)}>
                         <Pencil />
                         Editar alimento
@@ -913,182 +854,31 @@ function Stock({ onEdit, onEntry }: { onEdit: (f: Food) => void; onEntry: () => 
           );
         })}
       </div>
-
-      <section className="mt-8">
-        <div className="section-heading">
-          <h2>
-            <ArrowDownToLine />
-            Entradas e correções
-          </h2>
-          <Button variant="outline" size="sm" onClick={onEntry}>
-            <Plus />
-            Registrar entrada
-          </Button>
-        </div>
-        {moves.length ? (
-          <ul className="move-list">
-            {moves.map((m) => (
-              <MoveRow key={m.id} move={m} food={food(m.food_id)} />
-            ))}
-          </ul>
-        ) : (
-          <p className="help-text">
-            Nenhuma entrada ainda. Registre os alimentos que chegam (doações, compras) para o
-            estoque aparecer aqui.
-          </p>
-        )}
-      </section>
-
-      {adjusting && <AdjustForm food={adjusting} onClose={() => setAdjusting(null)} />}
     </>
   );
 }
 
-function MoveRow({ move: m, food }: { move: FoodMove; food: Food | undefined }) {
-  const { data, act } = useJunta();
-  return (
-    <li className={m.quantity < 0 ? "minus" : ""}>
-      <span className="move-qty">
-        {m.quantity > 0 ? "+" : "−"}
-        {amount(Math.abs(m.quantity), food?.unit ?? "")}
-      </span>
-      <span className="move-what">
-        <strong>{food?.name ?? "Alimento excluído"}</strong>
-        <small>
-          {m.kind === "adjust" ? "Correção · " : ""}
-          {m.note || "Entrada"} ·{" "}
-          {dateLabel(m.date, { day: "numeric", month: "short" }).replace(".", "")}
-          {m.by ? ` · ${m.by.split(" ")[0]}` : ""}
-        </small>
-      </span>
-      {data.admin && (
-        <Button
-          size="icon"
-          variant="ghost"
-          title="Desfazer"
-          onClick={() =>
-            void askConfirm(
-              `Desfazer esta ${m.kind === "adjust" ? "correção" : "entrada"} de ${food?.name ?? "alimento"}?`,
-              { confirmLabel: "Desfazer" },
-            ).then(
-              (ok) =>
-                ok &&
-                void act(
-                  () => deleteFoodMove({ data: { id: m.id } }),
-                  "Movimento desfeito.",
-                  (d) => ({ ...d, food_moves: d.food_moves.filter((x) => x.id !== m.id) }),
-                ),
-            )
-          }
-        >
-          <X />
-        </Button>
-      )}
-    </li>
-  );
-}
-
-/** A donation or purchase that arrived: several foods at once. */
-function EntryForm({ onClose }: { onClose: () => void }) {
-  const { data, act } = useJunta();
-  const [busy, setBusy] = useState(false);
-  const stock = foodStock(data);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const items = data.foods
-      .map((food) => ({ food_id: food.id, quantity: toNumber(f.get(`q-${food.id}`)) }))
-      .filter((i) => i.quantity > 0);
-    if (!items.length) {
-      toast.error("Indique a quantidade de pelo menos um alimento.");
-      return;
-    }
-    const note = String(f.get("note")).trim();
-    const date = String(f.get("date")) || localDate();
-    setBusy(true);
-    const ok = await act(
-      () => addFoodEntry({ data: { items, note, date } }),
-      `Entrada registrada: ${items.length} ${items.length === 1 ? "alimento" : "alimentos"} no estoque.`,
-      (d) => ({
-        ...d,
-        food_moves: [
-          ...items.map((i) => ({
-            ...i,
-            id: crypto.randomUUID(),
-            kind: "in" as const,
-            note,
-            date,
-            by: d.profile.name,
-            created_at: new Date().toISOString(),
-          })),
-          ...d.food_moves,
-        ],
-      }),
-    );
-    setBusy(false);
-    if (ok) onClose();
-  }
-  return (
-    <Modal
-      title="Registrar entrada"
-      description="O que chegou (doação, compra). Preencha só os alimentos que vieram."
-      open
-      onClose={onClose}
-    >
-      <form onSubmit={submit}>
-        <div className="form-grid">
-          <Field label="De onde veio">
-            <input name="note" maxLength={200} placeholder="Ex.: Recolha de domingo" />
-          </Field>
-          <Field label="Data">
-            <input name="date" type="date" defaultValue={localDate()} max={localDate()} />
-          </Field>
-        </div>
-        <div className="field">Quantidades</div>
-        <div className="type-pick entry-pick">
-          {data.foods.map((food) => (
-            <label key={food.id}>
-              <span>
-                {food.name}
-                <small>tem {number(Math.max(0, stock.get(food.id) ?? 0))}</small>
-              </span>
-              <input
-                name={`q-${food.id}`}
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                placeholder="0"
-              />
-              <small>{plural[food.unit] ?? food.unit}</small>
-            </label>
-          ))}
-        </div>
-        <Submit busy={busy} onCancel={onClose} label="Registrar" />
-      </form>
-    </Modal>
-  );
-}
-
-/** After counting what is really on the shelf. */
-function AdjustForm({ food, onClose }: { food: Food; onClose: () => void }) {
-  const { data, act } = useJunta();
-  const [busy, setBusy] = useState(false);
-  const current = foodStock(data).get(food.id) ?? 0;
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const counted = toNumber(f.get("counted"));
-    const note = String(f.get("note")).trim();
-    const diff = round(counted - current);
-    if (!diff) {
-      onClose();
-      return;
-    }
-    setBusy(true);
-    const ok = await act(
-      () => adjustStock({ data: { food_id: food.id, counted, note } }),
-      "Estoque corrigido.",
+/** The quantity on the shelf, edited in place: saved on Enter, on leaving the field, or a
+ *  moment after the last tap on − / +. */
+function StockInput({ food, value }: { food: Food; value: number }) {
+  const { act } = useJunta();
+  const shown = Math.max(0, value);
+  const [text, setText] = useState(String(shown));
+  const [saving, setSaving] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => setText(String(shown)), [shown]);
+  useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
+  const parse = (t: string) => round(Math.max(0, Number(t.replace(",", ".")) || 0));
+  const save = async (t: string) => {
+    clearTimeout(timer.current ?? undefined);
+    const counted = parse(t);
+    setText(String(counted));
+    if (counted === shown) return;
+    const diff = round(counted - value);
+    setSaving(true);
+    await act(
+      () => adjustStock({ data: { food_id: food.id, counted, note: "" } }),
+      `${food.name}: ${amount(counted, food.unit)} em estoque.`,
       (d) => ({
         ...d,
         food_moves: [
@@ -1097,7 +887,7 @@ function AdjustForm({ food, onClose }: { food: Food; onClose: () => void }) {
             food_id: food.id,
             quantity: diff,
             kind: "adjust" as const,
-            note: note || "Contagem do estoque",
+            note: "",
             date: localDate(),
             by: d.profile.name,
             created_at: new Date().toISOString(),
@@ -1106,36 +896,47 @@ function AdjustForm({ food, onClose }: { food: Food; onClose: () => void }) {
         ],
       }),
     );
-    setBusy(false);
-    if (ok) onClose();
-  }
+    setSaving(false);
+  };
+  const step = (n: number) => {
+    const next = String(round(Math.max(0, parse(text) + n)));
+    setText(next);
+    clearTimeout(timer.current ?? undefined);
+    timer.current = setTimeout(() => void save(next), 700);
+  };
   return (
-    <Modal
-      title={`Corrigir estoque · ${food.name}`}
-      description={`O app conta ${amount(current, food.unit)}. Indique quanto há de fato na prateleira.`}
-      open
-      onClose={onClose}
-    >
-      <form onSubmit={submit}>
-        <div className="form-grid">
-          <Field label={`Quantidade contada (${food.unit})`}>
-            <input
-              name="counted"
-              type="number"
-              min="0"
-              step="any"
-              inputMode="decimal"
-              required
-              defaultValue={Math.max(0, current)}
-            />
-          </Field>
-          <Field label="Motivo (opcional)">
-            <input name="note" maxLength={200} placeholder="Ex.: Fora da validade" />
-          </Field>
-        </div>
-        <Submit busy={busy} onCancel={onClose} label="Corrigir" />
-      </form>
-    </Modal>
+    <span className={`stock-edit ${shown <= 0 ? "out" : ""} ${saving ? "saving" : ""}`}>
+      <small>Em estoque</small>
+      <span className="stock-field">
+        <button
+          type="button"
+          aria-label={`Menos ${food.name}`}
+          disabled={parse(text) <= 0}
+          onClick={() => step(-1)}
+        >
+          <Minus size={13} />
+        </button>
+        <input
+          value={text}
+          inputMode="decimal"
+          aria-label={`${food.name} em estoque (${food.unit})`}
+          onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, ""))}
+          onFocus={(e) => e.target.select()}
+          onBlur={() => void save(text)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setText(String(shown));
+              clearTimeout(timer.current ?? undefined);
+            }
+          }}
+        />
+        <button type="button" aria-label={`Mais ${food.name}`} onClick={() => step(1)}>
+          <Plus size={13} />
+        </button>
+      </span>
+      <em>{plural[food.unit] && parse(text) !== 1 ? plural[food.unit] : food.unit}</em>
+    </span>
   );
 }
 
