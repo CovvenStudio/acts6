@@ -199,6 +199,8 @@ export type PageName = "inicio" | "escalas" | "manutencoes" | "membros" | "culto
 export interface Family {
   id: string;
   name: string;
+  /** Who lives in the house, one name per entry ("Maria (mãe)"). */
+  members: string[];
   address: string;
   phone: string;
   notes: string;
@@ -245,18 +247,6 @@ export function weekLabel(start: string) {
 }
 
 // ---- Assistências ----
-/** A family the Junta helps, and the basket type it receives. */
-export interface AidFamily {
-  id: string;
-  name: string;
-  address: string;
-  phone: string;
-  people: number | null;
-  basket_type_id: string | null;
-  notes: string;
-  active: boolean;
-  created_at: string;
-}
 /** A food we ask for as a donation: "Arroz", in "kg". */
 export interface Food {
   id: string;
@@ -276,44 +266,53 @@ export interface BasketType {
   items: BasketItem[];
   created_at: string;
 }
-/** The basket of one family in one month: how much of each food is already in it. */
+/** One basket for a family: its type, the month it is for, and how much of each food is in it. */
 export interface Basket {
   id: string;
   family_id: string;
+  type_id: string | null;
   month: string;
   filled: Record<string, number>;
   delivered_at: string | null;
+  created_at: string;
   updated_at: string;
+}
+/** Stock movement of one food: "in" = received (donation, purchase); "adjust" = a count correction. */
+export interface FoodMove {
+  id: string;
+  food_id: string;
+  /** Positive adds to the stock, negative takes from it. */
+  quantity: number;
+  kind: "in" | "adjust";
+  note: string;
+  date: string;
+  by: string;
+  created_at: string;
 }
 export const foodUnits = ["kg", "g", "L", "un", "pacote", "lata", "caixa"] as const;
 
-/** Basket of a family in a month, empty when nobody filled it yet. */
-export function basketOf(baskets: Basket[], familyId: string, month: string): Basket {
-  return (
-    baskets.find((b) => b.family_id === familyId && b.month === month) ?? {
-      id: `${familyId}:${month}`,
-      family_id: familyId,
-      month,
-      filled: {},
-      delivered_at: null,
-      updated_at: "",
-    }
-  );
+/**
+ * What is on the shelf now, per food: everything received minus everything already put in
+ * a basket (a basket takes food from the stock as it is filled).
+ */
+export function foodStock(data: Pick<JuntaData, "food_moves" | "baskets">) {
+  const stock = new Map<string, number>();
+  const add = (id: string, n: number) => stock.set(id, round((stock.get(id) ?? 0) + n));
+  for (const m of data.food_moves) add(m.food_id, m.quantity);
+  for (const b of data.baskets) for (const [id, n] of Object.entries(b.filled)) add(id, -n);
+  return stock;
 }
-/** Units still missing per food, over all active families' baskets of the month. */
-export function missingFood(
-  data: Pick<JuntaData, "aid_families" | "basket_types" | "baskets">,
-  month: string,
-) {
+const round = (n: number) => Math.round(n * 1000) / 1000;
+/** Units still missing per food, over the month's baskets not yet delivered. */
+export function missingFood(data: Pick<JuntaData, "basket_types" | "baskets">, month: string) {
   const missing = new Map<string, number>();
-  for (const f of data.aid_families) {
-    if (!f.active || !f.basket_type_id) continue;
-    const type = data.basket_types.find((t) => t.id === f.basket_type_id);
-    const basket = basketOf(data.baskets, f.id, month);
-    if (!type || basket.delivered_at) continue;
+  for (const b of data.baskets) {
+    if (b.month !== month || b.delivered_at) continue;
+    const type = data.basket_types.find((t) => t.id === b.type_id);
+    if (!type) continue;
     for (const item of type.items) {
-      const gap = Math.max(0, item.quantity - (basket.filled[item.food_id] ?? 0));
-      if (gap) missing.set(item.food_id, (missing.get(item.food_id) ?? 0) + gap);
+      const gap = Math.max(0, item.quantity - (b.filled[item.food_id] ?? 0));
+      if (gap) missing.set(item.food_id, round((missing.get(item.food_id) ?? 0) + gap));
     }
   }
   return missing;
@@ -577,10 +576,10 @@ export interface JuntaData {
   swaps: SwapRequest[];
   families: Family[];
   visits: Visit[];
-  aid_families: AidFamily[];
   foods: Food[];
   basket_types: BasketType[];
   baskets: Basket[];
+  food_moves: FoodMove[];
   ministries: Ministry[];
   volunteers: Volunteer[];
   rosters: Roster[];

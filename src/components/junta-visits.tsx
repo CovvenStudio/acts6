@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   CalendarCheck,
   CheckCircle2,
@@ -11,7 +11,7 @@ import {
   Undo2,
   MoreHorizontal,
 } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -45,8 +45,6 @@ import {
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
 
-type Tab = "visits" | "families";
-
 /** Who may schedule a visit or mark it done: an admin or one of its diáconos. */
 function canHandleVisit(data: JuntaData, v: Visit) {
   const me = findMe(data);
@@ -62,9 +60,19 @@ function visitWhen(v: Visit) {
 
 export function Visits() {
   const { data } = useJunta();
-  const [tab, setTab] = useState<Tab>("visits");
-  const [familyForm, setFamilyForm] = useState<Family | "new" | null>(null);
+  const navigate = useNavigate();
   const [visitForm, setVisitForm] = useState<Visit | { family_id: string } | "new" | null>(null);
+  // From Famílias: /visitacao?familia=<id> opens the plan form on that family.
+  const linked = useRouterState({
+    select: (s) => (s.location.search as Record<string, unknown>)["familia"],
+  });
+  useEffect(() => {
+    if (typeof linked === "string" && data.admin && data.families.some((f) => f.id === linked)) {
+      setVisitForm({ family_id: linked });
+      void navigate({ href: window.location.pathname, replace: true, resetScroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked]);
 
   return (
     <>
@@ -75,60 +83,16 @@ export function Visits() {
         </div>
         {data.admin && (
           <div className="heading-actions">
-            {tab === "families" ? (
-              <Button onClick={() => setFamilyForm("new")}>
-                <Plus />
-                Nova família
-              </Button>
-            ) : (
-              <Button onClick={() => setVisitForm("new")} disabled={!data.families.length}>
-                <Plus />
-                Planejar visita
-              </Button>
-            )}
+            <Button onClick={() => setVisitForm("new")} disabled={!data.families.length}>
+              <Plus />
+              Planejar visita
+            </Button>
           </div>
         )}
       </div>
 
-      <div className="filter-bar">
-        <div className="segmented">
-          {(
-            [
-              ["visits", `Visitas`],
-              ["families", `Famílias (${data.families.length})`],
-            ] as const
-          ).map(([id, label]) => (
-            <Button
-              key={id}
-              variant="ghost"
-              size="sm"
-              className={tab === id ? "selected" : ""}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-      </div>
+      <VisitList onEdit={setVisitForm} />
 
-      {tab === "visits" ? (
-        <VisitList onEdit={setVisitForm} onNewFamily={() => setTab("families")} />
-      ) : (
-        <FamilyList
-          onEdit={setFamilyForm}
-          onPlan={(family_id) => {
-            setTab("visits");
-            setVisitForm({ family_id });
-          }}
-        />
-      )}
-
-      {familyForm && (
-        <FamilyForm
-          family={familyForm === "new" ? null : familyForm}
-          onClose={() => setFamilyForm(null)}
-        />
-      )}
       {visitForm && (
         <VisitForm
           visit={visitForm === "new" || !("id" in visitForm) ? null : visitForm}
@@ -140,27 +104,18 @@ export function Visits() {
   );
 }
 
-function VisitList({
-  onEdit,
-  onNewFamily,
-}: {
-  onEdit: (v: Visit) => void;
-  onNewFamily: () => void;
-}) {
+function VisitList({ onEdit }: { onEdit: (v: Visit) => void }) {
   const { data } = useJunta();
   const [scheduling, setScheduling] = useState<Visit | null>(null);
   if (!data.families.length)
     return (
       <Empty title="Nenhuma família cadastrada">
-        Cadastre as famílias que a Junta quer visitar e depois planeje as visitas.
-        {data.admin && (
-          <>
-            <br />
-            <Button className="mt-4" variant="outline" onClick={onNewFamily}>
-              Ir para Famílias
-            </Button>
-          </>
-        )}
+        As famílias ficam na página Famílias, a mesma das Assistências. Cadastre-as lá e depois
+        planeje as visitas aqui.
+        <br />
+        <Button className="mt-4" variant="outline" asChild>
+          <Link to={data.demo ? "/demo/familias" : "/familias"}>Ir para Famílias</Link>
+        </Button>
       </Empty>
     );
   const byWeek = (a: Visit, b: Visit) =>
@@ -336,196 +291,6 @@ function VisitRow({
         )}
       </span>
     </div>
-  );
-}
-
-function FamilyList({
-  onEdit,
-  onPlan,
-}: {
-  onEdit: (f: Family) => void;
-  onPlan: (familyId: string) => void;
-}) {
-  const { data, act } = useJunta();
-  if (!data.families.length)
-    return (
-      <Empty title="Nenhuma família cadastrada">
-        {data.admin
-          ? "Use “Nova família” para cadastrar nome, morada e telefone."
-          : "O administrador ainda não cadastrou famílias."}
-      </Empty>
-    );
-  return (
-    <div className="mem-list">
-      <div className="family-row mem-head">
-        <span>Família</span>
-        <span>Morada</span>
-        <span>Telefone</span>
-        <span>Última visita</span>
-        <span />
-      </div>
-      {data.families.map((f) => {
-        const visits = data.visits.filter((v) => v.family_id === f.id);
-        const last = visits
-          .filter((v) => v.status === "done" && v.date)
-          .map((v) => v.date!)
-          .sort()
-          .at(-1);
-        const open = visits.find((v) => v.status !== "done");
-        return (
-          <div className="family-row" key={f.id}>
-            <span className="visit-family">
-              <strong>{f.name}</strong>
-              {f.notes && <small>{f.notes}</small>}
-            </span>
-            <span className="family-cell">
-              {f.address ? (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.address)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MapPin size={14} />
-                  {f.address}
-                </a>
-              ) : (
-                "—"
-              )}
-            </span>
-            <span className="family-cell tabular-nums">
-              {f.phone ? (
-                <a href={`tel:${f.phone.replace(/\s/g, "")}`}>
-                  <Phone size={14} />
-                  {f.phone}
-                </a>
-              ) : (
-                "—"
-              )}
-            </span>
-            <span className="family-cell">
-              {open ? (
-                <span className={`visit-status ${open.status}`}>
-                  {visitStatusLabel[open.status]}
-                </span>
-              ) : last ? (
-                dateLabel(last, { day: "numeric", month: "short", year: "numeric" }).replaceAll(
-                  ".",
-                  "",
-                )
-              ) : (
-                "Nunca"
-              )}
-            </span>
-            <span className="visit-actions">
-              {data.admin && !open && (
-                <Button size="sm" variant="outline" onClick={() => onPlan(f.id)}>
-                  Planejar visita
-                </Button>
-              )}
-              {data.admin && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="icon" variant="ghost" title="Mais opções">
-                      <MoreHorizontal />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => onEdit(f)}>
-                      <Pencil />
-                      Editar família
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onSelect={() =>
-                        void askConfirm(
-                          `Excluir a ${f.name}?${visits.length ? ` As ${visits.length} visita(s) dela também serão excluídas.` : ""}`,
-                        ).then(
-                          (ok) =>
-                            ok &&
-                            void act(
-                              () => deleteFamily({ data: { id: f.id } }),
-                              "Família excluída.",
-                              (d) => ({
-                                ...d,
-                                families: d.families.filter((x) => x.id !== f.id),
-                                visits: d.visits.filter((x) => x.family_id !== f.id),
-                              }),
-                            ),
-                        )
-                      }
-                    >
-                      <Trash2 />
-                      Excluir família
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function FamilyForm({ family, onClose }: { family: Family | null; onClose: () => void }) {
-  const { act } = useJunta();
-  const [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const values = {
-      name: String(f.get("name")).trim(),
-      address: String(f.get("address")).trim(),
-      phone: String(f.get("phone")),
-      notes: String(f.get("notes")).trim(),
-    };
-    setBusy(true);
-    const ok = await act(
-      () => saveFamily({ data: { ...values, ...(family ? { id: family.id } : {}) } }),
-      "Família salva.",
-      (d) => ({
-        ...d,
-        families: family
-          ? d.families.map((x) => (x.id === family.id ? { ...x, ...values } : x))
-          : [
-              ...d.families,
-              { ...values, id: crypto.randomUUID(), created_at: new Date().toISOString() },
-            ],
-      }),
-    );
-    setBusy(false);
-    if (ok) onClose();
-  }
-  return (
-    <Modal title={family ? "Editar família" : "Nova família"} open onClose={onClose}>
-      <form onSubmit={submit}>
-        <Field label="Família">
-          <input
-            name="name"
-            required
-            minLength={2}
-            defaultValue={family?.name}
-            placeholder="Ex.: Família Carvalho"
-          />
-        </Field>
-        <Field label="Morada">
-          <input
-            name="address"
-            defaultValue={family?.address}
-            placeholder="Rua, número, andar, localidade"
-          />
-        </Field>
-        <Field label="Telefone">
-          <PhoneInput name="phone" defaultValue={family?.phone} />
-        </Field>
-        <Field label="Observações (opcional)">
-          <textarea name="notes" maxLength={500} rows={3} defaultValue={family?.notes} />
-        </Field>
-        <Submit busy={busy} onCancel={onClose} />
-      </form>
-    </Modal>
   );
 }
 

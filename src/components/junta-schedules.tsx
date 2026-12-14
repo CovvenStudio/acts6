@@ -1987,7 +1987,7 @@ export function PublicSchedule({
     swaps: [],
     families: [],
     visits: [],
-    aid_families: [],
+    food_moves: [],
     foods: [],
     basket_types: [],
     baskets: [],

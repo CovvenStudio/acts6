@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Home,
+  Contact,
   CalendarDays,
   Wrench,
   Users,
@@ -43,6 +44,14 @@ const nav = [
     to: "/manutencoes",
     demo: "/demo/manutencoes",
     group: "Serviço",
+    tone: "amber",
+  },
+  {
+    label: "Famílias",
+    icon: Contact,
+    to: "/familias",
+    demo: "/demo/familias",
+    group: "Cuidado",
     tone: "amber",
   },
   {

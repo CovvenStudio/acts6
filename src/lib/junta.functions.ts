@@ -145,14 +145,14 @@ export const getJunta = createServerFn({ method: "GET" })
       db.notifications.find({ user_id: user._id }).sort({ created_at: -1 }).limit(50).toArray(),
       db.swaps.find().sort({ created_at: -1 }).toArray(),
     ]);
-    const [families, visits, aidFamilies, foods, basketTypes, baskets] = await Promise.all([
+    const [families, visits, foods, basketTypes, baskets, foodMoves] = await Promise.all([
       db.families.find().sort({ name: 1 }).toArray(),
       db.visits.find().sort({ week_start: 1 }).toArray(),
-      db.aidFamilies.find().sort({ name: 1 }).toArray(),
       db.foods.find().sort({ name: 1 }).toArray(),
       db.basketTypes.find().sort({ name: 1 }).toArray(),
-      // Baskets of the last months only.
-      db.baskets.find({ month: { $gte: monthsAgo(3) } }).toArray(),
+      // Every basket and stock movement: the stock is what came in minus what went into baskets.
+      db.baskets.find().sort({ month: -1, created_at: 1 }).toArray(),
+      db.foodMoves.find().sort({ created_at: -1 }).toArray(),
     ]);
     const [ministries, volunteers, rosters, rosterViews] = await Promise.all([
       db.ministries.find().sort({ name: 1 }).toArray(),
@@ -206,12 +206,16 @@ export const getJunta = createServerFn({ method: "GET" })
         url: n.url ?? guessNotificationUrl(n, maintenance),
       })),
       swaps: all(swaps),
-      families: all(families),
+      families: all(families).map((f) => ({ ...f, members: f.members ?? [] })),
       visits: all(visits),
-      aid_families: all(aidFamilies),
       foods: all(foods),
       basket_types: all(basketTypes),
-      baskets: all(baskets),
+      baskets: all(baskets).map((b) => ({
+        ...b,
+        type_id: b.type_id ?? null,
+        created_at: b.created_at ?? b.updated_at,
+      })),
+      food_moves: all(foodMoves),
       ministries: all(ministries).map((m) => ({ ...m, roles: m.roles ?? [] })),
       volunteers: all(volunteers),
       rosters: all(rosters),
@@ -1180,10 +1184,11 @@ export const resolveSwap = createServerFn({ method: "POST" })
     return true;
   });
 
-// ---- Visitação ----
+// ---- Famílias (shared by Visitação and Assistências) ----
 const familySchema = z.object({
   id: uuid.optional(),
   name: z.string().trim().min(2),
+  members: z.array(z.string().trim().min(1).max(80)).max(30),
   address: z.string().trim(),
   phone: z.string(),
   notes: z.string().max(500),
@@ -1199,13 +1204,14 @@ export const saveFamily = createServerFn({ method: "POST" })
     return true;
   });
 
-/** Deletes a family and the visits planned for it. */
+/** Deletes a family with its visits and baskets (their food goes back to the stock). */
 export const deleteFamily = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ id: uuid }))
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     await context.db.visits.deleteMany({ family_id: data.id });
+    await context.db.baskets.deleteMany({ family_id: data.id });
     await context.db.families.deleteOne({ _id: data.id });
     return true;
   });
@@ -1328,38 +1334,6 @@ function monthsAgo(n: number) {
 }
 const month = z.string().regex(/^\d{4}-\d{2}$/);
 
-export const saveAidFamily = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .validator(
-    z.object({
-      id: uuid.optional(),
-      name: z.string().trim().min(2),
-      address: z.string().trim(),
-      phone: z.string(),
-      people: z.number().int().min(1).max(30).nullable(),
-      basket_type_id: uuid.nullable(),
-      notes: z.string().max(500),
-      active: z.boolean(),
-    }),
-  )
-  .handler(async ({ data, context }) => {
-    assertAdmin(context);
-    const { id, ...values } = data;
-    if (id) await context.db.aidFamilies.updateOne({ _id: id }, { $set: values });
-    else await context.db.aidFamilies.insertOne({ _id: newId(), ...values, created_at: nowIso() });
-    return true;
-  });
-
-export const deleteAidFamily = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .validator(z.object({ id: uuid }))
-  .handler(async ({ data, context }) => {
-    assertAdmin(context);
-    await context.db.baskets.deleteMany({ family_id: data.id });
-    await context.db.aidFamilies.deleteOne({ _id: data.id });
-    return true;
-  });
-
 export const saveFood = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(
@@ -1384,6 +1358,8 @@ export const deleteFood = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     await context.db.basketTypes.updateMany({}, { $pull: { items: { food_id: data.id } } });
+    await context.db.baskets.updateMany({}, { $unset: { [`filled.${data.id}`]: "" } });
+    await context.db.foodMoves.deleteMany({ food_id: data.id });
     await context.db.foods.deleteOne({ _id: data.id });
     return true;
   });
@@ -1408,76 +1384,228 @@ export const saveBasketType = createServerFn({ method: "POST" })
     return true;
   });
 
-/** Deletes a basket type; families that received it are left without a type. */
+/** Deletes a basket type; baskets of that type are left without one. */
 export const deleteBasketType = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ id: uuid }))
   .handler(async ({ data, context }) => {
     assertAdmin(context);
-    await context.db.aidFamilies.updateMany(
-      { basket_type_id: data.id },
-      { $set: { basket_type_id: null } },
-    );
+    await context.db.baskets.updateMany({ type_id: data.id }, { $set: { type_id: null } });
     await context.db.basketTypes.deleteOne({ _id: data.id });
     return true;
   });
 
-/** Any member may record how much of a food is already in a family's basket. */
+/** What is on the shelf for a food: received minus what is in baskets (one basket left out). */
+async function stockOf(db: Collections, foodId: string, exceptBasket?: string) {
+  const [moves, baskets] = await Promise.all([
+    db.foodMoves.find({ food_id: foodId }, { projection: { quantity: 1 } }).toArray(),
+    db.baskets
+      .find(
+        {
+          [`filled.${foodId}`]: { $gt: 0 },
+          ...(exceptBasket ? { _id: { $ne: exceptBasket } } : {}),
+        },
+        { projection: { filled: 1 } },
+      )
+      .toArray(),
+  ]);
+  const total =
+    moves.reduce((n, m) => n + m.quantity, 0) -
+    baskets.reduce((n, b) => n + (b.filled[foodId] ?? 0), 0);
+  return Math.round(total * 1000) / 1000;
+}
+const amountText = (n: number, unit: string) =>
+  `${n.toLocaleString("pt-PT", { maximumFractionDigits: 2 })} ${unit}`;
+
+/** Creates or changes a basket: which family, which type, for which month. */
+export const saveBasket = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid.optional(), family_id: uuid, type_id: uuid, month }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    if (!(await db.families.findOne({ _id: data.family_id })))
+      throw new Error("Família não encontrada.");
+    const type = await db.basketTypes.findOne({ _id: data.type_id });
+    if (!type) throw new Error("Tipo de cabaz não encontrado.");
+    const { id, ...values } = data;
+    if (id) {
+      const before = await db.baskets.findOne({ _id: id });
+      if (!before) throw new Error("Cabaz não encontrado.");
+      // Food that the new type does not take goes back to the stock.
+      const keep = new Set(type.items.map((i) => i.food_id));
+      const filled = Object.fromEntries(
+        Object.entries(before.filled).filter(([food]) => keep.has(food)),
+      );
+      await db.baskets.updateOne(
+        { _id: id },
+        { $set: { ...values, filled, updated_at: nowIso() } },
+      );
+      return id;
+    }
+    const _id = newId();
+    await db.baskets.insertOne({
+      _id,
+      ...values,
+      filled: {},
+      delivered_at: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    });
+    return _id;
+  });
+
+/** Deletes a basket; whatever was in it goes back to the stock. */
+export const deleteBasket = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    await context.db.baskets.deleteOne({ _id: data.id });
+    return true;
+  });
+
+async function basketAndType(db: Collections, id: string) {
+  const basket = await db.baskets.findOne({ _id: id });
+  if (!basket) throw new Error("Cabaz não encontrado.");
+  if (basket.delivered_at) throw new Error("Este cabaz já foi entregue.");
+  const type = basket.type_id ? await db.basketTypes.findOne({ _id: basket.type_id }) : null;
+  if (!type) throw new Error("Escolha o tipo deste cabaz primeiro.");
+  return { basket, type };
+}
+
+/** Any member may put food in a basket (taken from the stock) or take it out (back to it). */
 export const setBasketItem = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .validator(
-    z.object({ family_id: uuid, month, food_id: uuid, quantity: z.number().min(0).max(1000) }),
-  )
+  .validator(z.object({ id: uuid, food_id: uuid, quantity: z.number().min(0).max(1000) }))
   .handler(async ({ data, context }) => {
-    const family = await context.db.aidFamilies.findOne({ _id: data.family_id });
-    if (!family) throw new Error("Família não encontrada.");
-    await context.db.baskets.updateOne(
-      { family_id: data.family_id, month: data.month },
-      {
-        $set: { [`filled.${data.food_id}`]: data.quantity, updated_at: nowIso() },
-        $setOnInsert: { _id: newId(), delivered_at: null },
-      },
-      { upsert: true },
+    const { db } = context;
+    const { basket, type } = await basketAndType(db, data.id);
+    const item = type.items.find((i) => i.food_id === data.food_id);
+    if (!item) throw new Error("Este alimento não faz parte do cabaz.");
+    const quantity = Math.min(item.quantity, data.quantity);
+    // Taking food out is always fine; putting more in needs it on the shelf.
+    const available =
+      quantity <= (basket.filled[data.food_id] ?? 0)
+        ? Infinity
+        : await stockOf(db, data.food_id, data.id);
+    if (quantity > available) {
+      const food = await db.foods.findOne({ _id: data.food_id });
+      throw new Error(
+        available > 0
+          ? `Só há ${amountText(available, food?.unit ?? "")} de ${food?.name ?? "este alimento"} em estoque.`
+          : `${food?.name ?? "Este alimento"} está sem estoque.`,
+      );
+    }
+    await db.baskets.updateOne(
+      { _id: data.id },
+      { $set: { [`filled.${data.food_id}`]: quantity, updated_at: nowIso() } },
     );
     return true;
   });
 
-/** Fills a whole basket at once, or empties it. */
+/** Fills a basket with what the stock has (as much as there is of each food), or empties it. */
 export const fillBasket = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .validator(z.object({ family_id: uuid, month, full: z.boolean() }))
+  .validator(z.object({ id: uuid, full: z.boolean() }))
   .handler(async ({ data, context }) => {
-    const family = await context.db.aidFamilies.findOne({ _id: data.family_id });
-    if (!family) throw new Error("Família não encontrada.");
-    const type = family.basket_type_id
-      ? await context.db.basketTypes.findOne({ _id: family.basket_type_id })
-      : null;
-    const filled = data.full
-      ? Object.fromEntries((type?.items ?? []).map((i) => [i.food_id, i.quantity]))
-      : {};
-    await context.db.baskets.updateOne(
-      { family_id: data.family_id, month: data.month },
-      {
-        $set: { filled, updated_at: nowIso() },
-        $setOnInsert: { _id: newId(), delivered_at: null },
-      },
-      { upsert: true },
-    );
-    return true;
+    const { db } = context;
+    const { type } = await basketAndType(db, data.id);
+    const filled: Record<string, number> = {};
+    if (data.full)
+      for (const item of type.items) {
+        const n = Math.min(item.quantity, Math.max(0, await stockOf(db, item.food_id, data.id)));
+        if (n > 0) filled[item.food_id] = n;
+      }
+    await db.baskets.updateOne({ _id: data.id }, { $set: { filled, updated_at: nowIso() } });
+    const short = type.items.filter((i) => (filled[i.food_id] ?? 0) < i.quantity).length;
+    return { short };
   });
 
 export const setBasketDelivered = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .validator(z.object({ family_id: uuid, month, delivered: z.boolean() }))
+  .validator(z.object({ id: uuid, delivered: z.boolean() }))
   .handler(async ({ data, context }) => {
     await context.db.baskets.updateOne(
-      { family_id: data.family_id, month: data.month },
-      {
-        $set: { delivered_at: data.delivered ? nowIso() : null, updated_at: nowIso() },
-        $setOnInsert: { _id: newId(), filled: {} },
-      },
-      { upsert: true },
+      { _id: data.id },
+      { $set: { delivered_at: data.delivered ? nowIso() : null, updated_at: nowIso() } },
     );
+    return true;
+  });
+
+// ---- Estoque de alimentos ----
+/** Records food that came in (a donation, a purchase): one or more foods at once. */
+export const addFoodEntry = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      items: z
+        .array(z.object({ food_id: uuid, quantity: z.number().positive().max(100000) }))
+        .min(1, "Indique a quantidade de pelo menos um alimento."),
+      note: z.string().trim().max(200),
+      date: day,
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { db, user } = context;
+    const known = await db.foods.countDocuments({ _id: { $in: data.items.map((i) => i.food_id) } });
+    if (known !== new Set(data.items.map((i) => i.food_id)).size)
+      throw new Error("Alimento não encontrado.");
+    await db.foodMoves.insertMany(
+      data.items.map((i) => ({
+        _id: newId(),
+        food_id: i.food_id,
+        quantity: i.quantity,
+        kind: "in" as const,
+        note: data.note,
+        date: data.date,
+        by: user.name,
+        created_at: nowIso(),
+      })),
+    );
+    return true;
+  });
+
+/** After counting the shelf: sets the stock of a food to what was counted. */
+export const adjustStock = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    z.object({
+      food_id: uuid,
+      counted: z.number().min(0).max(100000),
+      note: z.string().trim().max(200),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db, user } = context;
+    const diff = Math.round((data.counted - (await stockOf(db, data.food_id))) * 1000) / 1000;
+    if (!diff) return true;
+    await db.foodMoves.insertOne({
+      _id: newId(),
+      food_id: data.food_id,
+      quantity: diff,
+      kind: "adjust",
+      note: data.note || "Contagem do estoque",
+      date: nowIso().slice(0, 10),
+      by: user.name,
+      created_at: nowIso(),
+    });
+    return true;
+  });
+
+/** Undoes a stock movement (e.g. an entry typed wrong). */
+export const deleteFoodMove = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const move = await db.foodMoves.findOne({ _id: data.id });
+    if (!move) return true;
+    if (move.quantity > 0 && (await stockOf(db, move.food_id)) - move.quantity < 0)
+      throw new Error("Esta entrada já foi usada nos cabazes: tire do cabaz antes de excluí-la.");
+    await db.foodMoves.deleteOne({ _id: data.id });
     return true;
   });
 

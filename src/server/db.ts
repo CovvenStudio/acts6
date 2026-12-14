@@ -13,8 +13,8 @@ import type {
   SwapRequest,
   Family,
   Visit,
-  AidFamily,
   Food,
+  FoodMove,
   BasketType,
   Basket,
   Ministry,
@@ -97,7 +97,13 @@ async function ensureIndexes(db: Db) {
     db.collection("unavailability").createIndex({ user_id: 1, date: 1 }, { unique: true }),
     db.collection("notifications").createIndex({ user_id: 1, created_at: -1 }),
     db.collection("visits").createIndex({ week_start: 1 }),
-    db.collection("baskets").createIndex({ family_id: 1, month: 1 }, { unique: true }),
+    // A family may get more than one basket a month: the old one-per-month index goes away.
+    db
+      .collection("baskets")
+      .dropIndex("family_id_1_month_1")
+      .catch(() => undefined),
+    db.collection("baskets").createIndex({ month: 1 }),
+    db.collection("food_moves").createIndex({ food_id: 1 }),
     db.collection("rosters").createIndex({ ministry_id: 1, date: 1 }, { unique: true }),
     db.collection("push_subscriptions").createIndex({ user_id: 1 }),
     // Old reminder marks clean themselves up after 30 days.
@@ -123,10 +129,10 @@ export async function collections() {
     swaps: c<Stored<SwapRequest>>("swap_requests"),
     families: c<Stored<Family>>("families"),
     visits: c<Stored<Visit>>("visits"),
-    aidFamilies: c<Stored<AidFamily>>("aid_families"),
     foods: c<Stored<Food>>("foods"),
     basketTypes: c<Stored<BasketType>>("basket_types"),
     baskets: c<Stored<Basket>>("baskets"),
+    foodMoves: c<Stored<FoodMove>>("food_moves"),
     ministries: c<Stored<Ministry>>("ministries"),
     volunteers: c<Stored<Volunteer>>("volunteers"),
     rosters: c<Stored<Roster>>("rosters"),
