@@ -817,8 +817,15 @@ export interface Meeting {
   /** Online: the meeting link. */
   link: string;
   notes: string;
+  /** Secret part of the event's public link, made the first time someone shares it. */
+  share_token?: string;
   created_at: string;
 }
+/** What the public link of an event shows: no list of who comes. */
+export type PublicMeeting = Pick<
+  Meeting,
+  "title" | "date" | "time" | "end_time" | "mode" | "place" | "address" | "link" | "notes"
+>;
 export function monthMeetings(meetings: Meeting[], month: string) {
   return meetings
     .filter((m) => m.date.startsWith(month))

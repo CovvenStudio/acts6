@@ -35,6 +35,7 @@ import { Route as DemoPerfilRouteImport } from './routes/demo/perfil'
 import { Route as DemoVisitacaoRouteImport } from './routes/demo/visitacao'
 import { Route as DoarTokenRouteImport } from './routes/doar.$token'
 import { Route as EscalaTokenRouteImport } from './routes/escala.$token'
+import { Route as EventoTokenRouteImport } from './routes/evento.$token'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiCronLembretesRouteImport } from './routes/api/cron/lembretes'
@@ -168,6 +169,11 @@ const EscalaTokenRoute = EscalaTokenRouteImport.update({
   path: '/escala/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventoTokenRoute = EventoTokenRouteImport.update({
+  id: '/evento/$token',
+  path: '/evento/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
   id: '/api/auth/callback',
   path: '/api/auth/callback',
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/demo/visitacao': typeof DemoVisitacaoRoute
   '/doar/$token': typeof DoarTokenRoute
   '/escala/$token': typeof EscalaTokenRoute
+  '/evento/$token': typeof EventoTokenRoute
   '/demo/': typeof DemoIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   '/demo/visitacao': typeof DemoVisitacaoRoute
   '/doar/$token': typeof DoarTokenRoute
   '/escala/$token': typeof EscalaTokenRoute
+  '/evento/$token': typeof EventoTokenRoute
   '/demo': typeof DemoIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
@@ -270,6 +278,7 @@ export interface FileRoutesById {
   '/demo/visitacao': typeof DemoVisitacaoRoute
   '/doar/$token': typeof DoarTokenRoute
   '/escala/$token': typeof EscalaTokenRoute
+  '/evento/$token': typeof EventoTokenRoute
   '/demo/': typeof DemoIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
@@ -302,6 +311,7 @@ export interface FileRouteTypes {
     | '/demo/visitacao'
     | '/doar/$token'
     | '/escala/$token'
+    | '/evento/$token'
     | '/demo/'
     | '/api/auth/callback'
     | '/api/auth/google'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/demo/visitacao'
     | '/doar/$token'
     | '/escala/$token'
+    | '/evento/$token'
     | '/demo'
     | '/api/auth/callback'
     | '/api/auth/google'
@@ -362,6 +373,7 @@ export interface FileRouteTypes {
     | '/demo/visitacao'
     | '/doar/$token'
     | '/escala/$token'
+    | '/evento/$token'
     | '/demo/'
     | '/api/auth/callback'
     | '/api/auth/google'
@@ -375,6 +387,7 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   DoarTokenRoute: typeof DoarTokenRoute
   EscalaTokenRoute: typeof EscalaTokenRoute
+  EventoTokenRoute: typeof EventoTokenRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiCronLembretesRoute: typeof ApiCronLembretesRoute
@@ -564,6 +577,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EscalaTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/evento/$token': {
+      id: '/evento/$token'
+      path: '/evento/$token'
+      fullPath: '/evento/$token'
+      preLoaderRoute: typeof EventoTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/callback': {
       id: '/api/auth/callback'
       path: '/api/auth/callback'
@@ -652,6 +672,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   DoarTokenRoute: DoarTokenRoute,
   EscalaTokenRoute: EscalaTokenRoute,
+  EventoTokenRoute: EventoTokenRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiCronLembretesRoute: ApiCronLembretesRoute,

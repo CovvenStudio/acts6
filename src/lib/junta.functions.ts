@@ -9,6 +9,7 @@ import {
   type JuntaData,
   type Member,
   type PublicDonations,
+  type PublicMeeting,
   type PublicEscala,
   type PublicRoster,
 } from "./junta-types";
@@ -1481,6 +1482,39 @@ export const saveMeeting = createServerFn({ method: "POST" })
         url,
       );
     return true;
+  });
+
+/** The public link of an event (made on first use): anyone with it sees the details. */
+export const getMeetingLink = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    const meeting = await context.db.meetings.findOne({ _id: data.id });
+    if (!meeting) throw new Error("Evento não encontrado.");
+    if (meeting.share_token) return meeting.share_token;
+    const token = linkToken();
+    await context.db.meetings.updateOne({ _id: data.id }, { $set: { share_token: token } });
+    return token;
+  });
+
+/** An event behind a public link, without who comes. No sign-in needed. */
+export const getPublicMeeting = createServerFn({ method: "GET" })
+  .middleware([withDb])
+  .validator(z.object({ token: z.string().min(16).max(64) }))
+  .handler(async ({ data, context }): Promise<PublicMeeting | null> => {
+    const m = await context.db.meetings.findOne({ share_token: data.token });
+    if (!m) return null;
+    return {
+      title: m.title,
+      date: m.date,
+      time: m.time,
+      end_time: m.end_time,
+      mode: m.mode,
+      place: m.place,
+      address: m.address,
+      link: m.link,
+      notes: m.notes,
+    };
   });
 
 export const deleteMeeting = createServerFn({ method: "POST" })

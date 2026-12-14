@@ -108,6 +108,7 @@ async function ensureIndexes(db: Db) {
     db.collection("food_moves").createIndex({ food_id: 1 }),
     db.collection("rosters").createIndex({ ministry_id: 1, date: 1 }, { unique: true }),
     db.collection("push_subscriptions").createIndex({ user_id: 1 }),
+    db.collection("meetings").createIndex({ share_token: 1 }, { sparse: true }),
     // Old reminder marks clean themselves up after 30 days.
     db.collection("reminders").createIndex({ sent_at: 1 }, { expireAfterSeconds: 30 * 86_400 }),
   ]);

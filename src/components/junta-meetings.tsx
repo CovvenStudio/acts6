@@ -1,12 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { Copy, ExternalLink, MapPin, Pencil, Trash2, UsersRound, Video } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  MapPin,
+  Pencil,
+  Share2,
+  Trash2,
+  UsersRound,
+  Video,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { Avatar, Field, LevelTag, Modal, Submit } from "./junta-common";
 import { askConfirm } from "@/lib/confirm";
 import { showFormHint } from "@/lib/form-hint";
-import { deleteMeeting, saveMeeting } from "@/lib/junta.functions";
+import { deleteMeeting, getMeetingLink, saveMeeting } from "@/lib/junta.functions";
 import { dateLabel, findMe, localDate, meetingWhen, type Meeting } from "@/lib/junta-types";
 
 /** An evento avulso on the calendar: its title, the time and who comes. */
@@ -73,6 +82,32 @@ export function MeetingDetails({
   const { data, act } = useJunta();
   const m = data.meetings.find((x) => x.id === meeting.id) ?? meeting;
   const me = findMe(data);
+  const [sharing, setSharing] = useState(false);
+  /** The event's public link: on a phone the share sheet (WhatsApp…), elsewhere the clipboard. */
+  async function share() {
+    setSharing(true);
+    try {
+      const token = data.demo ? "demo" : await getMeetingLink({ data: { id: m.id } });
+      const url = `${window.location.origin}/evento/${token}`;
+      const text = `${m.title} — ${meetingWhen(m)}`;
+      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+        try {
+          await navigator.share({ title: m.title, text, url });
+        } catch {
+          /* closed */
+        }
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success("Link do evento copiado.", {
+          description: "Quem abrir vê o dia, o local ou o link, e pode pôr no calendário.",
+        });
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível criar o link.");
+    } finally {
+      setSharing(false);
+    }
+  }
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(m.link);
@@ -173,24 +208,35 @@ export function MeetingDetails({
           </>
         )}
       </dl>
-      {data.admin && (
-        <div className="dialog-submit">
-          <Button variant="ghost" className="text-destructive" onClick={() => void remove()}>
-            <Trash2 />
-            Excluir
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              onClose();
-              onEdit(m);
-            }}
-          >
-            <Pencil />
-            Editar
-          </Button>
-        </div>
-      )}
+      <div className="dialog-submit">
+        <Button
+          variant="outline"
+          className="mr-auto"
+          disabled={sharing}
+          onClick={() => void share()}
+        >
+          <Share2 />
+          Partilhar
+        </Button>
+        {data.admin && (
+          <>
+            <Button variant="ghost" className="text-destructive" onClick={() => void remove()}>
+              <Trash2 />
+              Excluir
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                onClose();
+                onEdit(m);
+              }}
+            >
+              <Pencil />
+              Editar
+            </Button>
+          </>
+        )}
+      </div>
     </Modal>
   );
 }
