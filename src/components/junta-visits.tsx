@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   BellRing,
+  BookOpen,
   CalendarCheck,
   CheckCircle2,
   HeartHandshake,
@@ -213,7 +214,7 @@ function VisitWeeks({
           return (
             <section key={w} className={`wk-row ${w === current ? "current" : ""}`}>
               <div className="wk-head">
-                <strong>Semana {all.indexOf(w) + 1}</strong>
+                <strong>Semana {weekNumber(w)}</strong>
                 <small>{rowLabel(w)}</small>
                 {w === current && <span className="wk-now">Esta semana</span>}
                 {data.admin && (
@@ -222,7 +223,7 @@ function VisitWeeks({
                     variant="ghost"
                     className="wk-add"
                     title="Planejar visita nesta semana"
-                    aria-label={`Planejar visita na semana ${all.indexOf(w) + 1}`}
+                    aria-label={`Planejar visita na semana ${weekNumber(w)}`}
                     onClick={() => onPlan(addDays(w, 1))}
                   >
                     <Plus />
@@ -335,6 +336,9 @@ function VisitChip({
             <span key={id} className={me?.id === id ? "me" : ""}>
               <Avatar name={m.name} variant={index} photo={m.photo_url} />
               {me?.id === id ? "Você" : m.name.trim().split(" ")[0]}
+              {v.devotional_id === id && (
+                <BookOpen size={12} className="devotional-mark" aria-label="leva o devocional" />
+              )}
             </span>
           );
         })}
@@ -414,15 +418,89 @@ function VisitChip({
   );
 }
 
+/** "Semana 51": the week's number, counted from the week of 1 January. */
+function weekNumber(sunday: string) {
+  // The week that holds 1 January is week 1 of the new year.
+  return yearWeeks(Number(addDays(sunday, 6).slice(0, 4))).indexOf(sunday) + 1;
+}
+/** The first day of the month `n` months after `date`'s. */
+function monthsAhead(date: string, n: number) {
+  const d = new Date(`${date.slice(0, 7)}-15T12:00:00`);
+  d.setMonth(d.getMonth() + n);
+  return `${localDate(d).slice(0, 7)}-01`;
+}
+
 /**
- * The next 12 weeks plus the visit's own week. A week is stored by its Monday and shown
- * Sunday to Saturday, as in the grid.
+ * Picks the week of a visit: every week from this one on, with its number and dates, two
+ * months at a time. The value is the week's Monday (how visits store it).
  */
-function weekOptions(current: string | null) {
-  const first = addDays(sundayOf(localDate()), 1);
-  const weeks = Array.from({ length: 12 }, (_, i) => addDays(first, i * 7));
-  if (current && !weeks.includes(current)) weeks.push(current);
-  return weeks.sort();
+function WeekPick({ defaultValue }: { defaultValue: string }) {
+  const { data } = useJunta();
+  const current = sundayOf(localDate());
+  const [value, setValue] = useState(defaultValue);
+  const [months, setMonths] = useState(() => {
+    // Enough months to show the chosen week.
+    let n = 2;
+    while (sundayOf(defaultValue) >= monthsAhead(current, n)) n += 2;
+    return n;
+  });
+  const end = monthsAhead(current, months);
+  const weeks: string[] = [];
+  for (let w = current; w < end; w = addDays(w, 7)) weeks.push(w);
+  const chosen = sundayOf(value);
+  if (chosen < current) weeks.unshift(chosen);
+  const count = (w: string) =>
+    data.visits.filter((v) => (v.date ? sundayOf(v.date) : sundayOf(v.week_start)) === w).length;
+
+  let lastMonth = "";
+  return (
+    <div className="week-pick">
+      <input type="hidden" name="week" value={value} />
+      <div className="week-pick-list" role="radiogroup" aria-label="Semana">
+        {weeks.map((w) => {
+          const month = w < current ? "" : addDays(w, 3).slice(0, 7);
+          const head =
+            month && month !== lastMonth
+              ? dateLabel(`${month}-15`, { month: "long", year: "numeric" })
+              : null;
+          if (month) lastMonth = month;
+          const n = count(w);
+          const monday = addDays(w, 1);
+          return (
+            <div key={w}>
+              {head && <div className="week-pick-month">{head}</div>}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={chosen === w}
+                className={`week-pick-item ${chosen === w ? "selected" : ""}`}
+                onClick={() => setValue(monday)}
+              >
+                <strong>Semana {weekNumber(w)}</strong>
+                <span>{rowLabel(w)}</span>
+                {w === current && <em className="wk-now">Esta semana</em>}
+                {n > 0 && (
+                  <small>
+                    {n} {n === 1 ? "visita" : "visitas"}
+                  </small>
+                )}
+              </button>
+            </div>
+          );
+        })}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="week-pick-more"
+          onClick={() => setMonths(months + 2)}
+        >
+          <Plus />
+          Carregar mais 2 meses
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function VisitForm({
@@ -439,18 +517,32 @@ function VisitForm({
   const { data, act } = useJunta();
   const [busy, setBusy] = useState(false);
   const deacons = data.members.filter((m) => m.active);
+  const [picked, setPicked] = useState<string[]>(visit?.member_ids ?? []);
+  const [devotional, setDevotional] = useState<string | null>(visit?.devotional_id ?? null);
+  function toggle(id: string, on: boolean) {
+    const next = on ? [...picked, id] : picked.filter((x) => x !== id);
+    setPicked(next);
+    // The devotional goes with someone who is going: the first one picked, until changed.
+    if (!on && devotional === id) setDevotional(next[0] ?? null);
+    if (on && !devotional) setDevotional(id);
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const values = {
       family_id: String(f.get("family")),
       week_start: String(f.get("week")),
-      member_ids: f.getAll("member").map(String),
+      member_ids: picked,
+      devotional_id: devotional ?? "",
       notes: String(f.get("notes")).trim(),
     };
+    const list = e.currentTarget.querySelector(".visit-pick");
     if (!values.member_ids.length) {
-      const box = e.currentTarget.querySelector('input[name="member"]');
-      showFormHint(box?.closest(".visit-pick") ?? box, "Escolha pelo menos um diácono.");
+      showFormHint(list, "Escolha pelo menos um diácono.");
+      return;
+    }
+    if (!values.member_ids.includes(values.devotional_id)) {
+      showFormHint(list, "Escolha quem leva o devocional.");
       return;
     }
     setBusy(true);
@@ -466,7 +558,7 @@ function VisitForm({
               {
                 ...values,
                 id: crypto.randomUUID(),
-                status: "pending",
+                status: "pending" as const,
                 date: null,
                 time: null,
                 created_at: new Date().toISOString(),
@@ -497,34 +589,39 @@ function VisitForm({
             ))}
           </Select>
         </Field>
-        <Field label="Semana">
-          <Select
-            name="week"
-            required
-            defaultValue={visit?.week_start ?? week ?? weekOptions(null)[1]}
-          >
-            {weekOptions(visit?.week_start ?? week).map((w) => (
-              <option key={w} value={w}>
-                Semana de {visitWeekLabel(w)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <div className="field">Diáconos responsáveis</div>
+        <div className="field">Semana</div>
+        <WeekPick defaultValue={visit?.week_start ?? week ?? addDays(sundayOf(localDate()), 8)} />
+        <div className="field">Diáconos responsáveis e devocional</div>
         <div className="visit-pick">
-          {deacons.map((m, i) => (
-            <label className="form-check" key={m.id}>
-              <input
-                type="checkbox"
-                name="member"
-                value={m.id}
-                defaultChecked={visit?.member_ids.includes(m.id)}
-              />
-              <Avatar name={m.name} variant={i} photo={m.photo_url} />
-              {m.name}
-              <LevelTag level={m.level} />
-            </label>
-          ))}
+          {deacons.map((m, i) => {
+            const on = picked.includes(m.id);
+            return (
+              <div className={`visit-pick-row ${on ? "on" : ""}`} key={m.id}>
+                <label className="form-check">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={(e) => toggle(m.id, e.currentTarget.checked)}
+                  />
+                  <Avatar name={m.name} variant={i} photo={m.photo_url} />
+                  {m.name}
+                  <LevelTag level={m.level} />
+                </label>
+                {on && (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={devotional === m.id}
+                    className={`devotional-pick ${devotional === m.id ? "selected" : ""}`}
+                    onClick={() => setDevotional(m.id)}
+                  >
+                    <BookOpen size={13} />
+                    {devotional === m.id ? "Leva o devocional" : "Devocional"}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
         <Field label="Observações (opcional)">
           <textarea
@@ -691,6 +788,12 @@ export function VisitDetails({ visit, onClose }: { visit: Visit; onClose: () => 
                 <Avatar name={m.name} variant={index} photo={m.photo_url} />
                 {m.name}
                 <LevelTag level={m.level} short />
+                {v.devotional_id === id && (
+                  <span className="devotional-tag">
+                    <BookOpen size={12} />
+                    Devocional
+                  </span>
+                )}
               </span>
             );
           })}

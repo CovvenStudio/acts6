@@ -8234,3 +8234,123 @@ button.wk-chip:hover {
   margin-left: auto;
   color: var(--muted-foreground);
 }
+
+/* Planejar visita: the weeks to choose from */
+.week-pick-list {
+  max-height: 280px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.week-pick-month {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  background: var(--card);
+}
+.week-pick-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.week-pick-item:hover {
+  background: #f5f6f8;
+}
+.week-pick-item.selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+.week-pick-item strong {
+  flex-shrink: 0;
+  width: 78px;
+  font-weight: 600;
+}
+.week-pick-item span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted-foreground);
+}
+.week-pick-item .wk-now {
+  margin: 0;
+  font-style: normal;
+}
+.week-pick-item small {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #8a4b00;
+}
+.week-pick-more {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Visitação: who brings the devotional */
+.visit-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.visit-pick-row .form-check {
+  min-width: 0;
+}
+.devotional-pick {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.devotional-pick:hover {
+  color: var(--foreground);
+  border-style: solid;
+}
+.devotional-pick.selected {
+  color: #5b3a9e;
+  font-weight: 600;
+  border: 1px solid #cdbbef;
+  background: #f3eefc;
+}
+.devotional-mark {
+  color: #6d46b8;
+  flex-shrink: 0;
+}
+.devotional-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #5b3a9e;
+  border-radius: 999px;
+  background: #f3eefc;
+}

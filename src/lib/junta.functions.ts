@@ -215,7 +215,7 @@ export const getJunta = createServerFn({ method: "GET" })
       })),
       swaps: all(swaps),
       families: all(families).map((f) => ({ ...f, members: f.members ?? [] })),
-      visits: all(visits),
+      visits: all(visits).map((v) => ({ ...v, devotional_id: v.devotional_id ?? null })),
       foods: all(foods),
       basket_types: all(basketTypes),
       baskets: all(baskets).map((b) => ({
@@ -1238,27 +1238,44 @@ export const saveVisit = createServerFn({ method: "POST" })
       family_id: uuid,
       week_start: day,
       member_ids: z.array(uuid).min(1, "Escolha pelo menos um diácono."),
+      devotional_id: uuid,
       notes: z.string().max(500),
     }),
   )
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     const { db } = context;
+    if (!data.member_ids.includes(data.devotional_id))
+      throw new Error("Quem leva o devocional tem de ser um dos diáconos da visita.");
     const family = await db.families.findOne({ _id: data.family_id });
     if (!family) throw new Error("Família não encontrada.");
     const { id, ...values } = data;
+    const message = `Visita à família ${family.name}. Combine o dia e agende no app.`;
+    const devotional = `Visita à família ${family.name}: você leva o devocional. Combine o dia e agende no app.`;
     if (id) {
       const before = await db.visits.findOne({ _id: id });
       if (!before) throw new Error("Visita não encontrada.");
       await db.visits.updateOne({ _id: id }, { $set: values });
       const added = values.member_ids.filter((m) => !before.member_ids.includes(m));
+      const newDevotional = before.devotional_id !== values.devotional_id;
       await notify(
         db,
-        await userIdsOf(db, added),
+        await userIdsOf(
+          db,
+          added.filter((m) => m !== values.devotional_id),
+        ),
         "Nova visita para você",
-        `Visita à família ${family.name}. Combine o dia e agende no app.`,
+        message,
         "/visitacao",
       );
+      if (newDevotional)
+        await notify(
+          db,
+          await userIdsOf(db, [values.devotional_id]),
+          added.includes(values.devotional_id) ? "Nova visita para você" : "Você leva o devocional",
+          devotional,
+          "/visitacao",
+        );
     } else {
       await db.visits.insertOne({
         _id: newId(),
@@ -1270,9 +1287,19 @@ export const saveVisit = createServerFn({ method: "POST" })
       });
       await notify(
         db,
-        await userIdsOf(db, values.member_ids),
+        await userIdsOf(
+          db,
+          values.member_ids.filter((m) => m !== values.devotional_id),
+        ),
         "Nova visita para você",
-        `Visita à família ${family.name}. Combine o dia e agende no app.`,
+        message,
+        "/visitacao",
+      );
+      await notify(
+        db,
+        await userIdsOf(db, [values.devotional_id]),
+        "Nova visita para você",
+        devotional,
         "/visitacao",
       );
     }
@@ -1338,6 +1365,10 @@ export const remindVisit = createServerFn({ method: "POST" })
     const users = (await userIdsOf(db, visit.member_ids)).filter((u) => u !== context.user._id);
     if (!users.length)
       throw new Error("Nenhum outro diácono desta visita entrou no app para receber o aviso.");
+    const devotional = visit.devotional_id
+      ? (await db.members.findOne({ _id: visit.devotional_id }))?.name.trim().split(" ")[0]
+      : undefined;
+    const extra = devotional ? ` Devocional: ${devotional}.` : "";
     const when = (date: string) =>
       new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {
         weekday: "long",
@@ -1349,7 +1380,7 @@ export const remindVisit = createServerFn({ method: "POST" })
         db,
         users,
         "Confirme a visita",
-        `Visita à família ${family} na semana de ${when(visit.week_start)}. Combine o dia com a família e agende no app.`,
+        `Visita à família ${family} na semana de ${when(visit.week_start)}. Combine o dia com a família e agende no app.${extra}`,
         "/visitacao",
       );
     else
@@ -1357,7 +1388,7 @@ export const remindVisit = createServerFn({ method: "POST" })
         db,
         users,
         "Lembrete de visita",
-        `Visita à família ${family}${visit.date ? ` — ${when(visit.date)}` : ""}${visit.time ? ` às ${visit.time}` : ""}.`,
+        `Visita à família ${family}${visit.date ? ` — ${when(visit.date)}` : ""}${visit.time ? ` às ${visit.time}` : ""}.${extra}`,
         "/visitacao",
       );
     return users.length;

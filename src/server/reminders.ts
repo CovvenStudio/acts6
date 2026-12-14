@@ -91,7 +91,9 @@ export async function sendReminders(db: Collections, now = new Date()) {
         key: `visit:${v._id}:${memberId}:${tomorrow}`,
         userId,
         title: `Visita amanhã${v.time ? ` · ${v.time}` : ""}`,
-        body: `${family}${partners.length ? `, com ${partners.join(" e ")}` : ""}`,
+        body: `${family}${partners.length ? `, com ${partners.join(" e ")}` : ""}${
+          v.devotional_id === memberId ? " · você leva o devocional" : ""
+        }`,
         url: "/visitacao",
       });
     }

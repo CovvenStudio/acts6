@@ -214,6 +214,8 @@ export interface Visit {
   /** Monday of the week the visit should happen (YYYY-MM-DD). */
   week_start: string;
   member_ids: string[];
+  /** The diácono who brings the devotional (one of member_ids; null on old visits). */
+  devotional_id: string | null;
   status: VisitStatus;
   date: string | null;
   time: string | null;
