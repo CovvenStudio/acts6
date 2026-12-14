@@ -195,8 +195,8 @@ export function Assistance() {
           {(
             [
               ["baskets", `Cabazes (${monthBaskets})`],
-              ["stock", "Estoque"],
               ["types", "Tipos de cabaz"],
+              ["stock", "Estoque"],
             ] as const
           ).map(([id, label]) => (
             <Button
