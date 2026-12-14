@@ -288,6 +288,23 @@ export const foodTileColors: Record<keyof typeof foodIconGroups, { bg: string; f
 
 export type FoodIconName = (typeof foodIconGroups)[keyof typeof foodIconGroups][number];
 export const foodIconChoices = Object.values(foodIconGroups).flat() as FoodIconName[];
+export type FoodGroup = keyof typeof foodIconGroups;
+/** How the donation list names each kind, in the order it shows them. */
+export const foodGroupLabels: [FoodGroup, string][] = [
+  ["grain", "Cereais, massas e pão"],
+  ["protein", "Peixe, carne e leguminosas"],
+  ["pantry", "Mercearia"],
+  ["drink", "Leite e bebidas"],
+  ["produce", "Frutas e legumes"],
+  ["care", "Higiene e bebé"],
+];
+/** The donation list split by kind, for long lists (30, 50 foods). */
+export function donationGroups(items: DonationItem[]) {
+  return foodGroupLabels.flatMap(([group, label]) => {
+    const list = items.filter((i) => foodIconGroup(i.icon) === group);
+    return list.length ? [{ group, label, items: list }] : [];
+  });
+}
 export function foodIconGroup(icon: FoodIconName) {
   return (Object.keys(foodIconGroups) as (keyof typeof foodIconGroups)[]).find((g) =>
     (foodIconGroups[g] as readonly string[]).includes(icon),
@@ -296,7 +313,7 @@ export function foodIconGroup(icon: FoodIconName) {
 
 /** Icon guessed from a food's name, first match wins. */
 const foodIconGuesses: [RegExp, FoodIconName][] = [
-  [/arroz|farinha|trigo|cereal|aveia|flocos|granola/, "Wheat"],
+  [/arroz|farinha|trigo|cerea|aveia|flocos|granola/, "Wheat"],
   [/massa|esparguete|macarr|spaghetti|lasanha/, "CookingPot"],
   [/feij|gr[aã]o|lentilh|ervilh/, "Bean"],
   [/atum|sardinh|peixe|bacalhau|cavala/, "Fish"],
@@ -305,7 +322,7 @@ const foodIconGuesses: [RegExp, FoodIconName][] = [
   [/leite|iogurte/, "Milk"],
   [/a[cç][uú]car|chocolate|cacau|doce/, "Candy"],
   [/bolach|biscoit/, "Cookie"],
-  [/caf[eé]|ch[aá]\b/, "Coffee"],
+  [/caf[eé]|ch[aá](\s|$)/, "Coffee"],
   [/ovo/, "Egg"],
   [/batata|cebola|alho|cenoura|legume/, "Carrot"],
   [/tomate|polpa|sopa|caldo/, "Soup"],
@@ -317,7 +334,7 @@ const foodIconGuesses: [RegExp, FoodIconName][] = [
   [/fiambre|presunto|chouri|salsich|queijo/, "Ham"],
   [/frango|galinha|peru/, "Drumstick"],
   [/carne/, "Beef"],
-  [/noz|am[eê]ndoa|amendoim/, "Nut"],
+  [/noz|nozes|am[eê]ndoa|amendo/, "Nut"],
   [/sumo|n[eé]ctar|refrigerante/, "CupSoda"],
   [/[aá]gua/, "GlassWater"],
   [/papel/, "Toilet"],

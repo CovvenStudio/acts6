@@ -8158,7 +8158,7 @@ button.wk-chip:hover {
 /* The list of foods to donate: public page, share preview */
 .don-sheet {
   --don-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  max-width: 620px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 10px;
   border-radius: 24px;
@@ -8200,41 +8200,72 @@ button.wk-chip:hover {
   line-height: 1.5;
   color: #c9d0db;
 }
-.don-list {
+.don-total {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c2230;
+  border-radius: 999px;
+  background: #c9a24a;
+}
+.don-group {
+  margin-top: 14px;
+}
+.don-group h2 {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7a6a45;
+}
+.don-group h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e3d9c3;
+}
+.don-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 7px;
-  margin: 10px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.don-list li {
+.don-grid li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 12px 9px 9px;
-  border-radius: 14px;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px 8px 8px;
+  border-radius: 12px;
   background: #fff;
 }
-.don-name {
-  flex: 1;
+.don-item {
+  display: grid;
   min-width: 0;
-  font-size: 15.5px;
+}
+.don-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
   font-weight: 600;
   color: #1c2230;
 }
 .don-qty {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  color: #7a520c;
-  background: #fbf1dc;
+  color: #8a5a0c;
 }
 .don-qty.out {
   color: #a61b1b;
-  background: #fde8e8;
 }
 .don-none {
   margin: 10px 0 0;
@@ -8357,6 +8388,31 @@ button.wk-chip:hover {
 .don-buttons .don-reset {
   margin-left: auto;
   color: var(--muted-foreground);
+}
+@media (max-width: 560px) {
+  .don-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .don-grid li {
+    gap: 8px;
+    padding: 7px 8px 7px 7px;
+  }
+  .don-grid .food-tile {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .don-grid .food-tile svg {
+    width: 16px;
+    height: 16px;
+  }
+  .don-name {
+    font-size: 13px;
+  }
+  .don-qty {
+    font-size: 11px;
+  }
 }
 @media (max-width: 760px) {
   .don-share {
