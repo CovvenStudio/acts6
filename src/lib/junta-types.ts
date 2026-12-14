@@ -262,70 +262,76 @@ export interface Food {
   id: string;
   name: string;
   unit: string;
-  /** An emoji chosen for the food; empty = guessed from the name (see foodIcon). */
+  /** A line icon chosen for the food (lucide name); empty = guessed from the name. */
   icon?: string;
   created_at: string;
 }
 
-/** Emoji guessed from a food's name, first match wins. */
-const foodIconGuesses: [RegExp, string][] = [
-  [/arroz/, "🍚"],
-  [/massa|esparguete|macarr|spaghetti|lasanha/, "🍝"],
-  [/feij|gr[aã]o|lentilh|ervilh/, "🫘"],
-  [/atum|sardinh|peixe|bacalhau|cavala/, "🐟"],
-  [/azeite|azeitona/, "🫒"],
-  [/[oó]leo/, "🛢️"],
-  [/leite/, "🥛"],
-  [/a[cç][uú]car/, "🍬"],
-  [/bolach|biscoit/, "🍪"],
-  [/caf[eé]/, "☕"],
-  [/ch[aá]\b/, "🍵"],
-  [/farinha|trigo/, "🌾"],
-  [/cereal|aveia|flocos|granola/, "🥣"],
-  [/sal\b/, "🧂"],
-  [/ovo/, "🥚"],
-  [/batata/, "🥔"],
-  [/cebola/, "🧅"],
-  [/alho/, "🧄"],
-  [/tomate|polpa/, "🍅"],
-  [/cenoura/, "🥕"],
-  [/milho/, "🌽"],
-  [/fruta|ma[cç][aã]/, "🍎"],
-  [/banana/, "🍌"],
-  [/laranja/, "🍊"],
-  [/p[aã]o|tosta/, "🍞"],
-  [/queijo/, "🧀"],
-  [/fiambre|presunto|chouri|salsich/, "🌭"],
-  [/frango|galinha/, "🍗"],
-  [/carne/, "🥩"],
-  [/chocolate|cacau/, "🍫"],
-  [/mel\b|compota|doce/, "🍯"],
-  [/sumo|n[eé]ctar/, "🧃"],
-  [/[aá]gua/, "💧"],
-  [/beb[eé]|papa|leite em p[oó]/, "🍼"],
-  [/fralda/, "👶"],
-  [/papel/, "🧻"],
-  [/sabonete|sab[aã]o/, "🧼"],
-  [/champ|gel de banho|detergente|lix[ií]via/, "🧴"],
-  [/escova|pasta de dentes/, "🪥"],
-  [/lata|conserva|enlatad/, "🥫"],
-];
-/** The food's own emoji, or one guessed from its name. */
-export function foodIcon(food: Pick<Food, "name" | "icon">) {
-  if (food.icon) return food.icon;
-  const name = food.name.toLowerCase();
-  return foodIconGuesses.find(([re]) => re.test(name))?.[1] ?? "🥫";
+/** Line icons for foods (lucide names), grouped by the colour of their tile. */
+export const foodIconGroups = {
+  grain: ["Wheat", "CookingPot", "Croissant", "Cookie", "Cake"],
+  protein: ["Fish", "Beef", "Drumstick", "Ham", "Egg", "Bean", "Nut"],
+  drink: ["Milk", "Coffee", "CupSoda", "GlassWater"],
+  produce: ["Apple", "Carrot", "Banana", "Citrus", "LeafyGreen", "Salad", "Cherry", "Grape"],
+  pantry: ["Amphora", "Candy", "Soup", "Container", "Package", "ShoppingBasket"],
+  care: ["Baby", "SprayCan", "ShowerHead", "Toilet"],
+} as const;
+/** Tile colours by kind (also used to draw the PNG). */
+export const foodTileColors: Record<keyof typeof foodIconGroups, { bg: string; fg: string }> = {
+  grain: { bg: "#fbf1dc", fg: "#9a6b12" },
+  protein: { bg: "#fbe7e4", fg: "#a2413a" },
+  drink: { bg: "#e3eefb", fg: "#2f5f9e" },
+  produce: { bg: "#e3f3e6", fg: "#2e7a45" },
+  pantry: { bg: "#f8ead9", fg: "#9b5a1c" },
+  care: { bg: "#efe8fa", fg: "#6a4aa8" },
+};
+
+export type FoodIconName = (typeof foodIconGroups)[keyof typeof foodIconGroups][number];
+export const foodIconChoices = Object.values(foodIconGroups).flat() as FoodIconName[];
+export function foodIconGroup(icon: FoodIconName) {
+  return (Object.keys(foodIconGroups) as (keyof typeof foodIconGroups)[]).find((g) =>
+    (foodIconGroups[g] as readonly string[]).includes(icon),
+  )!;
 }
-/** Emojis offered when choosing a food's icon. */
-export const foodIconChoices = [
-  ...new Set(foodIconGuesses.map(([, icon]) => icon)),
-  "🥜",
-  "🍐",
-  "🥬",
-  "🧈",
-  "🍲",
-  "📦",
+
+/** Icon guessed from a food's name, first match wins. */
+const foodIconGuesses: [RegExp, FoodIconName][] = [
+  [/arroz|farinha|trigo|cereal|aveia|flocos|granola/, "Wheat"],
+  [/massa|esparguete|macarr|spaghetti|lasanha/, "CookingPot"],
+  [/feij|gr[aã]o|lentilh|ervilh/, "Bean"],
+  [/atum|sardinh|peixe|bacalhau|cavala/, "Fish"],
+  [/azeite|[oó]leo|vinagre|mel\b|compota/, "Amphora"],
+  [/beb[eé]|papa|fralda/, "Baby"],
+  [/leite|iogurte/, "Milk"],
+  [/a[cç][uú]car|chocolate|cacau|doce/, "Candy"],
+  [/bolach|biscoit/, "Cookie"],
+  [/caf[eé]|ch[aá]\b/, "Coffee"],
+  [/ovo/, "Egg"],
+  [/batata|cebola|alho|cenoura|legume/, "Carrot"],
+  [/tomate|polpa|sopa|caldo/, "Soup"],
+  [/banana/, "Banana"],
+  [/laranja|lim[aã]o|tangerina/, "Citrus"],
+  [/fruta|ma[cç][aã]|p[eê]ra/, "Apple"],
+  [/alface|couve|espinafre|salada/, "LeafyGreen"],
+  [/p[aã]o|tosta/, "Croissant"],
+  [/fiambre|presunto|chouri|salsich|queijo/, "Ham"],
+  [/frango|galinha|peru/, "Drumstick"],
+  [/carne/, "Beef"],
+  [/noz|am[eê]ndoa|amendoim/, "Nut"],
+  [/sumo|n[eé]ctar|refrigerante/, "CupSoda"],
+  [/[aá]gua/, "GlassWater"],
+  [/papel/, "Toilet"],
+  [/sabonete|sab[aã]o|champ|gel de banho/, "ShowerHead"],
+  [/detergente|lix[ií]via|limpeza/, "SprayCan"],
+  [/lata|conserva|enlatad/, "Container"],
 ];
+/** The food's own icon, or one guessed from its name. */
+export function foodIcon(food: Pick<Food, "name" | "icon">): FoodIconName {
+  if (food.icon && (foodIconChoices as string[]).includes(food.icon))
+    return food.icon as FoodIconName;
+  const name = food.name.toLowerCase();
+  return foodIconGuesses.find(([re]) => re.test(name))?.[1] ?? "Package";
+}
 export interface BasketItem {
   food_id: string;
   quantity: number;
@@ -387,7 +393,7 @@ export function foodAmount(n: number, unit: string) {
 export interface DonationItem {
   name: string;
   unit: string;
-  icon: string;
+  icon: FoodIconName;
   missing: number | null;
 }
 /** What people can donate: what the month's baskets still need beyond the stock, then the

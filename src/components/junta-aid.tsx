@@ -37,7 +37,6 @@ import {
   type BasketType,
   type Food,
   type JuntaData,
-  foodIcon,
   foodIconChoices,
 } from "@/lib/junta-types";
 import {
@@ -55,6 +54,7 @@ import {
 import { Select } from "./select";
 import { askConfirm } from "@/lib/confirm";
 import { ShareDonations } from "./junta-donations";
+import { FoodIcon } from "./food-icon";
 
 type Tab = "baskets" | "stock" | "types";
 
@@ -325,7 +325,7 @@ function Baskets({
               return (
                 <li key={foodId} className={short ? "short" : "ok"}>
                   <strong>
-                    <span className="food-icon">{foodIcon(f)}</span>
+                    <FoodIcon food={f} size="sm" />
                     {f.name}
                   </strong>
                   <span>falta {amount(need, f.unit)}</span>
@@ -544,7 +544,7 @@ function BasketCard({
                 </button>
                 <span className="basket-food">
                   <span>
-                    <span className="food-icon">{foodIcon(f)}</span>
+                    <FoodIcon food={f} size="sm" />
                     {f.name}
                   </span>
                   {!done && !locked && (
@@ -808,9 +808,7 @@ function Stock({ onEdit }: { onEdit: (f: Food) => void }) {
           return (
             <div className="stock-row" key={f.id}>
               <span className="stock-name">
-                <span className="stock-icon" aria-hidden>
-                  {foodIcon(f)}
-                </span>
+                <FoodIcon food={f} />
                 <strong>{f.name}</strong>
                 <small>
                   {types.length ? types.map((t) => t.name).join(", ") : "Em nenhum cabaz"}
@@ -1040,7 +1038,7 @@ function TypeList({ onEdit, onStock }: { onEdit: (t: BasketType) => void; onStoc
                 return f ? (
                   <li key={i.food_id}>
                     <span>
-                      <span className="food-icon">{foodIcon(f)}</span>
+                      <FoodIcon food={f} size="sm" />
                       {f.name}
                     </span>
                     <span className="basket-qty">{amount(i.quantity, f.unit)}</span>
@@ -1127,7 +1125,7 @@ function TypeForm({ type, onClose }: { type: BasketType | null; onClose: () => v
             {data.foods.map((food) => (
               <label key={food.id}>
                 <span>
-                  <span className="food-icon">{foodIcon(food)}</span>
+                  <FoodIcon food={food} size="sm" />
                   {food.name}
                 </span>
                 <input
@@ -1201,7 +1199,7 @@ function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void })
             title="Escolhido pelo nome"
             onClick={() => setIcon("")}
           >
-            {foodIcon({ name, icon: "" })}
+            <FoodIcon food={{ name, icon: "" }} size="sm" />
             <small>Auto</small>
           </button>
           {foodIconChoices.map((choice) => (
@@ -1211,9 +1209,10 @@ function FoodForm({ food, onClose }: { food: Food | null; onClose: () => void })
               role="radio"
               aria-checked={icon === choice}
               className={icon === choice ? "selected" : ""}
+              title={choice}
               onClick={() => setIcon(choice)}
             >
-              {choice}
+              <FoodIcon icon={choice} size="sm" />
             </button>
           ))}
         </div>

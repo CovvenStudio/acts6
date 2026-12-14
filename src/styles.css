@@ -8052,28 +8052,71 @@ button.wk-chip:hover {
   }
 }
 
-/* Estoque: an emoji per food */
-.food-icon {
-  display: inline-block;
-  width: 1.35em;
-  margin-right: 4px;
-  text-align: center;
-  font-style: normal;
+/* Estoque: a line icon per food, in a tile tinted by kind */
+.food-tile {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  vertical-align: middle;
+}
+.food-tile svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+}
+.food-tile.sm {
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+  border-radius: 8px;
+}
+.food-tile.sm svg {
+  width: 15px;
+  height: 15px;
+}
+.food-tile.lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+.food-tile.lg svg {
+  width: 24px;
+  height: 24px;
+}
+.food-grain {
+  color: #9a6b12;
+  background: #fbf1dc;
+}
+.food-protein {
+  color: #a2413a;
+  background: #fbe7e4;
+}
+.food-drink {
+  color: #2f5f9e;
+  background: #e3eefb;
+}
+.food-produce {
+  color: #2e7a45;
+  background: #e3f3e6;
+}
+.food-pantry {
+  color: #9b5a1c;
+  background: #f8ead9;
+}
+.food-care {
+  color: #6a4aa8;
+  background: #efe8fa;
 }
 .stock-name {
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 12px;
   align-items: center;
 }
-.stock-icon {
+.stock-name > .food-tile {
   grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
-  border-radius: 12px;
-  background: #f6f3ee;
 }
 .icon-pick {
   display: flex;
@@ -8084,19 +8127,21 @@ button.wk-chip:hover {
 .icon-pick button {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  font-size: 22px;
-  line-height: 1;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--card);
   cursor: pointer;
 }
+.icon-pick button .food-tile.sm {
+  margin: 0;
+}
 .icon-pick button.auto {
-  width: 58px;
+  width: 56px;
+  height: 52px;
   gap: 2px;
-  font-size: 18px;
 }
 .icon-pick button.auto small {
   font-size: 10px;
@@ -8112,60 +8157,69 @@ button.wk-chip:hover {
 
 /* The list of foods to donate: public page, share preview */
 .don-sheet {
-  max-width: 640px;
+  --don-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  max-width: 620px;
   margin: 0 auto;
-  padding: 12px;
-  border-radius: 22px;
-  background: #f6f3ee;
+  padding: 10px;
+  border-radius: 24px;
+  background: #f7f3ea;
 }
 .don-head {
-  padding: 26px 24px 24px;
-  border-radius: 16px;
+  padding: 28px 26px 26px;
+  border-radius: 18px;
   color: #fff;
   background: #1c2230;
 }
 .don-kicker {
+  display: block;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #f5b453;
+  color: #c9a24a;
+}
+.don-kicker::after {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 2px;
+  margin: 10px 0 14px;
+  background: #c9a24a;
 }
 .don-head h1 {
-  margin: 6px 0 4px;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.15;
+  margin: 0 0 8px;
+  font-family: var(--don-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
 }
 .don-head p {
   margin: 0;
   font-size: 14px;
+  line-height: 1.5;
   color: #c9d0db;
 }
 .don-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 12px 0 0;
+  gap: 7px;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 .don-list li {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
+  gap: 12px;
+  padding: 9px 12px 9px 9px;
   border-radius: 14px;
   background: #fff;
-}
-.don-icon {
-  font-size: 28px;
-  line-height: 1;
 }
 .don-name {
   flex: 1;
   min-width: 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
   color: #1c2230;
 }
@@ -8173,66 +8227,144 @@ button.wk-chip:hover {
   flex-shrink: 0;
   padding: 4px 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #8a4b00;
-  background: #fff3e2;
+  color: #7a520c;
+  background: #fbf1dc;
 }
 .don-qty.out {
   color: #a61b1b;
   background: #fde8e8;
 }
 .don-none {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   padding: 18px;
   border-radius: 14px;
   text-align: center;
   background: #fff;
 }
+.don-verse {
+  margin: 18px 14px 0;
+  padding: 2px 0 2px 16px;
+  font-family: var(--don-serif);
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.55;
+  color: #3b4658;
+  border-left: 2px solid #c9a24a;
+}
+.don-verse cite {
+  display: block;
+  margin-top: 6px;
+  font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7a6a45;
+}
 .don-foot {
   display: grid;
-  gap: 4px;
-  padding: 18px 8px 8px;
+  gap: 6px;
+  padding: 18px 8px 10px;
   text-align: center;
   font-size: 13px;
   color: #4b5565;
 }
-.don-foot strong {
-  font-size: 16px;
-  color: #1c2230;
+.don-sdg {
+  font-family: var(--don-serif);
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 600;
+  color: #9a7a2e;
 }
 .don-page .don-sheet {
   margin-top: 8px;
 }
+
+/* Share dialog: the poster on the left, link and image on the right */
+.don-dialog {
+  max-width: min(920px, calc(100vw - 32px)) !important;
+}
+.don-share {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
 .don-preview {
-  max-height: min(52vh, 460px);
+  max-height: min(64vh, 600px);
   overflow-y: auto;
-  margin-bottom: 14px;
-  border-radius: 22px;
+  border-radius: 24px;
+  scrollbar-width: thin;
+}
+.don-panel {
+  display: grid;
+  gap: 14px;
+}
+.don-summary {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  border-radius: 12px;
+  background: #f6f3ee;
+}
+.don-summary strong {
+  font-size: 20px;
+  color: var(--foreground);
+}
+.don-panel section {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.don-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.don-panel section > p {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
 }
 .don-link {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .don-link input {
   flex: 1;
   min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  font-size: 12.5px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--card);
+  background: #fafbfc;
 }
-.don-actions {
+.don-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.don-actions .don-reset {
+.don-buttons .don-reset {
   margin-left: auto;
   color: var(--muted-foreground);
+}
+@media (max-width: 760px) {
+  .don-share {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .don-preview {
+    max-height: 46vh;
+  }
 }
 
 /* Planejar visita: the weeks to choose from */

@@ -141,12 +141,14 @@ export function Modal({
   open,
   onClose,
   children,
+  className,
 }: {
   title: string;
   description?: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
+  className?: string;
 }) {
   return (
     <Dialog
@@ -155,7 +157,7 @@ export function Modal({
         if (!v) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent className={className}>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description ?? "Junta Diaconal"}</DialogDescription>
         <div className="dialog-form">{children}</div>
