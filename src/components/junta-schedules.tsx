@@ -871,6 +871,8 @@ interface Occurrence {
   service: Service;
   list: Assignment[];
   status: OccurrenceStatus;
+  /** Places still to fill: open places in the escala, or fewer people than the culto asks for. */
+  missing: number;
 }
 
 const statusInfo: Record<OccurrenceStatus, { label: string; icon: string }> = {
@@ -900,17 +902,24 @@ function useOccurrences(month: string, items: Assignment[]): Occurrence[] {
       for (const service of services) {
         const list = items.filter((a) => a.date === date && a.service_id === service.id);
         const needed = Object.values(service.demands).reduce((n, v) => n + v, 0);
+        // What the culto asks for, per função, beyond who is there.
+        const short = Object.entries(service.demands).reduce(
+          (n, [fid, want]) =>
+            n + Math.max(0, want - list.filter((a) => a.function_id === fid && a.member_id).length),
+          0,
+        );
+        const missing = list.length ? Math.max(list.filter((a) => !a.member_id).length, short) : 0;
         const status: OccurrenceStatus =
           cancelled(service) && !list.length
             ? "cancelled"
             : list.length
-              ? list.some((a) => !a.member_id)
+              ? missing > 0
                 ? "vacancy"
                 : "ok"
               : needed > 0
                 ? "pending"
                 : "none";
-        out.push({ date, service, list, status });
+        out.push({ date, service, list, status, missing });
       }
     }
     return out;
@@ -929,12 +938,18 @@ function MonthSummary({
   const occurrences = useOccurrences(month, items).filter((o) => o.status !== "cancelled");
   const count = (status: OccurrenceStatus) => occurrences.filter((o) => o.status === status).length;
   const vacancy = count("vacancy");
+  const places = occurrences.reduce((n, o) => n + o.missing, 0);
   const pending = count("pending");
   return (
     <div className="month-summary">
       <span>{occurrences.length} eventos</span>
       <span>{count("ok")} completos</span>
-      {vacancy > 0 && <span className="vacancy">{vacancy} com vaga em aberto</span>}
+      {vacancy > 0 && (
+        <span className="vacancy">
+          {places} {places === 1 ? "vaga em aberto" : "vagas em aberto"} em {vacancy}{" "}
+          {vacancy === 1 ? "evento" : "eventos"}
+        </span>
+      )}
       {pending > 0 && (
         <span className="pending">
           {pending} {hasSchedule ? "fora da escala" : "sem escala"}
@@ -1017,7 +1032,7 @@ function EventsView({
               </header>
               <div className="ev-dates">
                 {list.map((o) => {
-                  const gaps = o.list.filter((a) => !a.member_id).length;
+                  const gaps = o.missing;
                   const people = o.list.filter((a) => a.member_id);
                   return (
                     <button
@@ -1186,7 +1201,7 @@ function MonthCalendar({
     };
   });
 
-  const vacancies = (o: Occurrence) => o.list.filter((a) => !a.member_id).length;
+  const vacancies = (o: Occurrence) => o.missing;
   const current =
     open && occurrences.find((o) => o.date === open.date && o.service.id === open.service.id);
 
@@ -1300,7 +1315,9 @@ function MonthCalendar({
                             <Person key={a.id} a={a} service={o.service} myId={myId} />
                           ))}
                         {vacancies(o) > 0 && (
-                          <span className="cal-event-gap">{vacancies(o)} vaga</span>
+                          <span className="cal-event-gap">
+                            {vacancies(o)} vaga{vacancies(o) > 1 ? "s" : ""}
+                          </span>
                         )}
                       </>
                     ) : (
