@@ -1,7 +1,7 @@
 {
   "name": "Diakon6",
   "short_name": "Diakon6",
-  "description": "Escalas, cuidados e ministérios da Junta Diaconal.",
+  "description": "Escalas, visitas, assistências e eventos da Junta Diaconal.",
   "lang": "pt-BR",
   "start_url": "/inicio",
   "scope": "/",

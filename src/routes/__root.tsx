@@ -91,7 +91,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Diakon6" },
       { title: "Diakon6" },
-      { name: "description", content: "Escalas, membros e manutenções da Junta Diaconal." },
+      {
+        name: "description",
+        content: "Escalas, visitas, assistências e eventos da Junta Diaconal.",
+      },
+      { property: "og:site_name", content: "Diakon6 · Junta Diaconal" },
+      { property: "og:image", content: "/brand/og-default.png" },
     ],
     links: [
       {

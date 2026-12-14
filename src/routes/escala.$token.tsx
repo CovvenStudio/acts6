@@ -3,7 +3,8 @@ import { z } from "zod";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Brand } from "@/components/junta-common";
 import { RosterGrid } from "@/components/junta-roster-grid";
-import { getPublicRoster } from "@/lib/junta.functions";
+import { getPublicRoster, getSiteUrl } from "@/lib/junta.functions";
+import { shareHead } from "@/lib/metadata";
 import { localDate, vistaParam, type EscalaView } from "@/lib/junta-types";
 import { PublicSchedule } from "@/components/junta-schedules";
 
@@ -30,19 +31,31 @@ export const Route = createFileRoute("/escala/$token")({
     vista: z.enum(["lista", "eventos", "calendario"]).optional(),
   }),
   loaderDeps: ({ search }) => ({ mes: search.mes }),
-  loader: ({ params, deps }) =>
-    getPublicRoster({ data: { token: params.token, month: deps.mes ?? localDate().slice(0, 7) } }),
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: `${loaderData?.name ?? "Escala"} · Diakon6` },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
-  }),
+  loader: async ({ params, deps }) => {
+    const [roster, site] = await Promise.all([
+      getPublicRoster({
+        data: { token: params.token, month: deps.mes ?? localDate().slice(0, 7) },
+      }),
+      getSiteUrl(),
+    ]);
+    return { roster, site };
+  },
+  head: ({ loaderData, params }) =>
+    shareHead({
+      title: loaderData?.roster
+        ? `${loaderData.roster.name} · ${monthTitle(loaderData.roster.month)}`
+        : "Escala",
+      description: loaderData?.roster
+        ? `Quem serve em cada culto em ${monthTitle(loaderData.roster.month).toLowerCase()}. Toque para ver a escala.`
+        : "Este link de escala não está mais disponível.",
+      site: loaderData?.site ?? "",
+      path: `/escala/${params.token}`,
+    }),
   component: PublicRoster,
 });
 
 function PublicRoster() {
-  const roster = Route.useLoaderData();
+  const { roster } = Route.useLoaderData();
   const { token } = Route.useParams();
   const { vista } = Route.useSearch();
   const navigate = Route.useNavigate();

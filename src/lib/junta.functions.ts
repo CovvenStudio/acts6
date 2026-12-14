@@ -2105,6 +2105,12 @@ export const getPublicDonations = createServerFn({ method: "GET" })
     };
   });
 
+// ---- Link previews ----
+/** The app's public address (APP_URL), for the full URLs link previews need. */
+export const getSiteUrl = createServerFn({ method: "GET" }).handler(() =>
+  (process.env["APP_URL"] ?? "").replace(/\/+$/, ""),
+);
+
 // ---- Push notifications ----
 /** The public key devices need to subscribe; null when push is not set up on the server. */
 export const getPushKey = createServerFn({ method: "GET" })
