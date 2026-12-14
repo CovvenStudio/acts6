@@ -221,7 +221,7 @@ export interface Visit {
   created_at: string;
 }
 export const visitStatusLabel: Record<VisitStatus, string> = {
-  pending: "Pendente",
+  pending: "A confirmar",
   scheduled: "Agendada",
   done: "Realizada",
 };
@@ -236,6 +236,14 @@ export function addDays(date: string, n: number) {
   const d = new Date(`${date}T12:00:00`);
   d.setDate(d.getDate() + n);
   return localDate(d);
+}
+/** Sunday of the week that holds `date` (the Visitação grid runs Sunday to Saturday). */
+export function sundayOf(date: string) {
+  return addDays(date, -new Date(`${date}T12:00:00`).getDay());
+}
+/** The Sunday–Saturday week of a visit, from its stored week start (a Monday). */
+export function visitWeekLabel(weekStart: string) {
+  return weekLabel(sundayOf(weekStart));
 }
 /** "14–20 de dezembro" or "28 de dezembro – 3 de janeiro". */
 export function weekLabel(start: string) {

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  BellRing,
   CalendarCheck,
   CheckCircle2,
   HeartHandshake,
@@ -17,6 +18,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -27,9 +29,10 @@ import {
   dateLabel,
   findMe,
   localDate,
+  sundayOf,
   visitStatusLabel,
+  visitWeekLabel,
   weekLabel,
-  weekStart,
   type Family,
   type JuntaData,
   type Visit,
@@ -37,6 +40,7 @@ import {
 import {
   deleteFamily,
   deleteVisit,
+  remindVisit,
   saveFamily,
   saveVisit,
   scheduleVisit,
@@ -56,13 +60,15 @@ function canHandleVisit(data: JuntaData, v: Visit) {
 function visitWhen(v: Visit) {
   return v.date
     ? `${dateLabel(v.date, { weekday: "short", day: "numeric", month: "short" }).replaceAll(".", "")} · ${v.time ?? ""}`
-    : `Semana de ${weekLabel(v.week_start)}`;
+    : `Semana de ${visitWeekLabel(v.week_start)}`;
 }
 
 export function Visits() {
   const { data } = useJunta();
   const navigate = useNavigate();
-  const [visitForm, setVisitForm] = useState<Visit | { family_id: string } | "new" | null>(null);
+  const [visitForm, setVisitForm] = useState<Visit | { family_id?: string; week?: string } | null>(
+    null,
+  );
   // From Famílias: /visitacao?familia=<id> opens the plan form on that family.
   const linked = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["familia"],
@@ -84,7 +90,7 @@ export function Visits() {
         </div>
         {data.admin && (
           <div className="heading-actions">
-            <Button onClick={() => setVisitForm("new")} disabled={!data.families.length}>
+            <Button onClick={() => setVisitForm({})} disabled={!data.families.length}>
               <Plus />
               Planejar visita
             </Button>
@@ -92,12 +98,13 @@ export function Visits() {
         )}
       </div>
 
-      <VisitList onEdit={setVisitForm} />
+      <VisitWeeks onEdit={setVisitForm} onPlan={(week) => setVisitForm({ week })} />
 
       {visitForm && (
         <VisitForm
-          visit={visitForm === "new" || !("id" in visitForm) ? null : visitForm}
-          familyId={visitForm !== "new" && !("id" in visitForm) ? visitForm.family_id : null}
+          visit={"id" in visitForm ? visitForm : null}
+          familyId={"id" in visitForm ? null : (visitForm.family_id ?? null)}
+          week={"id" in visitForm ? null : (visitForm.week ?? null)}
           onClose={() => setVisitForm(null)}
         />
       )}
@@ -105,8 +112,29 @@ export function Visits() {
   );
 }
 
-function VisitList({ onEdit }: { onEdit: (v: Visit) => void }) {
+/** The year's weeks, Sunday to Saturday: week 1 is the one that holds 1 January. */
+function yearWeeks(year: number) {
+  const weeks: string[] = [];
+  for (let w = sundayOf(`${year}-01-01`); w <= `${year}-12-31`; w = addDays(w, 7)) weeks.push(w);
+  return weeks;
+}
+
+/**
+ * The year as a list of weeks, this week on top: each row has its seven days with the
+ * confirmed visits on their day, and the visits still to confirm in a strip of their own.
+ */
+function VisitWeeks({
+  onEdit,
+  onPlan,
+}: {
+  onEdit: (v: Visit) => void;
+  onPlan: (week: string) => void;
+}) {
   const { data } = useJunta();
+  const today = localDate();
+  const thisYear = Number(today.slice(0, 4));
+  const [year, setYear] = useState(thisYear);
+  const [past, setPast] = useState(false);
   const [scheduling, setScheduling] = useState<Visit | null>(null);
   if (!data.families.length)
     return (
@@ -119,54 +147,122 @@ function VisitList({ onEdit }: { onEdit: (v: Visit) => void }) {
         </Button>
       </Empty>
     );
-  const byWeek = (a: Visit, b: Visit) =>
-    (a.date ?? a.week_start).localeCompare(b.date ?? b.week_start) ||
-    (a.time ?? "").localeCompare(b.time ?? "");
-  const groups = [
-    {
-      status: "pending" as const,
-      title: "Pendentes",
-      hint: "Semana e diáconos definidos; falta combinar o dia",
-    },
-    { status: "scheduled" as const, title: "Agendadas", hint: "Dia e horário combinados" },
-    { status: "done" as const, title: "Realizadas", hint: "Últimas visitas feitas" },
-  ];
-  if (!data.visits.length)
-    return (
-      <Empty title="Nenhuma visita planejada">
-        {data.admin
-          ? "Use “Planejar visita” para escolher a família, a semana e os diáconos."
-          : "Quando uma visita for planejada para você, ela aparece aqui."}
-      </Empty>
+
+  const current = sundayOf(today);
+  const all = yearWeeks(year);
+  const weeks = year === thisYear && !past ? all.filter((w) => w >= current) : all;
+  // A visit still to confirm whose week has gone by stays on this week, so it is not lost.
+  const rowOf = (v: Visit) => {
+    if (v.status !== "pending") return sundayOf(v.date ?? v.week_start);
+    const w = sundayOf(v.week_start);
+    return w < current ? current : w;
+  };
+  const byRow = new Map<string, Visit[]>();
+  for (const v of data.visits) {
+    const w = rowOf(v);
+    byRow.set(w, [...(byRow.get(w) ?? []), v]);
+  }
+  const sorted = (list: Visit[]) =>
+    [...list].sort(
+      (a, b) =>
+        (a.date ?? "").localeCompare(b.date ?? "") || (a.time ?? "").localeCompare(b.time ?? ""),
     );
+
   return (
     <>
-      {groups.map(({ status, title, hint }) => {
-        let list = data.visits.filter((v) => v.status === status).sort(byWeek);
-        if (status === "done") list = list.reverse().slice(0, 10);
-        if (!list.length) return null;
-        return (
-          <section key={status} className="mb-8">
-            <div className="section-heading">
-              <h2>
-                {title} <span className="visit-count">{list.length}</span>
-              </h2>
-              <span className="help-text">{hint}</span>
-            </div>
-            <div className="mem-list">
-              {list.map((v) => (
-                <VisitRow key={v.id} v={v} onEdit={onEdit} onSchedule={setScheduling} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <div className="filter-bar wk-toolbar">
+        <div className="segmented">
+          {[thisYear, thisYear + 1].map((y) => (
+            <Button
+              key={y}
+              variant="ghost"
+              size="sm"
+              className={year === y ? "selected" : ""}
+              onClick={() => setYear(y)}
+            >
+              {y}
+            </Button>
+          ))}
+        </div>
+        {year === thisYear && (
+          <Button variant="ghost" size="sm" onClick={() => setPast(!past)}>
+            {past ? "Começar nesta semana" : "Ver semanas anteriores"}
+          </Button>
+        )}
+        <span className="wk-legend">
+          <span className="scheduled">Confirmada</span>
+          <span className="pending">A confirmar</span>
+          <span className="done">Realizada</span>
+        </span>
+      </div>
+
+      <div className="wk-list">
+        {weeks.map((w) => {
+          const list = byRow.get(w) ?? [];
+          const pending = list.filter((v) => v.status === "pending");
+          const days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
+          return (
+            <section key={w} className={`wk-row ${w === current ? "current" : ""}`}>
+              <div className="wk-head">
+                <strong>Semana {all.indexOf(w) + 1}</strong>
+                <small>{weekLabel(w)}</small>
+                {w === current && <span className="wk-now">Esta semana</span>}
+                {data.admin && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="wk-add"
+                    title="Planejar visita nesta semana"
+                    aria-label={`Planejar visita na semana ${all.indexOf(w) + 1}`}
+                    onClick={() => onPlan(addDays(w, 1))}
+                  >
+                    <Plus />
+                  </Button>
+                )}
+              </div>
+              <div className="wk-body">
+                {!list.length && <span className="wk-none">Sem visitas</span>}
+                {pending.length > 0 && (
+                  <div className="wk-pending">
+                    <span className="wk-pending-label">A confirmar</span>
+                    {pending.map((v) => (
+                      <VisitChip key={v.id} v={v} onEdit={onEdit} onSchedule={setScheduling} />
+                    ))}
+                  </div>
+                )}
+                <div className="wk-days">
+                  {days.map((d) => {
+                    const visits = sorted(
+                      list.filter((v) => v.status !== "pending" && v.date === d),
+                    );
+                    return (
+                      <div
+                        key={d}
+                        className={`wk-day ${d === today ? "today" : ""} ${d < today ? "past" : ""} ${visits.length ? "" : "free"}`}
+                      >
+                        <span className="wk-date">
+                          {dateLabel(d, { weekday: "short" }).replace(".", "")}
+                          <b>{Number(d.slice(8))}</b>
+                        </span>
+                        {visits.map((v) => (
+                          <VisitChip key={v.id} v={v} onEdit={onEdit} onSchedule={setScheduling} />
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          );
+        })}
+      </div>
       {scheduling && <ScheduleForm visit={scheduling} onClose={() => setScheduling(null)} />}
     </>
   );
 }
 
-function VisitRow({
+/** One visit in the week grid: the family, the time and who goes; its actions open from it. */
+function VisitChip({
   v,
   onEdit,
   onSchedule,
@@ -177,9 +273,6 @@ function VisitRow({
 }) {
   const { data, act } = useJunta();
   const family = data.families.find((f) => f.id === v.family_id);
-  const people = v.member_ids
-    .map((id) => data.members.find((m) => m.id === id))
-    .filter((m) => m !== undefined);
   const me = findMe(data);
   const mine = Boolean(me && v.member_ids.includes(me.id));
   const can = canHandleVisit(data, v);
@@ -199,6 +292,14 @@ function VisitRow({
         ),
       }),
     );
+  const remind = () =>
+    act(
+      () => remindVisit({ data: { id: v.id } }),
+      v.status === "pending"
+        ? "Os diáconos receberam um aviso para confirmar a visita."
+        : "Os diáconos receberam um lembrete da visita.",
+      (d) => d,
+    );
   const remove = () =>
     void askConfirm(`Excluir a visita à ${family?.name ?? "família"}?`).then(
       (ok) =>
@@ -210,106 +311,120 @@ function VisitRow({
         ),
     );
 
-  return (
-    <div className={`visit-row ${v.status} ${mine ? "mine" : ""}`}>
-      <span className="visit-family">
+  const body = (
+    <>
+      <span className="wk-chip-head">
         <strong>{family?.name ?? "Família removida"}</strong>
-        {family?.address && <small>{family.address}</small>}
+        {v.time && v.status !== "pending" && <small>{v.time}</small>}
       </span>
-      <span className="visit-when">
-        {v.status !== "pending" && <CalendarCheck size={14} />}
-        <span className="first-cap">{visitWhen(v)}</span>
+      <span className="wk-chip-people">
+        {v.member_ids.map((id) => {
+          const index = data.members.findIndex((m) => m.id === id);
+          const m = data.members[index];
+          if (!m) return null;
+          return (
+            <span key={id} className={me?.id === id ? "me" : ""}>
+              <Avatar name={m.name} variant={index} photo={m.photo_url} />
+              {me?.id === id ? "Você" : m.name.trim().split(" ")[0]}
+            </span>
+          );
+        })}
       </span>
-      <span className="visit-people">
-        {people.map((m, i) => (
-          <span key={m.id} className={`visit-person ${me?.id === m.id ? "me" : ""}`}>
-            <Avatar name={m.name} variant={i} photo={m.photo_url} />
-            {me?.id === m.id ? "Você" : m.name.split(" ")[0]}
-            <LevelTag level={m.level} short />
-          </span>
-        ))}
-      </span>
-      <span className={`visit-status ${v.status}`}>{visitStatusLabel[v.status]}</span>
-      <span className="visit-actions">
-        {can && v.status === "pending" && (
-          <Button size="sm" onClick={() => onSchedule(v)}>
+    </>
+  );
+  const className = `wk-chip ${v.status} ${mine ? "mine" : ""}`;
+  if (!can) return <div className={className}>{body}</div>;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={className}>
+          {body}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="wk-menu">
+        <DropdownMenuLabel>
+          {family?.name ?? "Visita"}
+          <small>
+            {visitWhen(v)} · {visitStatusLabel[v.status]}
+          </small>
+          {family?.address && <small>{family.address}</small>}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {v.status === "pending" && (
+          <DropdownMenuItem onSelect={() => onSchedule(v)}>
             <CalendarCheck />
-            Agendar
-          </Button>
+            Agendar o dia
+          </DropdownMenuItem>
         )}
-        {can && v.status === "scheduled" && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void status("done", "Visita marcada como realizada.")}
-          >
+        {v.status === "scheduled" && (
+          <DropdownMenuItem onSelect={() => void status("done", "Visita marcada como realizada.")}>
             <CheckCircle2 />
-            Realizada
-          </Button>
+            Marcar como realizada
+          </DropdownMenuItem>
         )}
-        {(can || data.admin) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" title="Mais opções">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {can && v.status !== "pending" && (
-                <DropdownMenuItem onSelect={() => onSchedule(v)}>
-                  <CalendarCheck />
-                  {v.status === "done" ? "Mudar dia" : "Reagendar"}
-                </DropdownMenuItem>
-              )}
-              {can && v.status !== "pending" && (
-                <DropdownMenuItem
-                  onSelect={() => void status("pending", "A visita voltou para pendente.")}
-                >
-                  <Undo2 />
-                  Voltar para pendente
-                </DropdownMenuItem>
-              )}
-              {data.admin && (
-                <DropdownMenuItem onSelect={() => onEdit(v)}>
-                  <Pencil />
-                  Editar semana e diáconos
-                </DropdownMenuItem>
-              )}
-              {data.admin && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={() => void remove()}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Trash2 />
-                    Excluir visita
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+        {v.status !== "done" && (
+          <DropdownMenuItem onSelect={() => void remind()}>
+            <BellRing />
+            Relembrar visita
+          </DropdownMenuItem>
         )}
-      </span>
-    </div>
+        {v.status !== "pending" && (
+          <DropdownMenuItem onSelect={() => onSchedule(v)}>
+            <CalendarCheck />
+            {v.status === "done" ? "Mudar dia" : "Reagendar"}
+          </DropdownMenuItem>
+        )}
+        {v.status !== "pending" && (
+          <DropdownMenuItem
+            onSelect={() => void status("pending", "A visita voltou para a confirmar.")}
+          >
+            <Undo2 />
+            Voltar para a confirmar
+          </DropdownMenuItem>
+        )}
+        {data.admin && (
+          <DropdownMenuItem onSelect={() => onEdit(v)}>
+            <Pencil />
+            Editar semana e diáconos
+          </DropdownMenuItem>
+        )}
+        {data.admin && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => void remove()}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 />
+              Excluir visita
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-/** The next 12 weeks (Monday–Sunday) plus the visit's own week, if it is older. */
+/**
+ * The next 12 weeks plus the visit's own week. A week is stored by its Monday and shown
+ * Sunday to Saturday, as in the grid.
+ */
 function weekOptions(current: string | null) {
-  const first = weekStart(localDate());
+  const first = addDays(sundayOf(localDate()), 1);
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(first, i * 7));
-  if (current && !weeks.includes(current)) weeks.unshift(current);
-  return weeks;
+  if (current && !weeks.includes(current)) weeks.push(current);
+  return weeks.sort();
 }
 
 function VisitForm({
   visit,
   familyId,
+  week,
   onClose,
 }: {
   visit: Visit | null;
   familyId: string | null;
+  week: string | null;
   onClose: () => void;
 }) {
   const { data, act } = useJunta();
@@ -374,10 +489,14 @@ function VisitForm({
           </Select>
         </Field>
         <Field label="Semana">
-          <Select name="week" required defaultValue={visit?.week_start ?? weekOptions(null)[1]}>
-            {weekOptions(visit?.week_start ?? null).map((w) => (
+          <Select
+            name="week"
+            required
+            defaultValue={visit?.week_start ?? week ?? weekOptions(null)[1]}
+          >
+            {weekOptions(visit?.week_start ?? week).map((w) => (
               <option key={w} value={w}>
-                Semana de {weekLabel(w)}
+                Semana de {visitWeekLabel(w)}
               </option>
             ))}
           </Select>
@@ -439,7 +558,7 @@ export function ScheduleForm({ visit, onClose }: { visit: Visit; onClose: () => 
   return (
     <Modal
       title={`Agendar visita · ${family?.name ?? "Família"}`}
-      description={`Semana de ${weekLabel(visit.week_start)}`}
+      description={`Semana de ${visitWeekLabel(visit.week_start)}`}
       open
       onClose={onClose}
     >

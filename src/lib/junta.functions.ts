@@ -1316,6 +1316,45 @@ export const setVisitStatus = createServerFn({ method: "POST" })
     return true;
   });
 
+/**
+ * "Relembrar visita": notifies the diáconos of a visit. Pending: asks them to agree the day
+ * with the family and schedule it. Scheduled: reminds them of the day and time.
+ */
+export const remindVisit = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    const visit = await visitFor(context, data.id);
+    const { db } = context;
+    const family = (await db.families.findOne({ _id: visit.family_id }))?.name ?? "uma família";
+    const users = (await userIdsOf(db, visit.member_ids)).filter((u) => u !== context.user._id);
+    if (!users.length)
+      throw new Error("Nenhum outro diácono desta visita entrou no app para receber o aviso.");
+    const when = (date: string) =>
+      new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      });
+    if (visit.status === "pending")
+      await notify(
+        db,
+        users,
+        "Confirme a visita",
+        `Visita à família ${family} na semana de ${when(visit.week_start)}. Combine o dia com a família e agende no app.`,
+        "/visitacao",
+      );
+    else
+      await notify(
+        db,
+        users,
+        "Lembrete de visita",
+        `Visita à família ${family}${visit.date ? ` — ${when(visit.date)}` : ""}${visit.time ? ` às ${visit.time}` : ""}.`,
+        "/visitacao",
+      );
+    return users.length;
+  });
+
 export const deleteVisit = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ id: uuid }))

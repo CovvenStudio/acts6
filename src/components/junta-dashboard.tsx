@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useJunta } from "./junta-context";
 import { findMe } from "@/lib/junta-types";
 import { Tag, DutyLabel } from "./junta-common";
-import { dateLabel, localDate, sundayLineup, weekLabel } from "@/lib/junta-types";
+import { dateLabel, localDate, sundayLineup, visitWeekLabel } from "@/lib/junta-types";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AreaPanel, type AreaItem } from "./junta-area-panel";
 /** part / whole, 0 when there is no whole. */
@@ -274,7 +274,7 @@ export function Dashboard() {
                 sub: `${
                   v.date
                     ? `${dateLabel(v.date, { weekday: "short", day: "numeric", month: "short" }).replaceAll(".", "")} · ${v.time ?? ""}`
-                    : `A agendar · semana de ${weekLabel(v.week_start)}`
+                    : `A agendar · semana de ${visitWeekLabel(v.week_start)}`
                 }${partners.length ? ` · com ${partners.join(" e ")}` : ""}`,
                 tone: v.status === "pending" ? ("warn" as const) : ("info" as const),
                 onClick: () => go(route("/visitacao", "/demo/visitacao")),
