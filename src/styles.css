@@ -8890,3 +8890,265 @@ button.wk-chip:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Churches: the current church in the menu, and the church picker ---- */
+.church-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px 8px 8px;
+  border-radius: 14px;
+  background: #ffffffb3;
+  box-shadow:
+    inset 0 0 0 1px #1c22300f,
+    0 1px 2px #1c22300a;
+  color: var(--foreground);
+  text-decoration: none;
+  transition: background 160ms ease;
+}
+a.church-switch:hover {
+  background: #ffffff;
+}
+.church-switch-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #3657c9;
+  background: #e8eeff;
+}
+.church-switch-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.church-switch-text small {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.church-switch-text strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+}
+.church-switch-go {
+  flex-shrink: 0;
+  color: #9aa0ab;
+}
+.side-church {
+  margin: 8px 0 2px;
+}
+.is-collapsed .side-church {
+  justify-content: center;
+  padding: 6px 0;
+  background: transparent;
+  box-shadow: none;
+}
+.is-collapsed .side-church .church-switch-text,
+.is-collapsed .side-church .church-switch-go {
+  display: none;
+}
+.menu-church {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: #fff;
+}
+.topbar-breadcrumb {
+  min-width: 0;
+  max-width: 320px;
+  white-space: nowrap;
+}
+
+.church-gate {
+  max-width: 480px;
+}
+.church-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.church-list li {
+  position: relative;
+}
+.church-choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+.church-choice:hover:not(:disabled) {
+  border-color: #b9c8f5;
+  box-shadow: 0 8px 22px -12px #3657c955;
+  transform: translateY(-1px);
+}
+.church-choice:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.church-choice[aria-busy="true"] {
+  opacity: 1;
+  border-color: #b9c8f5;
+}
+.church-mark {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #3657c9;
+  background: #e8eeff;
+}
+.church-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.church-text strong {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.church-text small {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.church-role {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b6270;
+  background: #f0f2f5;
+}
+.church-role.admin {
+  color: #3657c9;
+  background: #e8eeff;
+}
+.church-go {
+  flex-shrink: 0;
+  color: #9aa0ab;
+}
+/* Edit sits on the card's corner so it is not part of the open button. */
+.church-edit {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: #6b7280;
+  box-shadow: 0 2px 6px #1c223014;
+  cursor: pointer;
+}
+.church-edit:hover {
+  color: var(--foreground);
+}
+.church-new {
+  gap: 8px;
+}
+.church-address {
+  position: relative;
+  display: block;
+}
+.church-address svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9aa0ab;
+}
+.church-address input {
+  padding-left: 34px;
+}
+.church-form .field {
+  margin-bottom: 18px;
+}
+.church-form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 26px;
+}
+.church-submit {
+  flex: 1;
+}
+.church-gate-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 36px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.church-gate-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.church-gate-foot button:hover {
+  color: var(--foreground);
+}
+@media (max-width: 480px) {
+  .church-role {
+    display: none;
+  }
+}
+.mem-admin {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e8eeff;
+  font-size: 11px;
+  font-weight: 600;
+  color: #3657c9;
+}
+.mem-admin-check {
+  align-items: flex-start;
+}
+.mem-admin-check input {
+  margin-top: 3px;
+}
+.mem-admin-check small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

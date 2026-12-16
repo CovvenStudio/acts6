@@ -1,7 +1,15 @@
 // Server-only: login sessions (opaque cookie token, stored hashed in MongoDB).
 import { getCookie, deleteCookie } from "@tanstack/react-start/server";
-import { collections, adminEmails, newId, nowIso, type UserDoc } from "./db";
-import type { SessionUser } from "@/lib/junta-types";
+import {
+  collections,
+  newId,
+  nowIso,
+  type ChurchDoc,
+  type Collections,
+  type SessionDoc,
+  type UserDoc,
+} from "./db";
+import type { ChurchChoice, SessionUser } from "@/lib/junta-types";
 
 export const SESSION_COOKIE = "junta_session";
 const SESSION_DAYS = 30;
@@ -18,14 +26,8 @@ export function randomToken(bytes = 32) {
   ).join("");
 }
 
-/** Who may sign in: an e-mail listed in ADMIN_EMAILS or an active registered member. */
-export async function canSignIn(email: string) {
-  const c = await collections();
-  if (adminEmails().includes(email)) return true;
-  return Boolean(await c.members.findOne({ email, active: true }));
-}
-
-/** Creates or updates the user after Google confirmed the e-mail, links the member record and opens a session. */
+/** Creates or updates the user after Google confirmed the e-mail, links the member records and opens a session.
+ * Anyone with a Google account may sign in: without a church they are asked to register one. */
 export async function signIn(profile: {
   email: string;
   name: string;
@@ -34,7 +36,6 @@ export async function signIn(profile: {
 }) {
   const c = await collections();
   const email = profile.email.toLowerCase();
-  const isAdmin = adminEmails().includes(email);
   let user = await c.users.findOne({ email });
   if (!user) {
     user = {
@@ -43,7 +44,7 @@ export async function signIn(profile: {
       name: profile.name || email.split("@")[0] || email,
       phone: "",
       photo_url: profile.picture,
-      role: isAdmin ? "admin" : "member",
+      role: "member",
       google_sub: profile.sub,
       created_at: nowIso(),
     };
@@ -55,17 +56,18 @@ export async function signIn(profile: {
         $set: {
           google_sub: profile.sub,
           photo_url: profile.picture ?? user.photo_url,
-          ...(isAdmin ? { role: "admin" as const } : {}),
         },
       },
     );
   }
-  await c.members.updateOne({ email, user_id: null }, { $set: { user_id: user._id } });
+  // The member records with this e-mail, in every church.
+  await c.members.updateMany({ email, user_id: null }, { $set: { user_id: user._id } });
   const token = randomToken();
   const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   await c.sessions.insertOne({
     _id: await sha256(token),
     user_id: user._id,
+    church_id: null,
     expires_at: expires,
     created_at: new Date(),
   });
@@ -77,7 +79,8 @@ export function cookie(name: string, value: string, maxAgeSeconds: number) {
   return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure() ? "; Secure" : ""}`;
 }
 
-export async function currentUser(): Promise<UserDoc | null> {
+/** The signed-in user and their session (with the church they are working in). */
+export async function currentSession(): Promise<{ user: UserDoc; session: SessionDoc } | null> {
   const token = getCookie(SESSION_COOKIE);
   if (!token) return null;
   const c = await collections();
@@ -87,11 +90,61 @@ export async function currentUser(): Promise<UserDoc | null> {
   });
   if (!session) return null;
   const user = await c.users.findOne({ _id: session.user_id });
-  if (!user) return null;
-  // Access ends when the member is deactivated (admins keep access).
-  if (user.role !== "admin" && !(await c.members.findOne({ user_id: user._id, active: true })))
-    return null;
-  return user;
+  return user ? { user, session } : null;
+}
+
+/** What this user is in a church: admin (by e-mail), member (an active member record) or nothing. */
+export async function churchRole(
+  c: Collections,
+  user: Pick<UserDoc, "_id" | "email">,
+  churchId: string,
+): Promise<"admin" | "member" | null> {
+  const email = user.email.toLowerCase();
+  if (await c.memberships.findOne({ church_id: churchId, email, role: "admin" })) return "admin";
+  const member = await c.members.findOne({
+    church_id: churchId,
+    active: true,
+    $or: [{ user_id: user._id }, { email }],
+  });
+  return member ? "member" : null;
+}
+
+/** Every church this user may open, with their role in it. */
+export async function churchesOf(
+  c: Collections,
+  user: Pick<UserDoc, "_id" | "email">,
+): Promise<ChurchChoice[]> {
+  const email = user.email.toLowerCase();
+  const [admin, member] = await Promise.all([
+    c.memberships.find({ email, role: "admin" }, { projection: { church_id: 1 } }).toArray(),
+    c.members
+      .find(
+        { active: true, $or: [{ user_id: user._id }, { email }] },
+        { projection: { church_id: 1 } },
+      )
+      .toArray(),
+  ]);
+  const adminIds = new Set(admin.map((m) => m.church_id));
+  const ids = [...new Set([...adminIds, ...member.map((m) => m.church_id ?? "")])].filter(Boolean);
+  const churches = await c.churches
+    .find({ _id: { $in: ids } })
+    .sort({ name: 1 })
+    .toArray();
+  return churches.map((ch: ChurchDoc) => ({
+    id: ch._id,
+    name: ch.name,
+    address: ch.address,
+    admin: adminIds.has(ch._id),
+    needs_setup: Boolean(ch.needs_setup),
+  }));
+}
+
+/** Switches the session to a church (null: back to the church picker). */
+export async function setSessionChurch(churchId: string | null) {
+  const token = getCookie(SESSION_COOKIE);
+  if (!token) throw new Error("Sua sessão expirou. Entre novamente.");
+  const c = await collections();
+  await c.sessions.updateOne({ _id: await sha256(token) }, { $set: { church_id: churchId } });
 }
 
 export async function signOut() {
@@ -100,10 +153,10 @@ export async function signOut() {
   deleteCookie(SESSION_COOKIE, { path: "/" });
 }
 
-export const toSessionUser = (u: UserDoc): SessionUser => ({
+export const toSessionUser = (u: UserDoc, churchId: string | null): SessionUser => ({
   id: u._id,
   name: u.name,
   email: u.email,
   photo_url: u.photo_url,
-  role: u.role,
+  church_id: churchId,
 });

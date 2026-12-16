@@ -136,6 +136,13 @@ export const demoData: JuntaData = {
   userId: "demo-user",
   admin: true,
   demo: true,
+  church: {
+    id: "demo-church",
+    name: "Igreja Presbiteriana Central",
+    address: "Rua da Esperança, 120, Lisboa",
+  },
+  church_count: 1,
+  admin_emails: ["membro1@exemplo.com"],
   profile: {
     id: "demo-user",
     name: "Gabriel Oliveira",

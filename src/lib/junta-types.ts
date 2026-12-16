@@ -735,10 +735,28 @@ export function autoRoster(
   return result;
 }
 
+/** A church (tenant). */
+export interface Church {
+  id: string;
+  name: string;
+  address: string;
+}
+/** A church the signed-in person may open, on the church picker. */
+export interface ChurchChoice extends Church {
+  admin: boolean;
+  /** Made for older data: its admin still has to give the name and address. */
+  needs_setup: boolean;
+}
 export interface JuntaData {
   userId: string;
   admin: boolean;
   demo: boolean;
+  /** The church everything below belongs to. */
+  church: Church;
+  /** How many churches this person can switch between. */
+  church_count: number;
+  /** Login e-mails of the church's admins (admins only see it; empty for members). */
+  admin_emails: string[];
   profile: Profile;
   members: Member[];
   functions: ServiceFunction[];
@@ -768,7 +786,8 @@ export interface SessionUser {
   name: string;
   email: string;
   photo_url: string | null;
-  role: Role;
+  /** The church the session is in; null until one is picked. */
+  church_id: string | null;
 }
 
 export function dateLabel(

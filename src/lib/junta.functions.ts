@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth, assertAdmin, withDb } from "./auth-middleware";
+import { requireAuth, requireUser, assertAdmin, withDb } from "./auth-middleware";
 import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
 import {
   donationList,
+  type ChurchChoice,
   type Duty,
   type JuntaData,
   type Member,
@@ -97,18 +98,94 @@ function guessNotificationUrl(
   }
   return "";
 }
+/** The church's admins (db is scoped to the church). */
 async function adminIds(db: Collections) {
-  return (await db.users.find({ role: "admin" }, { projection: { _id: 1 } }).toArray()).map(
-    (u) => u._id,
-  );
+  const emails = (await db.memberships.find({ role: "admin" }).toArray()).map((m) => m.email);
+  return (
+    await db.users.find({ email: { $in: emails } }, { projection: { _id: 1 } }).toArray()
+  ).map((u) => u._id);
 }
 
 // ---- Session ----
+/** The signed-in user, with the church the session is in (null if none, or no longer allowed). */
 export const getSession = createServerFn({ method: "GET" }).handler(async () => {
-  const { currentUser, toSessionUser } = await import("@/server/session");
-  const user = await currentUser();
-  return user ? toSessionUser(user) : null;
+  const { currentSession, churchRole, toSessionUser } = await import("@/server/session");
+  const { collections } = await import("@/server/db");
+  const signed = await currentSession();
+  if (!signed) return null;
+  const { user, session } = signed;
+  const church = session.church_id ?? null;
+  const allowed = church && (await churchRole(await collections(), user, church));
+  return toSessionUser(user, allowed ? church : null);
 });
+
+// ---- Churches: each person sees only the churches they belong to ----
+/** The churches this person may open (picker after login). */
+export const listChurches = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }): Promise<{ name: string; churches: ChurchChoice[] }> => {
+    const { churchesOf } = await import("@/server/session");
+    return { name: context.user.name, churches: await churchesOf(context.db, context.user) };
+  });
+
+/** Opens one of the person's churches in this session. */
+export const enterChurch = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { churchRole, setSessionChurch } = await import("@/server/session");
+    if (!(await churchRole(context.db, context.user, data.id)))
+      throw new Error("Você não pertence a esta igreja.");
+    await setSessionChurch(data.id);
+    return true;
+  });
+
+const churchSchema = z.object({
+  name: z.string().trim().min(2, "Escreva o nome da igreja.").max(100),
+  address: z.string().trim().min(5, "Escreva a morada da igreja.").max(300),
+});
+
+/** Registers a church: whoever registers it is its admin, and it opens right away. */
+export const createChurch = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(churchSchema)
+  .handler(async ({ data, context }) => {
+    const { setSessionChurch } = await import("@/server/session");
+    const { db, user } = context;
+    const id = newId();
+    await db.churches.insertOne({
+      _id: id,
+      name: data.name,
+      address: data.address,
+      created_by: user._id,
+      created_at: nowIso(),
+    });
+    await db.memberships.insertOne({
+      _id: newId(),
+      church_id: id,
+      email: user.email.toLowerCase(),
+      role: "admin",
+      created_at: nowIso(),
+    });
+    await setSessionChurch(id);
+    return id;
+  });
+
+/** Changes a church's name and address (its admins only). */
+export const updateChurch = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(churchSchema.extend({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { churchRole } = await import("@/server/session");
+    const { db, user } = context;
+    if ((await churchRole(db, user, data.id)) !== "admin")
+      throw new Error("Apenas administradores podem fazer isso.");
+    await db.churches.updateOne(
+      { _id: data.id },
+      { $set: { name: data.name, address: data.address }, $unset: { needs_setup: "" } },
+    );
+    return true;
+  });
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
   const { signOut: endSession } = await import("@/server/session");
   await endSession();
@@ -119,7 +196,7 @@ export const signOut = createServerFn({ method: "POST" }).handler(async () => {
 export const getJunta = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { db, user, admin } = context;
+    const { db, user, admin, church } = context;
     // Link the member record that carries the login e-mail (e.g. e-mail added after first sign-in).
     if (!(await db.members.findOne({ user_id: user._id })))
       await db.members.updateOne(
@@ -191,10 +268,24 @@ export const getJunta = createServerFn({ method: "GET" })
     const myMember =
       members.find((m) => m.user_id === user._id) ??
       members.find((m) => m.email?.toLowerCase() === email);
+    const { churchesOf } = await import("@/server/session");
+    const { collections } = await import("@/server/db");
+    const [churchCount, adminEmails] = await Promise.all([
+      churchesOf(await collections(), user).then((list) => list.length),
+      admin
+        ? db.memberships
+            .find({ role: "admin" })
+            .toArray()
+            .then((list) => list.map((m) => m.email))
+        : [],
+    ]);
     return {
       userId: user._id,
       admin,
       demo: false,
+      church: { id: church._id, name: church.name, address: church.address },
+      church_count: churchCount,
+      admin_emails: adminEmails,
       profile: {
         id: user._id,
         name: user.name,
@@ -253,14 +344,24 @@ const memberSchema = z.object({
   function_ids: z.array(uuid),
   linked_member_id: uuid.nullable(),
   link_rule: z.enum(["together", "apart"]).nullable(),
+  /** Administers the church (needs the login e-mail). */
+  admin: z.boolean().optional(),
 });
 export const saveMember = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(memberSchema)
   .handler(async ({ data, context }) => {
     assertAdmin(context);
-    const { id, ...values } = data;
+    const { id, admin, ...values } = data;
     values.email = values.email?.toLowerCase().trim() || null;
+    const before = id ? await context.db.members.findOne({ _id: id }) : null;
+    const self = context.user.email.toLowerCase();
+    if (admin !== undefined) {
+      if (admin && !values.email)
+        throw new Error("Para ser administrador, o membro precisa de um e-mail.");
+      if (!admin && (values.email === self || before?.email === self))
+        throw new Error("Você não pode tirar o seu próprio acesso de administrador.");
+    }
     if (values.email) {
       const clash = await context.db.members.findOne({
         email: values.email,
@@ -285,6 +386,20 @@ export const saveMember = createServerFn({ method: "POST" })
         photo_url: null,
         created_at: nowIso(),
       });
+    }
+    if (admin !== undefined) {
+      // The admin access follows the login e-mail; a changed e-mail takes it along.
+      if (before?.email && before.email !== values.email && before.email !== self)
+        await context.db.memberships.deleteOne({ email: before.email });
+      if (values.email) {
+        if (admin)
+          await context.db.memberships.updateOne(
+            { email: values.email },
+            { $setOnInsert: { _id: newId(), role: "admin", created_at: nowIso() } },
+            { upsert: true },
+          );
+        else await context.db.memberships.deleteOne({ email: values.email });
+      }
     }
     return true;
   });
@@ -1502,6 +1617,7 @@ export const getPublicMeeting = createServerFn({ method: "GET" })
   .middleware([withDb])
   .validator(z.object({ token: z.string().min(16).max(64) }))
   .handler(async ({ data, context }): Promise<PublicMeeting | null> => {
+    // Token lookup across churches; the token itself is the secret.
     const m = await context.db.meetings.findOne({ share_token: data.token });
     if (!m) return null;
     return {
@@ -2025,9 +2141,11 @@ export const getPublicRoster = createServerFn({ method: "GET" })
   .middleware([withDb])
   .validator(z.object({ token: z.string().min(16).max(64), month }))
   .handler(async ({ data, context }): Promise<PublicRoster | null> => {
-    const { db } = context;
-    const view = await db.rosterViews.findOne({ _id: data.token });
-    if (!view) return null;
+    const { scoped } = await import("@/server/db");
+    const view = await context.db.rosterViews.findOne({ _id: data.token });
+    if (!view?.church_id) return null;
+    // From here on, only the data of the church that made the link.
+    const db = scoped(context.db, view.church_id);
     if (view.kind === "escala")
       return {
         name: view.name,
@@ -2079,8 +2197,11 @@ export const getPublicDonations = createServerFn({ method: "GET" })
   .middleware([withDb])
   .validator(z.object({ token: z.string().min(16).max(64) }))
   .handler(async ({ data, context }): Promise<PublicDonations | null> => {
-    const { db } = context;
-    if (!(await db.publicLinks.findOne({ _id: data.token, kind: "donations" }))) return null;
+    const { scoped } = await import("@/server/db");
+    const link = await context.db.publicLinks.findOne({ _id: data.token, kind: "donations" });
+    if (!link?.church_id) return null;
+    // Only the foods of the church that made the link.
+    const db = scoped(context.db, link.church_id);
     const current = monthsAgo(0);
     // Every basket, of any month, counts: the stock is what came in minus what they took.
     const [foods, basketTypes, baskets, foodMoves, foodCategories] = await Promise.all([

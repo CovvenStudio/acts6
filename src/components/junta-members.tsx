@@ -5,6 +5,7 @@ import { useJunta } from "./junta-context";
 import { Avatar, Empty, Modal, Field, Submit, PhoneInput, LevelTag } from "./junta-common";
 import { saveMember, saveService, saveFunction } from "@/lib/junta.functions";
 import { toast } from "sonner";
+import { showFormHint } from "@/lib/form-hint";
 import {
   levelLabel,
   localDate,
@@ -55,12 +56,31 @@ export function Members() {
       linked_member_id: String(f.get("linked")) || null,
       link_rule: (String(f.get("rule")) || null) as "together" | "apart" | null,
     };
+    const admin = f.get("admin") === "on";
+    if (admin && !values.email) {
+      showFormHint(
+        e.currentTarget.querySelector('input[name="email"]'),
+        "Para ser administrador, a pessoa precisa do e-mail com que entra no Google.",
+      );
+      return;
+    }
     setBusy(true);
     const ok = await act(
-      () => saveMember({ data: { ...values, ...(editing ? { id: editing.id } : {}) } }),
+      () =>
+        saveMember({
+          data: {
+            ...values,
+            ...(editing ? { id: editing.id } : {}),
+            admin,
+          },
+        }),
       "Membro salvo.",
       (d) => ({
         ...d,
+        admin_emails: [
+          ...d.admin_emails.filter((x) => x !== editing?.email && x !== values.email),
+          ...(admin && values.email ? [values.email] : []),
+        ],
         members: editing
           ? d.members.map((m) => (m.id === editing.id ? { ...m, ...values } : m))
           : [
@@ -152,6 +172,9 @@ export function Members() {
                     <strong>
                       {m.name}
                       <LevelTag level={m.level} />
+                      {m.email && data.admin_emails.includes(m.email) && (
+                        <span className="mem-admin">Admin</span>
+                      )}
                       {!m.active && <span className="mem-inactive">Inativo</span>}
                     </strong>
                     <small className="mem-email">{m.email ?? "Sem e-mail"}</small>
@@ -296,6 +319,17 @@ export function Members() {
           <label className="form-check">
             <input type="checkbox" name="active" defaultChecked={editing?.active ?? true} />
             Membro ativo
+          </label>
+          <label className="form-check mem-admin-check">
+            <input
+              type="checkbox"
+              name="admin"
+              defaultChecked={Boolean(editing?.email && data.admin_emails.includes(editing.email))}
+            />
+            <span>
+              Administrador desta igreja
+              <small>Pode editar escalas, membros e tudo o resto. Precisa do e-mail.</small>
+            </span>
           </label>
           <Submit busy={busy} onCancel={() => setOpen(false)} />
         </form>

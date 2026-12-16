@@ -1,6 +1,6 @@
 // Server-only: the daily reminder job. Tells each person what they have tomorrow
 // (serving at a culto, a scheduled visit, a maintenance deadline), in the app and as a push.
-import { newId, type Collections } from "./db";
+import { newId, scoped, type Collections } from "./db";
 import { sendPush } from "./push";
 import { ticketUrl } from "@/lib/junta-types";
 
@@ -19,7 +19,20 @@ interface Reminder {
   url: string;
 }
 
-export async function sendReminders(db: Collections, now = new Date()) {
+/** Runs the reminders church by church, each only with its own data. */
+export async function sendReminders(all: Collections, now = new Date()) {
+  const churches = await all.churches.find({}, { projection: { _id: 1 } }).toArray();
+  let found = 0;
+  let sent = 0;
+  for (const church of churches) {
+    const result = await churchReminders(scoped(all, church._id), now);
+    found += result.found;
+    sent += result.sent;
+  }
+  return { date: days(now).tomorrow, churches: churches.length, found, sent };
+}
+
+async function churchReminders(db: Collections, now: Date) {
   const { tomorrow } = days(now);
   const reminders: Reminder[] = [];
 
@@ -150,5 +163,5 @@ export async function sendReminders(db: Collections, now = new Date()) {
     await sendPush(db, [r.userId], { title: r.title, body: r.body, url: r.url, tag: r.key });
     sent++;
   }
-  return { date: tomorrow, found: reminders.length, sent };
+  return { found: reminders.length, sent };
 }

@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   LayoutGrid,
   ChevronRight,
+  ArrowLeftRight,
 } from "lucide-react";
 import { Drawer } from "vaul";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,40 @@ import { GlobalForms } from "./junta-forms";
 import { NotificationBell } from "./junta-notifications";
 import { FetchIndicator, PullToRefresh } from "./loader";
 import { signOut } from "@/lib/junta.functions";
+
+/** The church being viewed; outside the demo, a tap goes to the church picker. */
+function ChurchSwitch({ className }: { className: string }) {
+  const { data } = useJunta();
+  const inner = (
+    <>
+      <span className="church-switch-icon" aria-hidden="true">
+        <Church size={15} />
+      </span>
+      <span className="church-switch-text">
+        <small>Igreja</small>
+        <strong>{data.church.name}</strong>
+      </span>
+      {!data.demo && <ArrowLeftRight size={14} className="church-switch-go" aria-hidden="true" />}
+    </>
+  );
+  if (data.demo)
+    return (
+      <div className={className} data-tip={data.church.name}>
+        {inner}
+      </div>
+    );
+  return (
+    <Link
+      to="/igrejas"
+      className={className}
+      data-tip={data.church.name}
+      title={data.church_count > 1 ? "Trocar de igreja" : "Igrejas"}
+      aria-label={`${data.church.name}: trocar de igreja`}
+    >
+      {inner}
+    </Link>
+  );
+}
 
 const nav = [
   { label: "Início", icon: Home, to: "/inicio", demo: "/demo", group: "Serviço", tone: "orange" },
@@ -163,6 +198,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <ChevronLeft size={14} />
           </button>
         </div>
+        <ChurchSwitch className="church-switch side-church" />
         <nav aria-label="Navegação principal" className="side-nav">
           {groups.map((group) => (
             <div key={group} className="side-group">
@@ -231,7 +267,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="topbar">
           <div className="topbar-left">
             <span className="topbar-breadcrumb">
-              Meu espaço <span>/</span>
+              {data.church.name} <span>/</span>
             </span>
             <span className="topbar-title">{current.label}</span>
             {data.demo && (
@@ -350,6 +386,7 @@ function MobileNav({
               </span>
               <ChevronRight size={16} />
             </Link>
+            <ChurchSwitch className="church-switch menu-church" />
             {groups.map((group) => (
               <section key={group} className="menu-group">
                 <h3>{group}</h3>

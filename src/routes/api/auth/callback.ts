@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { exchangeCode, STATE_COOKIE } from "@/server/google";
-import { canSignIn, cookie, signIn } from "@/server/session";
+import { cookie, signIn } from "@/server/session";
 
 function redirect(location: string, cookies: string[] = []) {
   const headers = new Headers({ location });
@@ -22,7 +22,7 @@ function failure(error: unknown) {
   return "erro inesperado";
 }
 
-// Google sends the user back here with a code. Only registered members (or ADMIN_EMAILS) get a session.
+// Google sends the user back here with a code. Anyone gets a session; churches come next.
 export const Route = createFileRoute("/api/auth/callback")({
   server: {
     handlers: {
@@ -37,11 +37,8 @@ export const Route = createFileRoute("/api/auth/callback")({
         if (!code || !state || state !== expected) return redirect("/entrar?erro=expirado");
         try {
           const profile = await exchangeCode(request, code);
-          if (!(await canSignIn(profile.email)))
-            return redirect(
-              `/entrar?erro=nao-cadastrado&email=${encodeURIComponent(profile.email)}`,
-            );
-          return redirect("/inicio", [await signIn(profile)]);
+          // Next: pick one of their churches, or register one.
+          return redirect("/igrejas", [await signIn(profile)]);
         } catch (error) {
           console.error(`[auth] Falha no login com Google — ${failure(error)}`, error);
           return redirect("/entrar?erro=falha");

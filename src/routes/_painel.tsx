@@ -16,6 +16,8 @@ export const Route = createFileRoute("/_painel")({
       staleTime: 5 * 60_000,
     });
     if (!user) throw redirect({ to: "/entrar" });
+    // Every page shows one church's data: without one chosen, pick it first.
+    if (!user.church_id) throw redirect({ to: "/igrejas" });
     return { user };
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(juntaQuery),
