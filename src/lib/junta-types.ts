@@ -747,6 +747,28 @@ export interface ChurchChoice extends Church {
   /** Made for older data: its admin still has to give the name and address. */
   needs_setup: boolean;
 }
+/** A request to register a church, as its author or a system owner sees it. */
+export interface ChurchRequest {
+  id: string;
+  user_name: string;
+  email: string;
+  church_name: string;
+  address: string;
+  status: "pending" | "approved" | "refused";
+  created_at: string;
+}
+/** The church picker: the person's churches, what they may do, and requests. */
+export interface ChurchesView {
+  name: string;
+  email: string;
+  churches: ChurchChoice[];
+  /** System owner: registers churches directly and approves requests. */
+  owner: boolean;
+  /** This person's latest request (null if none). */
+  request: ChurchRequest | null;
+  /** Requests waiting for a decision (system owners only). */
+  pending: ChurchRequest[];
+}
 export interface JuntaData {
   userId: string;
   admin: boolean;
@@ -755,6 +777,8 @@ export interface JuntaData {
   church: Church;
   /** How many churches this person can switch between. */
   church_count: number;
+  /** Church requests waiting for approval (system owners only; 0 otherwise). */
+  pending_requests: number;
   /** Login e-mails of the church's admins (admins only see it; empty for members). */
   admin_emails: string[];
   profile: Profile;

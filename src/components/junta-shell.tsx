@@ -19,6 +19,7 @@ import {
   LayoutGrid,
   ChevronRight,
   ArrowLeftRight,
+  Inbox,
 } from "lucide-react";
 import { Drawer } from "vaul";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,22 @@ import { GlobalForms } from "./junta-forms";
 import { NotificationBell } from "./junta-notifications";
 import { FetchIndicator, PullToRefresh } from "./loader";
 import { signOut } from "@/lib/junta.functions";
+
+/** System owners: requests to register new churches, waiting for them. */
+function RequestsNotice({ className }: { className: string }) {
+  const { data } = useJunta();
+  const n = data.pending_requests;
+  if (!n || data.demo) return null;
+  return (
+    <Link to="/igrejas" className={className} data-tip={`${n} pedido(s) de igreja`}>
+      <Inbox size={14} aria-hidden="true" />
+      <span className="requests-notice-text">
+        {n === 1 ? "1 pedido de nova igreja" : `${n} pedidos de novas igrejas`}
+      </span>
+      <span className="requests-notice-count">{n}</span>
+    </Link>
+  );
+}
 
 /** The church being viewed; outside the demo, a tap goes to the church picker. */
 function ChurchSwitch({ className }: { className: string }) {
@@ -199,6 +216,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </button>
         </div>
         <ChurchSwitch className="church-switch side-church" />
+        <RequestsNotice className="requests-notice side-requests" />
         <nav aria-label="Navegação principal" className="side-nav">
           {groups.map((group) => (
             <div key={group} className="side-group">
@@ -390,6 +408,7 @@ function MobileNav({
               <ChevronRight size={16} />
             </Link>
             <ChurchSwitch className="church-switch menu-church" />
+            <RequestsNotice className="requests-notice menu-requests" />
             {groups.map((group) => (
               <section key={group} className="menu-group">
                 <h3>{group}</h3>

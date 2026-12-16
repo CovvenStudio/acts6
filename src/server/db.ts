@@ -68,6 +68,21 @@ export interface ChurchDoc {
   /** The church made for data that existed before there were churches: its admin completes name and address. */
   needs_setup?: boolean;
 }
+/** Someone who belongs to no church asks to register one; the system owners (ADMIN_EMAILS) decide. */
+export interface ChurchRequestDoc {
+  _id: string;
+  user_id: string;
+  email: string;
+  /** The person's name, for whoever approves. */
+  user_name: string;
+  church_name: string;
+  address: string;
+  status: "pending" | "approved" | "refused";
+  created_at: string;
+  decided_at: string | null;
+  /** The church made on approval. */
+  church_id: string | null;
+}
 /** Who administers a church, by login e-mail (members get in through their member record). */
 export interface MembershipDoc {
   _id: string;
@@ -202,6 +217,8 @@ async function ensureIndexes(db: Db) {
     db.collection("users").createIndex({ email: 1 }, { unique: true }),
     db.collection("sessions").createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.collection("memberships").createIndex({ email: 1 }),
+    db.collection("church_requests").createIndex({ user_id: 1, created_at: -1 }),
+    db.collection("church_requests").createIndex({ status: 1 }),
     db
       .collection("memberships")
       .createIndex({ church_id: 1, email: 1 }, { unique: true, name: "church_email_unique" }),
@@ -238,6 +255,7 @@ export async function collections() {
     sessions: c<SessionDoc>("sessions"),
     churches: c<ChurchDoc>("churches"),
     memberships: c<MembershipDoc>("memberships"),
+    churchRequests: c<ChurchRequestDoc>("church_requests"),
     members: c<Stored<Member>>("members"),
     functions: c<Stored<ServiceFunction>>("service_functions"),
     services: c<Stored<Service>>("services"),
@@ -275,6 +293,7 @@ const GLOBAL = new Set<keyof Collections>([
   "users",
   "sessions",
   "churches",
+  "churchRequests",
   "pushSubscriptions",
   "reminders",
 ]);
@@ -379,6 +398,9 @@ export function out<T extends { _id: string }>(doc: T): Omit<T, "_id"> & { id: s
 }
 export const newId = () => crypto.randomUUID();
 export const nowIso = () => new Date().toISOString();
+
+/** The system owners: they approve new churches. */
+export const isOwner = (email: string) => adminEmails().includes(email.toLowerCase());
 
 export function adminEmails(): string[] {
   return (process.env["ADMIN_EMAILS"] ?? "")

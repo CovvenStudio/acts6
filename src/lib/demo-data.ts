@@ -142,6 +142,7 @@ export const demoData: JuntaData = {
     address: "Rua da Esperança, 120, Lisboa",
   },
   church_count: 1,
+  pending_requests: 0,
   admin_emails: ["membro1@exemplo.com"],
   profile: {
     id: "demo-user",
