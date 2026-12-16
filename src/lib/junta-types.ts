@@ -764,7 +764,7 @@ export interface SystemChurch {
   created_at: string;
   /** Still the church made for the older data, without name and address. */
   needs_setup: boolean;
-  admins: { name: string; email: string }[];
+  admins: { name: string; email: string; photo_url: string | null }[];
   members: number;
   active_members: number;
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Church, Clock, MapPin, Search, ShieldCheck, Users } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Search, ShieldCheck, Users } from "lucide-react";
 import { Busy } from "./loader";
 import { Avatar } from "./junta-common";
 import { listSystemChurches, listSystemUsers } from "@/lib/junta.functions";
@@ -19,6 +19,24 @@ const dayTime = (iso: string | null) =>
         minute: "2-digit",
       })
     : "Nunca";
+/** "Dez 2026". */
+function monthYear(iso: string) {
+  const d = new Date(iso);
+  const month = d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+  return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${d.getFullYear()}`;
+}
+/** Up to two initials of the church's own words ("Igreja Presbiteriana Central" → "PC"). */
+function initials(name: string) {
+  const skip = /^(igreja|da|de|do|das|dos|e|a|o)$/i;
+  const words = name.split(/\s+/).filter(Boolean);
+  const own = words.filter((w) => !skip.test(w));
+  return (own.length ? own : words)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+}
+/** A stable color for each church. */
+const toneOf = (id: string) => [...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5;
 /** Accent- and case-insensitive search. */
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -87,49 +105,69 @@ export function SystemChurches() {
           {!list.length ? (
             <div className="approvals-empty">Nenhuma igreja encontrada.</div>
           ) : (
-            <ul className="system-cards">
+            <ul className="church-cards">
               {list.map((c) => (
-                <li key={c.id} className="system-card">
-                  <div className="system-card-head">
-                    <span className="church-mark" aria-hidden="true">
-                      <Church size={18} />
+                <li key={c.id} className="church-card">
+                  <div className="church-card-head">
+                    <span className={`church-monogram tone-${toneOf(c.id)}`} aria-hidden="true">
+                      {initials(c.name)}
                     </span>
-                    <div className="system-card-title">
+                    <div className="church-card-title">
                       <strong>{c.name}</strong>
                       <small>
-                        <MapPin size={12} aria-hidden="true" />
+                        <MapPin size={13} aria-hidden="true" />
                         {c.address || "Sem morada"}
                       </small>
                     </div>
-                    {c.needs_setup && <span className="church-role waiting">Por completar</span>}
+                    <span className={`church-state ${c.needs_setup ? "setup" : "ok"}`}>
+                      {c.needs_setup ? "Por completar" : "Ativa"}
+                    </span>
                   </div>
-                  <dl className="system-facts">
+                  <div className="church-stats">
                     <div>
-                      <dt>Membros</dt>
-                      <dd>
-                        {c.active_members}
-                        {c.members > c.active_members && (
-                          <small> (+{c.members - c.active_members} inativos)</small>
-                        )}
-                      </dd>
+                      <span className="church-stat-icon members" aria-hidden="true">
+                        <Users size={15} />
+                      </span>
+                      <strong>{c.active_members}</strong>
+                      <small>
+                        {c.active_members === 1 ? "membro ativo" : "membros ativos"}
+                        {c.members > c.active_members &&
+                          ` · ${c.members - c.active_members} inativos`}
+                      </small>
                     </div>
                     <div>
-                      <dt>Cadastrada em</dt>
-                      <dd>{day(c.created_at)}</dd>
+                      <span className="church-stat-icon admins" aria-hidden="true">
+                        <ShieldCheck size={15} />
+                      </span>
+                      <strong>{c.admins.length}</strong>
+                      <small>{c.admins.length === 1 ? "administrador" : "administradores"}</small>
                     </div>
-                    <div className="system-admins">
-                      <dt>Administradores</dt>
-                      <dd>
-                        {c.admins.length
-                          ? c.admins.map((a) => (
-                              <span key={a.email}>
-                                {a.name || "Ainda não entrou"} <small>{a.email}</small>
-                              </span>
-                            ))
-                          : "—"}
-                      </dd>
+                    <div>
+                      <span className="church-stat-icon since" aria-hidden="true">
+                        <CalendarDays size={15} />
+                      </span>
+                      <strong className="church-stat-date">{monthYear(c.created_at)}</strong>
+                      <small>cadastrada</small>
                     </div>
-                  </dl>
+                  </div>
+                  <div className="church-admins">
+                    <span className="church-admins-label">Administradores</span>
+                    {c.admins.length ? (
+                      <ul>
+                        {c.admins.map((a) => (
+                          <li key={a.email}>
+                            <Avatar name={a.name || a.email} photo={a.photo_url} />
+                            <span>
+                              <strong>{a.name || "Ainda não entrou"}</strong>
+                              <small>{a.email}</small>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Sem administrador.</p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

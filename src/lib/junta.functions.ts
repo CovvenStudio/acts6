@@ -233,10 +233,10 @@ export const listSystemChurches = createServerFn({ method: "GET" })
     const users = await db.users
       .find(
         { email: { $in: [...new Set(memberships.map((m) => m.email))] } },
-        { projection: { email: 1, name: 1 } },
+        { projection: { email: 1, name: 1, photo_url: 1 } },
       )
       .toArray();
-    const nameOf = new Map(users.map((u) => [u.email.toLowerCase(), u.name]));
+    const userOf = new Map(users.map((u) => [u.email.toLowerCase(), u]));
     return churches.map((c) => {
       const mine = members.filter((m) => m.church_id === c._id);
       return {
@@ -247,7 +247,11 @@ export const listSystemChurches = createServerFn({ method: "GET" })
         needs_setup: Boolean(c.needs_setup),
         admins: memberships
           .filter((m) => m.church_id === c._id)
-          .map((m) => ({ email: m.email, name: nameOf.get(m.email) ?? "" })),
+          .map((m) => ({
+            email: m.email,
+            name: userOf.get(m.email)?.name ?? "",
+            photo_url: userOf.get(m.email)?.photo_url ?? null,
+          })),
         members: mine.length,
         active_members: mine.filter((m) => m.active).length,
       };

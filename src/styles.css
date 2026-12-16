@@ -9657,3 +9657,231 @@ a.church-switch:hover {
     grid-column: 1 / -1;
   }
 }
+
+/* ---- Admin: church cards ---- */
+.church-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.church-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #e6e8ee;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff, #fbfcfe);
+  box-shadow:
+    0 1px 2px #1c22300a,
+    0 12px 30px -20px #1c223040;
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+.church-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 2px #1c22300a,
+    0 18px 36px -18px #1c223055;
+}
+.church-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.church-monogram {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 #ffffff40,
+    0 8px 18px -8px #1c223066;
+}
+.church-monogram.tone-0 {
+  background: linear-gradient(145deg, #4f74e3, #2f4fb8);
+}
+.church-monogram.tone-1 {
+  background: linear-gradient(145deg, #8b6be0, #5e3fb8);
+}
+.church-monogram.tone-2 {
+  background: linear-gradient(145deg, #2fae8a, #1a7e62);
+}
+.church-monogram.tone-3 {
+  background: linear-gradient(145deg, #e08a3c, #b9601a);
+}
+.church-monogram.tone-4 {
+  background: linear-gradient(145deg, #3a4254, #12151c);
+}
+.church-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+.church-card-title strong {
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.church-card-title small {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.church-card-title small svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.church-state {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.church-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.church-state.ok {
+  color: #1f7a45;
+  background: #e6f6ec;
+}
+.church-state.setup {
+  color: #9a5b00;
+  background: #fff4e5;
+}
+.church-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.church-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f4f6fa;
+}
+.church-stat-icon {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+.church-stat-icon.members {
+  color: #1f7a45;
+  background: #dff3e7;
+}
+.church-stat-icon.admins {
+  color: #3657c9;
+  background: #e3e9ff;
+}
+.church-stat-icon.since {
+  color: #9a5b00;
+  background: #fdeed7;
+}
+.church-stats strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.church-stats strong.church-stat-date {
+  font-size: 16px;
+  padding-top: 4px;
+}
+.church-stats small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+.church-admins {
+  padding-top: 14px;
+  border-top: 1px dashed #e3e6ec;
+}
+.church-admins-label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #8a909c;
+}
+.church-admins ul {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.church-admins li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.church-admins li > span:last-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.church-admins strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.church-admins small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.church-admins p {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 760px) {
+  .church-cards {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 420px) {
+  .church-stats {
+    gap: 6px;
+  }
+  .church-stats > div {
+    padding: 10px;
+  }
+  .church-stats strong {
+    font-size: 19px;
+  }
+}
