@@ -92,8 +92,16 @@ export async function currentSession(): Promise<{ user: UserDoc; session: Sessio
   });
   if (!session) return null;
   const user = await c.users.findOne({ _id: session.user_id });
-  return user ? { user, session } : null;
+  if (!user) return null;
+  // Remember when the person last used the app; at most once every few minutes, in the background.
+  const seen = user.last_seen_at ? Date.parse(user.last_seen_at) : 0;
+  if (Date.now() - seen > SEEN_EVERY)
+    void c.users
+      .updateOne({ _id: user._id }, { $set: { last_seen_at: nowIso() } })
+      .catch(() => undefined);
+  return { user, session };
 }
+const SEEN_EVERY = 5 * 60_000;
 
 /** What this user is in a church: admin (by e-mail), member (an active member record) or nothing. */
 export async function churchRole(

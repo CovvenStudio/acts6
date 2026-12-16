@@ -775,8 +775,8 @@ export interface SystemUser {
   email: string;
   photo_url: string | null;
   created_at: string;
-  /** The latest sign-in (null if none is recorded). */
-  last_login: string | null;
+  /** The latest use of the app (null if none is recorded). */
+  last_seen: string | null;
   churches: { id: string; name: string; admin: boolean }[];
   /** owner: system owner; approved: may register churches; pending/refused: access request. */
   access: "owner" | "approved" | "pending" | "refused" | "member" | "none";

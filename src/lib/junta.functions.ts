@@ -291,8 +291,9 @@ export const listSystemUsers = createServerFn({ method: "GET" })
         .map((m) => m.church_id ?? "");
       const ids = [...new Set([...admin, ...member])].filter((id) => churchName.has(id));
       const session = lastLogin.get(u._id);
-      // Recorded at each sign-in; older accounts fall back to their latest session.
-      const last = u.last_login_at ?? (session ? new Date(session).toISOString() : null);
+      // The latest use of the app; before it was recorded, the latest sign-in or session.
+      const last =
+        u.last_seen_at ?? u.last_login_at ?? (session ? new Date(session).toISOString() : null);
       const asked = request.get(u._id);
       return {
         id: u._id,
@@ -300,7 +301,7 @@ export const listSystemUsers = createServerFn({ method: "GET" })
         email: u.email,
         photo_url: u.photo_url,
         created_at: u.created_at,
-        last_login: last,
+        last_seen: last,
         churches: ids.map((id) => ({ id, name: churchName.get(id) ?? "", admin: admin.has(id) })),
         access: isOwner(email)
           ? "owner"

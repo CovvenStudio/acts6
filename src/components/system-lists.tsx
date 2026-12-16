@@ -246,8 +246,8 @@ export function SystemUsers() {
                       <dd>{day(u.created_at)}</dd>
                     </div>
                     <div>
-                      <dt>Último login</dt>
-                      <dd>{dayTime(u.last_login)}</dd>
+                      <dt>Último acesso</dt>
+                      <dd>{dayTime(u.last_seen)}</dd>
                     </div>
                   </dl>
                 </li>

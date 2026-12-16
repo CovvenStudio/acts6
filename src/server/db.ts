@@ -37,6 +37,8 @@ export interface UserDoc {
   created_at: string;
   /** The latest sign-in with Google. */
   last_login_at?: string;
+  /** The latest use of the app (updated at most every few minutes). */
+  last_seen_at?: string;
   /** When a system owner let this person register churches (null/absent: not allowed). */
   approved_at?: string | null;
 }
