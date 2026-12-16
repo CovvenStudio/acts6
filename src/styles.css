@@ -8931,17 +8931,16 @@ a.church-switch:hover {
   font-size: 10.5px;
   color: var(--muted-foreground);
 }
-/* Long names use up to two lines, then end in "…"; the full name is in the tooltip. */
+/* Long names use up to three lines, then end in "…"; the full name is in the tooltip. */
 .church-switch-text strong {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.3;
-  text-wrap: balance;
 }
 .church-switch-go {
   flex-shrink: 0;
