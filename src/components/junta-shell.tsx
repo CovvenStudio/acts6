@@ -55,7 +55,7 @@ function ChurchSwitch({ className }: { className: string }) {
       to="/igrejas"
       className={className}
       data-tip={data.church.name}
-      title={data.church_count > 1 ? "Trocar de igreja" : "Igrejas"}
+      title={`${data.church.name} · ${data.church_count > 1 ? "Trocar de igreja" : "Igrejas"}`}
       aria-label={`${data.church.name}: trocar de igreja`}
     >
       {inner}
@@ -267,7 +267,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="topbar">
           <div className="topbar-left">
             <span className="topbar-breadcrumb">
-              {data.church.name} <span>/</span>
+              <em className="topbar-church" title={data.church.name}>
+                {data.church.name}
+              </em>{" "}
+              <span>/</span>
             </span>
             <span className="topbar-title">{current.label}</span>
             {data.demo && (
