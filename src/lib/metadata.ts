@@ -28,7 +28,7 @@ export const shareHead = ({
     { title: `${title} · Diakon6` },
     { name: "description", content: description },
     { name: "robots", content: "noindex, nofollow" },
-    { property: "og:site_name", content: "Diakon6 · Junta Diaconal" },
+    { property: "og:site_name", content: "Diakon6 — Servimos pela graça. Para a glória de Deus." },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:type", content: "website" },
@@ -36,15 +36,18 @@ export const shareHead = ({
     ...(site
       ? [
           { property: "og:url", content: `${site}${path}` },
-          { property: "og:image", content: `${site}/brand/og-default.png` },
+          { property: "og:image", content: `${site}/brand/og-soli-deo-gloria.png` },
           { property: "og:image:width", content: "1200" },
           { property: "og:image:height", content: "630" },
-          { property: "og:image:alt", content: "Diakon6 · Junta Diaconal" },
+          {
+            property: "og:image:alt",
+            content: "Diakon6 — Servimos pela graça. Para a glória de Deus.",
+          },
         ]
       : []),
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
-    ...(site ? [{ name: "twitter:image", content: `${site}/brand/og-default.png` }] : []),
+    ...(site ? [{ name: "twitter:image", content: `${site}/brand/og-soli-deo-gloria.png` }] : []),
   ],
 });

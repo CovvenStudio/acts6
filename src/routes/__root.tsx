@@ -96,7 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Escalas, visitas, assistências e eventos da Junta Diaconal.",
       },
       { property: "og:site_name", content: "Diakon6 · Junta Diaconal" },
-      { property: "og:image", content: "/brand/og-default.png" },
+      { property: "og:image", content: "/brand/og-soli-deo-gloria.png" },
     ],
     links: [
       {
