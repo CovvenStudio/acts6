@@ -90,8 +90,11 @@ const MAX = 110;
  * Pull down at the top of the page to reload the data (touch screens), like a
  * native app: needed on iOS when the app is installed on the Home Screen.
  */
-export function PullToRefresh() {
+/** Pull down at the top of the page to reload its data. `onRefresh` reloads what queries don't hold. */
+export function PullToRefresh({ onRefresh }: { onRefresh?: () => Promise<unknown> } = {}) {
   const queryClient = useQueryClient();
+  const refreshRef = useRef(onRefresh);
+  refreshRef.current = onRefresh;
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const pullRef = useRef(0);
@@ -115,7 +118,7 @@ export function PullToRefresh() {
       (target instanceof Element &&
         Boolean(
           target.closest(
-            ".bottom-nav, .topbar, a, button, input, select, textarea, label, .rgrid-scroll, [data-no-pull]",
+            ".bottom-nav, .topbar, .system-bar, a, button, input, select, textarea, label, .rgrid-scroll, [data-no-pull]",
           ),
         ));
     // touchmove is only watched during a possible pull, so normal scrolling stays smooth.
@@ -161,6 +164,7 @@ export function PullToRefresh() {
       try {
         await Promise.all([
           queryClient.refetchQueries({ type: "active" }),
+          refreshRef.current?.(),
           new Promise((r) => setTimeout(r, 500)),
         ]);
       } finally {

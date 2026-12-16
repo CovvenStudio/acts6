@@ -35,6 +35,8 @@ export interface UserDoc {
   role: Role;
   google_sub: string | null;
   created_at: string;
+  /** The latest sign-in with Google. */
+  last_login_at?: string;
   /** When a system owner let this person register churches (null/absent: not allowed). */
   approved_at?: string | null;
 }

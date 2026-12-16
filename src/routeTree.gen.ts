@@ -27,6 +27,8 @@ import { Route as PainelPerfilRouteImport } from './routes/_painel/perfil'
 import { Route as PainelVisitacaoRouteImport } from './routes/_painel/visitacao'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAprovacoesRouteImport } from './routes/admin/aprovacoes'
+import { Route as AdminIgrejasRouteImport } from './routes/admin/igrejas'
+import { Route as AdminUsuariosRouteImport } from './routes/admin/usuarios'
 import { Route as DemoIndexRouteImport } from './routes/demo/index'
 import { Route as DemoAssistenciasRouteImport } from './routes/demo/assistencias'
 import { Route as DemoCultosRouteImport } from './routes/demo/cultos'
@@ -133,6 +135,16 @@ const AdminAprovacoesRoute = AdminAprovacoesRouteImport.update({
   path: '/aprovacoes',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminIgrejasRoute = AdminIgrejasRouteImport.update({
+  id: '/igrejas',
+  path: '/igrejas',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
+  getParentRoute: () => AdminRoute,
+} as any)
 const DemoIndexRoute = DemoIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -231,6 +243,8 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof PainelPerfilRoute
   '/visitacao': typeof PainelVisitacaoRoute
   '/admin/aprovacoes': typeof AdminAprovacoesRoute
+  '/admin/igrejas': typeof AdminIgrejasRoute
+  '/admin/usuarios': typeof AdminUsuariosRoute
   '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/escalas': typeof DemoEscalasRoute
@@ -264,6 +278,8 @@ export interface FileRoutesByTo {
   '/perfil': typeof PainelPerfilRoute
   '/visitacao': typeof PainelVisitacaoRoute
   '/admin/aprovacoes': typeof AdminAprovacoesRoute
+  '/admin/igrejas': typeof AdminIgrejasRoute
+  '/admin/usuarios': typeof AdminUsuariosRoute
   '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/escalas': typeof DemoEscalasRoute
@@ -301,6 +317,8 @@ export interface FileRoutesById {
   '/_painel/perfil': typeof PainelPerfilRoute
   '/_painel/visitacao': typeof PainelVisitacaoRoute
   '/admin/aprovacoes': typeof AdminAprovacoesRoute
+  '/admin/igrejas': typeof AdminIgrejasRoute
+  '/admin/usuarios': typeof AdminUsuariosRoute
   '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/escalas': typeof DemoEscalasRoute
@@ -338,6 +356,8 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/visitacao'
     | '/admin/aprovacoes'
+    | '/admin/igrejas'
+    | '/admin/usuarios'
     | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/escalas'
@@ -371,6 +391,8 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/visitacao'
     | '/admin/aprovacoes'
+    | '/admin/igrejas'
+    | '/admin/usuarios'
     | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/escalas'
@@ -407,6 +429,8 @@ export interface FileRouteTypes {
     | '/_painel/perfil'
     | '/_painel/visitacao'
     | '/admin/aprovacoes'
+    | '/admin/igrejas'
+    | '/admin/usuarios'
     | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/escalas'
@@ -569,6 +593,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAprovacoesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/igrejas': {
+      id: '/admin/igrejas'
+      path: '/igrejas'
+      fullPath: '/admin/igrejas'
+      preLoaderRoute: typeof AdminIgrejasRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/usuarios': {
+      id: '/admin/usuarios'
+      path: '/usuarios'
+      fullPath: '/admin/usuarios'
+      preLoaderRoute: typeof AdminUsuariosRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/demo/': {
       id: '/demo/'
       path: '/'
@@ -715,11 +753,15 @@ const PainelRouteWithChildren =
 
 interface AdminRouteChildren {
   AdminAprovacoesRoute: typeof AdminAprovacoesRoute
+  AdminIgrejasRoute: typeof AdminIgrejasRoute
+  AdminUsuariosRoute: typeof AdminUsuariosRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAprovacoesRoute: AdminAprovacoesRoute,
+  AdminIgrejasRoute: AdminIgrejasRoute,
+  AdminUsuariosRoute: AdminUsuariosRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 

@@ -47,6 +47,7 @@ export async function signIn(profile: {
       role: "member",
       google_sub: profile.sub,
       created_at: nowIso(),
+      last_login_at: nowIso(),
     };
     await c.users.insertOne(user);
   } else {
@@ -56,6 +57,7 @@ export async function signIn(profile: {
         $set: {
           google_sub: profile.sub,
           photo_url: profile.picture ?? user.photo_url,
+          last_login_at: nowIso(),
         },
       },
     );

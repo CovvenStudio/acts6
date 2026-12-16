@@ -756,6 +756,31 @@ export interface AccessRequest {
   created_at: string;
   decided_at: string | null;
 }
+/** System area: one church with its numbers. */
+export interface SystemChurch {
+  id: string;
+  name: string;
+  address: string;
+  created_at: string;
+  /** Still the church made for the older data, without name and address. */
+  needs_setup: boolean;
+  admins: { name: string; email: string }[];
+  members: number;
+  active_members: number;
+}
+/** System area: one person who signed in, and where they belong. */
+export interface SystemUser {
+  id: string;
+  name: string;
+  email: string;
+  photo_url: string | null;
+  created_at: string;
+  /** The latest sign-in (null if none is recorded). */
+  last_login: string | null;
+  churches: { id: string; name: string; admin: boolean }[];
+  /** owner: system owner; approved: may register churches; pending/refused: access request. */
+  access: "owner" | "approved" | "pending" | "refused" | "member" | "none";
+}
 /** The church picker: the person's churches and what they may do. */
 export interface ChurchesView {
   name: string;

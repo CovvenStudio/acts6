@@ -7,6 +7,8 @@ import {
   donationList,
   type AccessRequest,
   type ChurchesView,
+  type SystemChurch,
+  type SystemUser,
   type Duty,
   type JuntaData,
   type Member,
@@ -210,6 +212,103 @@ export const getSystemAccess = createServerFn({ method: "GET" })
       photo_url: user.photo_url,
       pending: await db.accessRequests.countDocuments({ status: "pending" }),
     };
+  });
+
+async function assertOwner(user: { email: string }) {
+  const { isOwner } = await import("@/server/db");
+  if (!isOwner(user.email)) throw new Error("Apenas os responsáveis pelo sistema veem isto.");
+}
+
+/** System area: every church, with its admins and how many members it has. */
+export const listSystemChurches = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }): Promise<SystemChurch[]> => {
+    await assertOwner(context.user);
+    const { db } = context;
+    const [churches, memberships, members] = await Promise.all([
+      db.churches.find().sort({ created_at: -1 }).toArray(),
+      db.memberships.find({ role: "admin" }).toArray(),
+      db.members.find({}, { projection: { church_id: 1, active: 1 } }).toArray(),
+    ]);
+    const users = await db.users
+      .find(
+        { email: { $in: [...new Set(memberships.map((m) => m.email))] } },
+        { projection: { email: 1, name: 1 } },
+      )
+      .toArray();
+    const nameOf = new Map(users.map((u) => [u.email.toLowerCase(), u.name]));
+    return churches.map((c) => {
+      const mine = members.filter((m) => m.church_id === c._id);
+      return {
+        id: c._id,
+        name: c.name,
+        address: c.address,
+        created_at: c.created_at,
+        needs_setup: Boolean(c.needs_setup),
+        admins: memberships
+          .filter((m) => m.church_id === c._id)
+          .map((m) => ({ email: m.email, name: nameOf.get(m.email) ?? "" })),
+        members: mine.length,
+        active_members: mine.filter((m) => m.active).length,
+      };
+    });
+  });
+
+/** System area: everyone who signed in, their churches and the state of their access. */
+export const listSystemUsers = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }): Promise<SystemUser[]> => {
+    await assertOwner(context.user);
+    const { isOwner } = await import("@/server/db");
+    const { db } = context;
+    const [users, churches, memberships, members, requests, logins] = await Promise.all([
+      db.users.find().sort({ created_at: -1 }).toArray(),
+      db.churches.find({}, { projection: { name: 1 } }).toArray(),
+      db.memberships.find({ role: "admin" }).toArray(),
+      db.members
+        .find({ active: true }, { projection: { church_id: 1, user_id: 1, email: 1 } })
+        .toArray(),
+      db.accessRequests.find().sort({ created_at: 1 }).toArray(),
+      db.sessions
+        .aggregate<{ _id: string; last: Date }>([
+          { $group: { _id: "$user_id", last: { $max: "$created_at" } } },
+        ])
+        .toArray(),
+    ]);
+    const churchName = new Map(churches.map((c) => [c._id, c.name]));
+    const lastLogin = new Map(logins.map((l) => [l._id, l.last]));
+    // The latest request of each person (sorted oldest first, so the last one wins).
+    const request = new Map(requests.map((r) => [r.user_id, r.status]));
+    return users.map((u) => {
+      const email = u.email.toLowerCase();
+      const admin = new Set(memberships.filter((m) => m.email === email).map((m) => m.church_id));
+      const member = members
+        .filter((m) => m.user_id === u._id || m.email === email)
+        .map((m) => m.church_id ?? "");
+      const ids = [...new Set([...admin, ...member])].filter((id) => churchName.has(id));
+      const session = lastLogin.get(u._id);
+      // Recorded at each sign-in; older accounts fall back to their latest session.
+      const last = u.last_login_at ?? (session ? new Date(session).toISOString() : null);
+      const asked = request.get(u._id);
+      return {
+        id: u._id,
+        name: u.name,
+        email: u.email,
+        photo_url: u.photo_url,
+        created_at: u.created_at,
+        last_login: last,
+        churches: ids.map((id) => ({ id, name: churchName.get(id) ?? "", admin: admin.has(id) })),
+        access: isOwner(email)
+          ? "owner"
+          : u.approved_at
+            ? "approved"
+            : ids.length
+              ? "member"
+              : asked === "pending" || asked === "refused"
+                ? asked
+                : "none",
+      };
+    });
   });
 
 /** Asks again after a refusal, or asks to register another church. */

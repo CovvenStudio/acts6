@@ -1,7 +1,15 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, Church, LogOut, ShieldCheck, Users } from "lucide-react";
 import { Avatar } from "@/components/junta-common";
+import { FetchIndicator, PullToRefresh } from "@/components/loader";
 import { getSession, getSystemAccess, signOut } from "@/lib/junta.functions";
 import { pageHead } from "@/lib/metadata";
 
@@ -20,11 +28,16 @@ export const Route = createFileRoute("/admin")({
   component: SystemLayout,
 });
 
-const sections = [{ to: "/admin/aprovacoes", label: "Aprovações", icon: ShieldCheck }] as const;
+const sections = [
+  { to: "/admin/aprovacoes", label: "Aprovações", icon: ShieldCheck },
+  { to: "/admin/igrejas", label: "Igrejas", icon: Church },
+  { to: "/admin/usuarios", label: "Usuários", icon: Users },
+] as const;
 
 function SystemLayout() {
   const access = Route.useLoaderData();
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   async function leave() {
@@ -71,6 +84,9 @@ function SystemLayout() {
       <main className="system-content" id="conteudo">
         <Outlet />
       </main>
+      <FetchIndicator />
+      {/* Pull down to reload the page's lists and the count of pending requests. */}
+      <PullToRefresh onRefresh={() => router.invalidate()} />
     </div>
   );
 }

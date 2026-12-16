@@ -9496,3 +9496,164 @@ a.church-switch:hover {
     padding: 24px 16px 48px;
   }
 }
+.system-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.system-search {
+  flex: 1;
+  position: relative;
+  display: block;
+}
+.system-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9aa0ab;
+}
+.system-search input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 14px;
+}
+.system-search input:focus {
+  outline: 3px solid #4278f526;
+  border-color: var(--highlight);
+}
+.system-total {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.system-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.system-card {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+.system-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.system-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.system-card-title strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.system-card-title small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.system-facts {
+  display: grid;
+  grid-template-columns: 120px 140px minmax(0, 1fr);
+  gap: 14px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.system-user-card .system-facts {
+  grid-template-columns: minmax(0, 1fr) 150px 140px;
+}
+.system-facts dd {
+  white-space: nowrap;
+}
+.system-admins dd {
+  white-space: normal;
+}
+.system-facts dt {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  margin-bottom: 3px;
+}
+.system-facts dd {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.system-facts dd small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.system-admins dd {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.system-admins dd span {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.system-access {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #5b6270;
+  background: #f0f2f5;
+}
+.system-access.owner,
+.system-access.approved {
+  color: #3657c9;
+  background: #e8eeff;
+}
+.system-access.member {
+  color: #1f7a45;
+  background: #e6f6ec;
+}
+.system-access.pending {
+  color: #9a5b00;
+  background: #fff4e5;
+}
+.system-access.refused {
+  color: #b42318;
+  background: #fdecea;
+}
+@media (max-width: 640px) {
+  .system-toolbar {
+    flex-wrap: wrap;
+  }
+  .system-card-head {
+    flex-wrap: wrap;
+  }
+  .system-facts,
+  .system-user-card .system-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .system-admins {
+    grid-column: 1 / -1;
+  }
+}
