@@ -9162,52 +9162,7 @@ a.church-switch:hover {
   color: var(--muted-foreground);
 }
 
-/* ---- Church requests: approval by the system owners ---- */
-.requests-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0 0;
-  padding: 7px 10px;
-  border-radius: 11px;
-  background: #fff4e5;
-  color: #9a5b00;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.requests-notice:hover {
-  background: #ffecd1;
-}
-.requests-notice-text {
-  flex: 1;
-  min-width: 0;
-}
-.requests-notice-count {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #e07b00;
-  color: #fff;
-  font-size: 11px;
-}
-.is-collapsed .side-requests {
-  justify-content: center;
-  padding: 7px 0;
-}
-.is-collapsed .side-requests .requests-notice-text,
-.is-collapsed .side-requests > svg {
-  display: none;
-}
-.menu-requests {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  font-size: 13px;
-}
+/* ---- Access requests: approval by the system owners ---- */
 .church-request-note {
   display: flex;
   align-items: flex-start;
@@ -9252,20 +9207,6 @@ a.church-switch:hover {
   color: var(--foreground);
   font-weight: 600;
 }
-.church-refused {
-  margin: -8px 0 20px;
-}
-.church-requests {
-  margin-top: 34px;
-}
-.church-requests h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-size: 15px;
-  font-weight: 600;
-}
 .church-requests-count {
   min-width: 20px;
   height: 20px;
@@ -9277,11 +9218,48 @@ a.church-switch:hover {
   color: #fff;
   font-size: 11.5px;
 }
-.church-requests-empty {
-  font-size: 13px;
+.church-mark.waiting {
+  color: #9a5b00;
+  background: #fff4e5;
+}
+.church-mark.refused,
+.church-role.refused {
+  color: #b42318;
+  background: #fdecea;
+}
+.approvals {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  max-width: 820px;
+}
+.approvals-loading {
   color: var(--muted-foreground);
 }
-.church-requests ul {
+.approvals-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.approvals-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+}
+.approvals-empty svg {
+  flex-shrink: 0;
+  color: #2f9e5b;
+}
+.approvals-list,
+.approvals-history {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -9289,37 +9267,95 @@ a.church-switch:hover {
   padding: 0;
   list-style: none;
 }
-.church-request {
-  padding: 14px 16px;
+.approval-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
   border: 1px solid #f3d6a8;
-  border-radius: 16px;
+  border-radius: 18px;
   background: #fffaf2;
 }
-.church-request-head strong {
-  display: block;
+.approval-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.approval-who strong {
   font-size: 15px;
   font-weight: 600;
 }
-.church-request-head small {
-  display: block;
-  margin-top: 2px;
+.approval-who small {
   font-size: 12.5px;
-  color: var(--muted-foreground);
-}
-.church-request-who {
-  margin-top: 10px;
-  font-size: 12.5px;
-  line-height: 1.6;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
-.church-request-who strong {
-  color: var(--foreground);
+.approval-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #9a5b00;
+}
+.approval-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.approvals-history li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.approval-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
 }
-.church-request-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
+.approval-status.approved {
+  color: #1f7a45;
+  background: #e6f6ec;
+}
+.approval-status.refused {
+  color: #b42318;
+  background: #fdecea;
+}
+.approval-date {
+  flex-shrink: 0;
+  width: 150px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 640px) {
+  .approval-card {
+    flex-wrap: wrap;
+  }
+  .approval-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .approvals-history li {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .approvals-history .approval-who {
+    flex-basis: 100%;
+  }
+  .approval-date {
+    width: auto;
+    text-align: left;
+  }
 }

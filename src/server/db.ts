@@ -35,6 +35,8 @@ export interface UserDoc {
   role: Role;
   google_sub: string | null;
   created_at: string;
+  /** When a system owner let this person register churches (null/absent: not allowed). */
+  approved_at?: string | null;
 }
 /** One device that accepts push notifications for a user. */
 export interface PushSubscriptionDoc {
@@ -68,20 +70,17 @@ export interface ChurchDoc {
   /** The church made for data that existed before there were churches: its admin completes name and address. */
   needs_setup?: boolean;
 }
-/** Someone who belongs to no church asks to register one; the system owners (ADMIN_EMAILS) decide. */
-export interface ChurchRequestDoc {
+/** Someone who belongs to no church asks for access; a system owner (ADMIN_EMAILS) decides.
+ * Once approved, the person may register their church. */
+export interface AccessRequestDoc {
   _id: string;
   user_id: string;
   email: string;
   /** The person's name, for whoever approves. */
   user_name: string;
-  church_name: string;
-  address: string;
   status: "pending" | "approved" | "refused";
   created_at: string;
   decided_at: string | null;
-  /** The church made on approval. */
-  church_id: string | null;
 }
 /** Who administers a church, by login e-mail (members get in through their member record). */
 export interface MembershipDoc {
@@ -217,8 +216,8 @@ async function ensureIndexes(db: Db) {
     db.collection("users").createIndex({ email: 1 }, { unique: true }),
     db.collection("sessions").createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.collection("memberships").createIndex({ email: 1 }),
-    db.collection("church_requests").createIndex({ user_id: 1, created_at: -1 }),
-    db.collection("church_requests").createIndex({ status: 1 }),
+    db.collection("access_requests").createIndex({ user_id: 1, created_at: -1 }),
+    db.collection("access_requests").createIndex({ status: 1, created_at: -1 }),
     db
       .collection("memberships")
       .createIndex({ church_id: 1, email: 1 }, { unique: true, name: "church_email_unique" }),
@@ -255,7 +254,7 @@ export async function collections() {
     sessions: c<SessionDoc>("sessions"),
     churches: c<ChurchDoc>("churches"),
     memberships: c<MembershipDoc>("memberships"),
-    churchRequests: c<ChurchRequestDoc>("church_requests"),
+    accessRequests: c<AccessRequestDoc>("access_requests"),
     members: c<Stored<Member>>("members"),
     functions: c<Stored<ServiceFunction>>("service_functions"),
     services: c<Stored<Service>>("services"),
@@ -293,7 +292,7 @@ const GLOBAL = new Set<keyof Collections>([
   "users",
   "sessions",
   "churches",
-  "churchRequests",
+  "accessRequests",
   "pushSubscriptions",
   "reminders",
 ]);

@@ -14,6 +14,7 @@ import { Route as PainelRouteImport } from './routes/_painel'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as IgrejasRouteImport } from './routes/igrejas'
+import { Route as PainelAprovacoesRouteImport } from './routes/_painel/aprovacoes'
 import { Route as PainelAssistenciasRouteImport } from './routes/_painel/assistencias'
 import { Route as PainelCultosRouteImport } from './routes/_painel/cultos'
 import { Route as PainelEscalasRouteImport } from './routes/_painel/escalas'
@@ -64,6 +65,11 @@ const IgrejasRoute = IgrejasRouteImport.update({
   id: '/igrejas',
   path: '/igrejas',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PainelAprovacoesRoute = PainelAprovacoesRouteImport.update({
+  id: '/aprovacoes',
+  path: '/aprovacoes',
+  getParentRoute: () => PainelRoute,
 } as any)
 const PainelAssistenciasRoute = PainelAssistenciasRouteImport.update({
   id: '/assistencias',
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/igrejas': typeof IgrejasRoute
+  '/aprovacoes': typeof PainelAprovacoesRoute
   '/assistencias': typeof PainelAssistenciasRoute
   '/cultos': typeof PainelCultosRoute
   '/escalas': typeof PainelEscalasRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
   '/igrejas': typeof IgrejasRoute
+  '/aprovacoes': typeof PainelAprovacoesRoute
   '/assistencias': typeof PainelAssistenciasRoute
   '/cultos': typeof PainelCultosRoute
   '/escalas': typeof PainelEscalasRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/igrejas': typeof IgrejasRoute
+  '/_painel/aprovacoes': typeof PainelAprovacoesRoute
   '/_painel/assistencias': typeof PainelAssistenciasRoute
   '/_painel/cultos': typeof PainelCultosRoute
   '/_painel/escalas': typeof PainelEscalasRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/entrar'
     | '/igrejas'
+    | '/aprovacoes'
     | '/assistencias'
     | '/cultos'
     | '/escalas'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/'
     | '/entrar'
     | '/igrejas'
+    | '/aprovacoes'
     | '/assistencias'
     | '/cultos'
     | '/escalas'
@@ -364,6 +375,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/entrar'
     | '/igrejas'
+    | '/_painel/aprovacoes'
     | '/_painel/assistencias'
     | '/_painel/cultos'
     | '/_painel/escalas'
@@ -442,6 +454,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/igrejas'
       preLoaderRoute: typeof IgrejasRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_painel/aprovacoes': {
+      id: '/_painel/aprovacoes'
+      path: '/aprovacoes'
+      fullPath: '/aprovacoes'
+      preLoaderRoute: typeof PainelAprovacoesRouteImport
+      parentRoute: typeof PainelRoute
     }
     '/_painel/assistencias': {
       id: '/_painel/assistencias'
@@ -629,6 +648,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface PainelRouteChildren {
+  PainelAprovacoesRoute: typeof PainelAprovacoesRoute
   PainelAssistenciasRoute: typeof PainelAssistenciasRoute
   PainelCultosRoute: typeof PainelCultosRoute
   PainelEscalasRoute: typeof PainelEscalasRoute
@@ -642,6 +662,7 @@ interface PainelRouteChildren {
 }
 
 const PainelRouteChildren: PainelRouteChildren = {
+  PainelAprovacoesRoute: PainelAprovacoesRoute,
   PainelAssistenciasRoute: PainelAssistenciasRoute,
   PainelCultosRoute: PainelCultosRoute,
   PainelEscalasRoute: PainelEscalasRoute,

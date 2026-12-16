@@ -2070,6 +2070,7 @@ export function PublicSchedule({
     demo: false,
     church: { id: "", name: "", address: "" },
     church_count: 0,
+    owner: false,
     pending_requests: 0,
     admin_emails: [],
     profile: { id: "", name: "", email: "", phone: "", photo_url: null, created_at: "" },

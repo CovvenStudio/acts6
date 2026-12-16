@@ -5,8 +5,8 @@ import type { Collections } from "@/server/db";
 import { generateSchedule, assignmentWarnings } from "./scheduler";
 import {
   donationList,
+  type AccessRequest,
   type ChurchesView,
-  type ChurchRequest,
   type Duty,
   type JuntaData,
   type Member,
@@ -125,41 +125,129 @@ const requestOut = (r: {
   _id: string;
   user_name: string;
   email: string;
-  church_name: string;
-  address: string;
-  status: ChurchRequest["status"];
+  status: AccessRequest["status"];
   created_at: string;
-}): ChurchRequest => ({
+  decided_at: string | null;
+}): AccessRequest => ({
   id: r._id,
   user_name: r.user_name,
   email: r.email,
-  church_name: r.church_name,
-  address: r.address,
   status: r.status,
   created_at: r.created_at,
+  decided_at: r.decided_at,
 });
 
-/** The churches this person may open (picker after login), with church requests. */
+/** Tells the system owners on their devices (their in-app notifications belong to a church). */
+async function pushOwners(db: Collections, message: { title: string; body: string; url: string }) {
+  const { adminEmails } = await import("@/server/db");
+  const { sendPush } = await import("@/server/push");
+  const owners = await db.users
+    .find({ email: { $in: adminEmails() } }, { projection: { _id: 1 } })
+    .toArray();
+  await sendPush(
+    db,
+    owners.map((o) => o._id),
+    message,
+  ).catch((error: unknown) => console.error("push", error));
+}
+
+/** Records a pending access request (one at a time) and tells the owners. */
+async function askAccess(db: Collections, user: { _id: string; email: string; name: string }) {
+  if (await db.accessRequests.findOne({ user_id: user._id, status: "pending" })) return;
+  await db.accessRequests.insertOne({
+    _id: newId(),
+    user_id: user._id,
+    email: user.email.toLowerCase(),
+    user_name: user.name,
+    status: "pending",
+    created_at: nowIso(),
+    decided_at: null,
+  });
+  await pushOwners(db, {
+    title: "Pedido de acesso",
+    body: `${user.name} (${user.email}) pede acesso para cadastrar a sua igreja.`,
+    url: "/aprovacoes",
+  });
+}
+
+/** The churches this person may open (picker after login). Someone with no church who may not
+ * register one asks for access here, automatically, the first time. */
 export const listChurches = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }): Promise<ChurchesView> => {
     const { churchesOf } = await import("@/server/session");
     const { isOwner } = await import("@/server/db");
     const { db, user } = context;
-    const owner = isOwner(user.email);
-    const [churches, request, pending] = await Promise.all([
-      churchesOf(db, user),
-      db.churchRequests.find({ user_id: user._id }).sort({ created_at: -1 }).limit(1).next(),
-      owner ? db.churchRequests.find({ status: "pending" }).sort({ created_at: 1 }).toArray() : [],
-    ]);
+    const canCreate = isOwner(user.email) || Boolean(user.approved_at);
+    const churches = await churchesOf(db, user);
+    const latest = () =>
+      db.accessRequests.find({ user_id: user._id }).sort({ created_at: -1 }).limit(1).next();
+    let request = await latest();
+    if (!churches.length && !canCreate && !request) {
+      await askAccess(db, user);
+      request = await latest();
+    }
     return {
       name: user.name,
       email: user.email,
       churches,
-      owner,
+      can_create: canCreate,
       request: request ? requestOut(request) : null,
-      pending: pending.map(requestOut),
     };
+  });
+
+/** Asks again after a refusal, or asks to register another church. */
+export const requestAccess = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    await askAccess(context.db, context.user);
+    return true;
+  });
+
+/** System owners: who asked for access, waiting first, then the latest decisions. */
+export const listAccessRequests = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }): Promise<{ pending: AccessRequest[]; decided: AccessRequest[] }> => {
+    const { isOwner } = await import("@/server/db");
+    if (!isOwner(context.user.email))
+      throw new Error("Apenas os responsáveis pelo sistema veem os pedidos.");
+    const { db } = context;
+    const [pending, decided] = await Promise.all([
+      db.accessRequests.find({ status: "pending" }).sort({ created_at: 1 }).toArray(),
+      db.accessRequests
+        .find({ status: { $ne: "pending" } })
+        .sort({ decided_at: -1 })
+        .limit(50)
+        .toArray(),
+    ]);
+    return { pending: pending.map(requestOut), decided: decided.map(requestOut) };
+  });
+
+/** Approves (the person may register churches) or refuses an access request. System owners only. */
+export const decideAccess = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: uuid, approve: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    const { isOwner } = await import("@/server/db");
+    const { sendPush } = await import("@/server/push");
+    const { db, user } = context;
+    if (!isOwner(user.email)) throw new Error("Apenas os responsáveis pelo sistema podem decidir.");
+    const now = nowIso();
+    const request = await db.accessRequests.findOneAndUpdate(
+      { _id: data.id, status: "pending" },
+      { $set: { status: data.approve ? "approved" : "refused", decided_at: now } },
+    );
+    if (!request) throw new Error("Este pedido já foi decidido.");
+    if (data.approve)
+      await db.users.updateOne({ _id: request.user_id }, { $set: { approved_at: now } });
+    await sendPush(db, [request.user_id], {
+      title: data.approve ? "Acesso aprovado" : "Acesso não aprovado",
+      body: data.approve
+        ? "Já pode cadastrar a sua igreja no Diakon6."
+        : "O seu pedido de acesso ao Diakon6 não foi aprovado.",
+      url: "/igrejas",
+    }).catch((error: unknown) => console.error("push", error));
+    return true;
   });
 
 /** Opens one of the person's churches in this session. */
@@ -203,7 +291,7 @@ async function makeChurch(
   return id;
 }
 
-/** Registers a church right away: system owners only (everyone else sends a request). */
+/** Registers a church: system owners, and people they approved. */
 export const createChurch = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(churchSchema)
@@ -211,81 +299,11 @@ export const createChurch = createServerFn({ method: "POST" })
     const { setSessionChurch } = await import("@/server/session");
     const { isOwner } = await import("@/server/db");
     const { db, user } = context;
-    if (!isOwner(user.email))
-      throw new Error("O cadastro de uma igreja precisa de aprovação. Envie um pedido.");
+    if (!isOwner(user.email) && !user.approved_at)
+      throw new Error("O seu acesso ainda aguarda aprovação.");
     const id = await makeChurch(db, data, { id: user._id, email: user.email });
     await setSessionChurch(id);
     return id;
-  });
-
-/** Asks the system owners to register a church. One request waits at a time: a new one replaces it. */
-export const requestChurch = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(churchSchema)
-  .handler(async ({ data, context }) => {
-    const { adminEmails } = await import("@/server/db");
-    const { sendPush } = await import("@/server/push");
-    const { db, user } = context;
-    await db.churchRequests.deleteMany({ user_id: user._id, status: "pending" });
-    await db.churchRequests.insertOne({
-      _id: newId(),
-      user_id: user._id,
-      email: user.email.toLowerCase(),
-      user_name: user.name,
-      church_name: data.name,
-      address: data.address,
-      status: "pending",
-      created_at: nowIso(),
-      decided_at: null,
-      church_id: null,
-    });
-    // The owners get a push on their devices (their in-app notifications belong to a church).
-    const owners = await db.users
-      .find({ email: { $in: adminEmails() } }, { projection: { _id: 1 } })
-      .toArray();
-    await sendPush(
-      db,
-      owners.map((o) => o._id),
-      {
-        title: "Pedido de nova igreja",
-        body: `${user.name} pede para cadastrar ${data.name}.`,
-        url: "/igrejas",
-      },
-    ).catch((error: unknown) => console.error("push", error));
-    return true;
-  });
-
-/** Approves (makes the church, with its author as admin) or refuses a request. System owners only. */
-export const decideChurchRequest = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ id: uuid, approve: z.boolean() }))
-  .handler(async ({ data, context }) => {
-    const { isOwner } = await import("@/server/db");
-    const { sendPush } = await import("@/server/push");
-    const { db, user } = context;
-    if (!isOwner(user.email)) throw new Error("Apenas os responsáveis pelo sistema podem decidir.");
-    // Taken atomically, so two clicks never make two churches.
-    const request = await db.churchRequests.findOneAndUpdate(
-      { _id: data.id, status: "pending" },
-      { $set: { status: data.approve ? "approved" : "refused", decided_at: nowIso() } },
-    );
-    if (!request) throw new Error("Este pedido já foi decidido.");
-    if (data.approve) {
-      const churchId = await makeChurch(
-        db,
-        { name: request.church_name, address: request.address },
-        { id: request.user_id, email: request.email },
-      );
-      await db.churchRequests.updateOne({ _id: data.id }, { $set: { church_id: churchId } });
-    }
-    await sendPush(db, [request.user_id], {
-      title: data.approve ? "Igreja aprovada" : "Pedido não aprovado",
-      body: data.approve
-        ? `${request.church_name} já está no Diakon6. Entre para começar.`
-        : `O cadastro de ${request.church_name} não foi aprovado.`,
-      url: "/igrejas",
-    }).catch((error: unknown) => console.error("push", error));
-    return true;
   });
 
 /** Changes a church's name and address (its admins only). */
@@ -391,7 +409,7 @@ export const getJunta = createServerFn({ method: "GET" })
     const global = await collections();
     const [churchCount, pendingRequests, adminEmails] = await Promise.all([
       churchesOf(global, user).then((list) => list.length),
-      isOwner(user.email) ? global.churchRequests.countDocuments({ status: "pending" }) : 0,
+      isOwner(user.email) ? global.accessRequests.countDocuments({ status: "pending" }) : 0,
       admin
         ? db.memberships
             .find({ role: "admin" })
@@ -405,6 +423,7 @@ export const getJunta = createServerFn({ method: "GET" })
       demo: false,
       church: { id: church._id, name: church.name, address: church.address },
       church_count: churchCount,
+      owner: isOwner(user.email),
       pending_requests: pendingRequests,
       admin_emails: adminEmails,
       profile: {
