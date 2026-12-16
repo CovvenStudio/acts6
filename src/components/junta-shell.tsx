@@ -19,7 +19,6 @@ import {
   LayoutGrid,
   ChevronRight,
   ArrowLeftRight,
-  ShieldCheck,
 } from "lucide-react";
 import { Drawer } from "vaul";
 import { Button } from "@/components/ui/button";
@@ -115,14 +114,6 @@ const nav = [
     tone: "green",
   },
   {
-    label: "Aprovações",
-    icon: ShieldCheck,
-    to: "/aprovacoes",
-    demo: "/demo",
-    group: "Sistema",
-    tone: "orange",
-  },
-  {
     label: "Membros",
     icon: Users,
     to: "/membros",
@@ -148,10 +139,7 @@ const nav = [
   },
 ] as const;
 
-const groups = ["Serviço", "Cuidado", "Igreja", "Sistema"] as const;
-/** "Sistema" is for the system owners only (approving access); never in the demo. */
-const shown = (group: (typeof groups)[number], data: { owner: boolean; demo: boolean }) =>
-  group !== "Sistema" || (data.owner && !data.demo);
+const groups = ["Serviço", "Cuidado", "Igreja"] as const;
 const COLLAPSED_KEY = "diakon6.sidebar.collapsed";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -175,7 +163,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const badges: Partial<Record<string, number>> = {
     "/manutencoes": data.maintenance.filter((m) => m.status !== "Concluído").length,
     "/visitacao": data.visits.filter((v) => v.status === "pending").length,
-    "/aprovacoes": data.pending_requests,
   };
   const late = data.maintenance.some(
     (m) => m.status !== "Concluído" && m.due_date && m.due_date < today,
@@ -213,40 +200,38 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <ChurchSwitch className="church-switch side-church" />
         <nav aria-label="Navegação principal" className="side-nav">
-          {groups
-            .filter((g) => shown(g, data))
-            .map((group) => (
-              <div key={group} className="side-group">
-                <div className="nav-label">{group}</div>
-                {nav
-                  .filter((n) => n.group === group)
-                  .map(({ label, icon: Icon, to, demo, tone }) => {
-                    const badge = badges[to] ?? 0;
-                    return (
-                      <Link
-                        key={to}
-                        to={data.demo ? demo : to}
-                        className="side-link"
-                        activeProps={{ className: "active" }}
-                        activeOptions={{ exact: true }}
-                        data-tip={label}
-                      >
-                        <span className={`side-icon icon-${tone}`}>
-                          <Icon size={15} strokeWidth={2} />
+          {groups.map((group) => (
+            <div key={group} className="side-group">
+              <div className="nav-label">{group}</div>
+              {nav
+                .filter((n) => n.group === group)
+                .map(({ label, icon: Icon, to, demo, tone }) => {
+                  const badge = badges[to] ?? 0;
+                  return (
+                    <Link
+                      key={to}
+                      to={data.demo ? demo : to}
+                      className="side-link"
+                      activeProps={{ className: "active" }}
+                      activeOptions={{ exact: true }}
+                      data-tip={label}
+                    >
+                      <span className={`side-icon icon-${tone}`}>
+                        <Icon size={15} strokeWidth={2} />
+                      </span>
+                      <span className="side-text">{label}</span>
+                      {badge > 0 && (
+                        <span
+                          className={`side-badge ${to === "/manutencoes" && late ? "hot" : ""}`}
+                        >
+                          {badge}
                         </span>
-                        <span className="side-text">{label}</span>
-                        {badge > 0 && (
-                          <span
-                            className={`side-badge ${to === "/manutencoes" && late ? "hot" : ""}`}
-                          >
-                            {badge}
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
-              </div>
-            ))}
+                      )}
+                    </Link>
+                  );
+                })}
+            </div>
+          ))}
         </nav>
         <div className="sidebar-foot">
           <p className="verse">
@@ -405,38 +390,36 @@ function MobileNav({
               <ChevronRight size={16} />
             </Link>
             <ChurchSwitch className="church-switch menu-church" />
-            {groups
-              .filter((g) => shown(g, data))
-              .map((group) => (
-                <section key={group} className="menu-group">
-                  <h3>{group}</h3>
-                  <div className="menu-grid">
-                    {nav
-                      .filter((n) => n.group === group)
-                      .map(({ label, icon: Icon, to, demo, tone }) => (
-                        <Link
-                          key={to}
-                          to={data.demo ? demo : to}
-                          className="menu-item"
-                          activeProps={{ className: "active" }}
-                          activeOptions={{ exact: true }}
-                        >
-                          <span className={`side-icon icon-${tone}`}>
-                            <Icon size={15} strokeWidth={2} />
+            {groups.map((group) => (
+              <section key={group} className="menu-group">
+                <h3>{group}</h3>
+                <div className="menu-grid">
+                  {nav
+                    .filter((n) => n.group === group)
+                    .map(({ label, icon: Icon, to, demo, tone }) => (
+                      <Link
+                        key={to}
+                        to={data.demo ? demo : to}
+                        className="menu-item"
+                        activeProps={{ className: "active" }}
+                        activeOptions={{ exact: true }}
+                      >
+                        <span className={`side-icon icon-${tone}`}>
+                          <Icon size={15} strokeWidth={2} />
+                        </span>
+                        <span className="menu-label">{label}</span>
+                        {(badges[to] ?? 0) > 0 && (
+                          <span
+                            className={`side-badge ${to === "/manutencoes" && late ? "hot" : ""}`}
+                          >
+                            {badges[to]}
                           </span>
-                          <span className="menu-label">{label}</span>
-                          {(badges[to] ?? 0) > 0 && (
-                            <span
-                              className={`side-badge ${to === "/manutencoes" && late ? "hot" : ""}`}
-                            >
-                              {badges[to]}
-                            </span>
-                          )}
-                        </Link>
-                      ))}
-                  </div>
-                </section>
-              ))}
+                        )}
+                      </Link>
+                    ))}
+                </div>
+              </section>
+            ))}
             <div className="menu-foot">
               <p>
                 “Cada um exerça o dom que recebeu para servir os outros.”{" "}

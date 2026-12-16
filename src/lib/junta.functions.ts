@@ -166,7 +166,7 @@ async function askAccess(db: Collections, user: { _id: string; email: string; na
   await pushOwners(db, {
     title: "Pedido de acesso",
     body: `${user.name} (${user.email}) pede acesso para cadastrar a sua igreja.`,
-    url: "/aprovacoes",
+    url: "/admin/aprovacoes",
   });
 }
 
@@ -191,8 +191,24 @@ export const listChurches = createServerFn({ method: "GET" })
       name: user.name,
       email: user.email,
       churches,
+      owner: isOwner(user.email),
       can_create: canCreate,
       request: request ? requestOut(request) : null,
+    };
+  });
+
+/** The system area (/admin): who is in it, or null when this person is not a system owner. */
+export const getSystemAccess = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const { isOwner } = await import("@/server/db");
+    const { db, user } = context;
+    if (!isOwner(user.email)) return null;
+    return {
+      name: user.name,
+      email: user.email,
+      photo_url: user.photo_url,
+      pending: await db.accessRequests.countDocuments({ status: "pending" }),
     };
   });
 
@@ -405,11 +421,8 @@ export const getJunta = createServerFn({ method: "GET" })
       members.find((m) => m.email?.toLowerCase() === email);
     const { churchesOf } = await import("@/server/session");
     const { collections } = await import("@/server/db");
-    const { isOwner } = await import("@/server/db");
-    const global = await collections();
-    const [churchCount, pendingRequests, adminEmails] = await Promise.all([
-      churchesOf(global, user).then((list) => list.length),
-      isOwner(user.email) ? global.accessRequests.countDocuments({ status: "pending" }) : 0,
+    const [churchCount, adminEmails] = await Promise.all([
+      churchesOf(await collections(), user).then((list) => list.length),
       admin
         ? db.memberships
             .find({ role: "admin" })
@@ -423,8 +436,6 @@ export const getJunta = createServerFn({ method: "GET" })
       demo: false,
       church: { id: church._id, name: church.name, address: church.address },
       church_count: churchCount,
-      owner: isOwner(user.email),
-      pending_requests: pendingRequests,
       admin_emails: adminEmails,
       profile: {
         id: user._id,

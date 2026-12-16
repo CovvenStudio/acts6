@@ -761,6 +761,8 @@ export interface ChurchesView {
   name: string;
   email: string;
   churches: ChurchChoice[];
+  /** System owner (ADMIN_EMAILS): sees the link to the system area. */
+  owner: boolean;
   /** System owner, or approved by one: may register churches. */
   can_create: boolean;
   /** This person's latest access request (null if none). */
@@ -774,10 +776,6 @@ export interface JuntaData {
   church: Church;
   /** How many churches this person can switch between. */
   church_count: number;
-  /** System owner (ADMIN_EMAILS): approves who may register churches. */
-  owner: boolean;
-  /** Access requests waiting for approval (system owners only; 0 otherwise). */
-  pending_requests: number;
   /** Login e-mails of the church's admins (admins only see it; empty for members). */
   admin_emails: string[];
   profile: Profile;

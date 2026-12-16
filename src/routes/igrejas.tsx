@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  ShieldCheck,
   ShieldX,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -45,7 +46,7 @@ export const Route = createFileRoute("/igrejas")({
 type Editing = null | "new" | ChurchChoice;
 
 function Churches() {
-  const { name, email, churches, can_create: canCreate, request } = Route.useLoaderData();
+  const { name, email, churches, owner, can_create: canCreate, request } = Route.useLoaderData();
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -183,6 +184,12 @@ function Churches() {
             <LogOut size={14} />
             Sair
           </button>
+          {owner && !editing && (
+            <Link to="/admin/aprovacoes" className="church-gate-admin">
+              <ShieldCheck size={14} />
+              Administração do sistema
+            </Link>
+          )}
           {!editing && (
             <button type="button" onClick={() => void router.invalidate()}>
               <RefreshCw size={13} />

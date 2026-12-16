@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { Check, Clock, ShieldCheck, ShieldX, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Busy } from "./loader";
-import { Avatar, Empty } from "./junta-common";
-import { useJunta } from "./junta-context";
+import { Avatar } from "./junta-common";
 import { decideAccess, listAccessRequests } from "@/lib/junta.functions";
 import { askConfirm } from "@/lib/confirm";
 import type { AccessRequest } from "@/lib/junta-types";
@@ -20,14 +20,13 @@ const when = (iso: string | null) =>
       })
     : "";
 
-/** System owners: who asked for access to register their church, to approve or refuse. */
+/** System area: who asked for access to register their church, to approve or refuse.
+ * Only reachable by system owners (the /admin layout checks it; the server checks again). */
 export function Approvals() {
-  const { data } = useJunta();
-  const queryClient = useQueryClient();
+  const router = useRouter();
   const requests = useQuery({
     queryKey: ["access-requests"],
     queryFn: () => listAccessRequests(),
-    enabled: data.owner,
   });
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -50,8 +49,8 @@ export function Approvals() {
       );
       await Promise.all([
         requests.refetch(),
-        // The menu badge counts the pending requests.
-        queryClient.invalidateQueries({ queryKey: ["junta"] }),
+        // The header counts the pending requests.
+        router.invalidate(),
       ]);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível decidir o pedido.");
@@ -69,13 +68,11 @@ export function Approvals() {
         <div>
           <h1 className="welcome-heading">Aprovações</h1>
           <p className="heading-subtitle">
-            Quem entrou sem pertencer a nenhuma igreja e pede acesso para cadastrar a sua
+            Pessoas que entraram sem pertencer a nenhuma igreja e pedem acesso para cadastrar a sua
           </p>
         </div>
       </div>
-      {!data.owner ? (
-        <Empty title="Sem acesso">Só os responsáveis pelo sistema aprovam novos acessos.</Empty>
-      ) : requests.isPending ? (
+      {requests.isPending ? (
         <p className="approvals-loading">
           <Busy>Carregando pedidos…</Busy>
         </p>
