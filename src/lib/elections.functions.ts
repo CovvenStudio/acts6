@@ -61,16 +61,25 @@ export const listElections = createServerFn({ method: "GET" })
     return list.map(electionOut);
   });
 
-/** One election as this person sees it. Results only once they may be shown. */
+/**
+ * One election, in one of three views:
+ * - "vote": what everyone sees, admins included (only what was revealed), with their own ballot;
+ * - "control": the admins' panel, with everything before it is revealed;
+ * - "screen": the apuração on the projector: only what was revealed, nothing personal.
+ * Admins see the hidden data only in "control", so sharing any other screen is safe.
+ */
 export const getElection = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .validator(z.object({ id: uuid }))
+  .validator(z.object({ id: uuid, mode: z.enum(["vote", "control", "screen"]).default("vote") }))
   .handler(async ({ data, context }): Promise<ElectionView> => {
-    const { db, user, admin } = context;
+    const { db, user } = context;
+    const control = data.mode === "control";
+    if (control) assertAdmin(context);
     const e = await load(db, data.id);
     const shownNominations = new Set(
-      admin ? e.positions.map((p) => p.id) : (e.nominations_revealed ?? []),
+      control ? e.positions.map((p) => p.id) : (e.nominations_revealed ?? []),
     );
+    const shownResults = control ? e.positions.map((p) => p.id) : e.revealed;
     const [mine, ballots, nominators] = await Promise.all([
       db.electionNominations.find({ election_id: e._id, user_id: user._id }).toArray(),
       db.electionBallots
@@ -119,13 +128,13 @@ export const getElection = createServerFn({ method: "GET" })
       }
     }
 
-    // Votes: only of the positions the admin revealed.
+    // Votes: only of the positions the admin revealed (all of them in the panel).
     const results: ElectionView["results"] = {};
-    if (e.phase === "voting_closed" && e.revealed.length) {
+    if (e.phase === "voting_closed" && shownResults.length) {
       const votes = await db.electionVotes
-        .find({ election_id: e._id, position_id: { $in: e.revealed } })
+        .find({ election_id: e._id, position_id: { $in: shownResults } })
         .toArray();
-      for (const pid of e.revealed) {
+      for (const pid of shownResults) {
         results[pid] = (e.candidates[pid] ?? [])
           .map((c) => ({
             candidate_id: c.id,
@@ -139,8 +148,12 @@ export const getElection = createServerFn({ method: "GET" })
     return {
       ...electionOut(e),
       now: nowIso(),
-      my_nominations: Object.fromEntries(mine.map((n) => [n.position_id, n.names])),
-      my_votes: ballots.filter((b) => b.user_id === user._id).map((b) => b.position_id),
+      my_nominations:
+        data.mode === "screen" ? {} : Object.fromEntries(mine.map((n) => [n.position_id, n.names])),
+      my_votes:
+        data.mode === "screen"
+          ? []
+          : ballots.filter((b) => b.user_id === user._id).map((b) => b.position_id),
       nominators: nominators.length,
       voters,
       nomination_results: nominationResults,

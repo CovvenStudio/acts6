@@ -5,9 +5,13 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   Lock,
+  Maximize,
+  MonitorPlay,
   Pencil,
   Plus,
   ShieldCheck,
@@ -51,10 +55,13 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 /** Eleições: the list, or one election when `selected` is set. */
 export function Elections({
   selected,
+  control = false,
   onSelect,
 }: {
   selected: string | undefined;
-  onSelect: (id: string | undefined) => void;
+  /** The admins' panel instead of what everyone sees. */
+  control?: boolean;
+  onSelect: (id: string | undefined, control?: boolean) => void;
 }) {
   const { data } = useJunta();
   if (data.demo)
@@ -68,7 +75,13 @@ export function Elections({
       </>
     );
   return selected ? (
-    <ElectionRoom id={selected} onBack={() => onSelect(undefined)} />
+    <ElectionRoom
+      key={`${selected}-${control}`}
+      id={selected}
+      control={control && data.admin}
+      onBack={() => onSelect(undefined)}
+      onControl={(on) => onSelect(selected, on)}
+    />
   ) : (
     <ElectionList onOpen={onSelect} />
   );
@@ -97,7 +110,7 @@ function PhaseBadge({ phase }: { phase: ElectionPhase }) {
 }
 
 // ---- List ----
-function ElectionList({ onOpen }: { onOpen: (id: string) => void }) {
+function ElectionList({ onOpen }: { onOpen: (id: string, control?: boolean) => void }) {
   const { data } = useJunta();
   const elections = useQuery({
     queryKey: ["elections"],
@@ -158,7 +171,7 @@ function ElectionList({ onOpen }: { onOpen: (id: string) => void }) {
           onClose={() => setCreating(false)}
           onSaved={(id) => {
             setCreating(false);
-            onOpen(id);
+            onOpen(id, true);
           }}
         />
       )}
@@ -307,14 +320,16 @@ const clock = (ms: number) => {
 };
 const nameKey = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+type Photo = (name: string) => string | null;
 /** A member's photo for a name written in the election, when it matches someone. */
-function usePhotos() {
+function usePhotos(): Photo {
   const { data } = useJunta();
   const photos = new Map(
     data.members.filter((m) => m.photo_url).map((m) => [nameKey(m.name), m.photo_url]),
   );
-  return (name: string) => photos.get(nameKey(name)) ?? null;
+  return (name) => photos.get(nameKey(name)) ?? null;
 }
 function useMemberNames() {
   const { data } = useJunta();
@@ -322,17 +337,39 @@ function useMemberNames() {
 }
 
 type Run = (key: string, action: () => Promise<unknown>, done: string) => Promise<boolean>;
-type StepProps = { view: ElectionView; busy: string | null; run: Run; closed: boolean };
+type StepProps = {
+  view: ElectionView;
+  busy: string | null;
+  run: Run;
+  closed: boolean;
+  control: boolean;
+};
 
-function ElectionRoom({ id, onBack }: { id: string; onBack: () => void }) {
+function useElection(id: string, mode: "vote" | "control" | "screen") {
+  return useQuery({
+    queryKey: ["election", id, mode],
+    queryFn: () => getElection({ data: { id, mode } }),
+    // Live during the meeting: everyone follows the same session.
+    refetchInterval: (q) =>
+      q.state.data?.phase === "draft" ? 8_000 : mode === "screen" ? 2_000 : 3_000,
+  });
+}
+const screenPath = (id: string) => `/apuracao/${id}`;
+
+function ElectionRoom({
+  id,
+  control,
+  onBack,
+  onControl,
+}: {
+  id: string;
+  control: boolean;
+  onBack: () => void;
+  onControl: (on: boolean) => void;
+}) {
   const { data } = useJunta();
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: ["election", id],
-    queryFn: () => getElection({ data: { id } }),
-    // Live during the meeting: everyone follows the same session.
-    refetchInterval: (q) => (q.state.data?.phase === "draft" ? 8_000 : 3_000),
-  });
+  const query = useElection(id, control ? "control" : "vote");
   const view = query.data;
   const remaining = useRemaining(view, query.dataUpdatedAt);
   const [editing, setEditing] = useState(false);
@@ -346,6 +383,7 @@ function ElectionRoom({ id, onBack }: { id: string; onBack: () => void }) {
       await Promise.all([
         query.refetch(),
         queryClient.invalidateQueries({ queryKey: ["elections"] }),
+        queryClient.invalidateQueries({ queryKey: ["election", id] }),
       ]);
       toast.success(done);
       return true;
@@ -374,90 +412,110 @@ function ElectionRoom({ id, onBack }: { id: string; onBack: () => void }) {
       </>
     );
 
-  const stepIndex = steps.findIndex((s) => s.phase === view.phase);
   const closed = remaining !== null && remaining <= 0;
-  const seats = view.positions.reduce((n, p) => n + p.seats, 0);
-  const props = { view, busy, run, closed };
+  const props: StepProps = { view, busy, run, closed, control };
 
   return (
-    <div className="election-room">
-      <header className="election-hero">
-        <div className="election-hero-top">
-          <button type="button" className="election-back" onClick={onBack}>
-            <ArrowLeft size={15} />
-            Eleições
+    <div className={`election-room ${control ? "is-control" : ""}`}>
+      <Hero
+        view={view}
+        remaining={remaining}
+        eyebrow={control ? "Painel de controle" : null}
+        top={
+          <>
+            <button type="button" className="election-back" onClick={onBack}>
+              <ArrowLeft size={15} />
+              Eleições
+            </button>
+            {data.admin && (
+              <div className="election-hero-actions">
+                {control ? (
+                  <>
+                    {view.phase === "draft" && (
+                      <button type="button" aria-label="Editar" onClick={() => setEditing(true)}>
+                        <Pencil size={14} />
+                        <span>Editar</span>
+                      </button>
+                    )}
+                    <button
+                      aria-label="Excluir"
+                      type="button"
+                      onClick={async () => {
+                        if (
+                          !(await askConfirm(
+                            `Excluir "${view.title}"? Indicações e votos são apagados.`,
+                            { confirmLabel: "Excluir", danger: true },
+                          ))
+                        )
+                          return;
+                        if (
+                          await run(
+                            "delete",
+                            () => deleteElection({ data: { id } }),
+                            "Eleição excluída.",
+                          )
+                        )
+                          onBack();
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Excluir</span>
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="strong" onClick={() => onControl(true)}>
+                    <ShieldCheck size={14} />
+                    Painel de controle
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        }
+      />
+
+      {control ? (
+        <>
+          <ControlStep {...props} />
+          {view.phase === "draft" && <PositionsSheet view={view} />}
+          {view.phase === "nominations_closed" && (
+            <>
+              <NominationResults {...props} />
+              <CandidatePicker {...props} />
+            </>
+          )}
+          {view.phase === "voting_closed" && <ResultsSheet {...props} />}
+          <ScreenSheet id={id} />
+          <button type="button" className="election-switch" onClick={() => onControl(false)}>
+            <Vote size={15} />
+            Ver como participante (o meu boletim)
           </button>
-          {data.admin && (
-            <div className="election-hero-actions">
-              {view.phase === "draft" && (
-                <button type="button" onClick={() => setEditing(true)}>
-                  <Pencil size={14} />
-                  Editar
-                </button>
+        </>
+      ) : (
+        <>
+          {view.phase === "draft" && (
+            <>
+              <Waiting icon={<Clock size={22} />} title="A eleição ainda não começou">
+                As indicações abrem durante a reunião. Esta página atualiza sozinha.
+              </Waiting>
+              <PositionsSheet view={view} />
+            </>
+          )}
+          {view.phase === "nominating" && <NominatingStep {...props} />}
+          {view.phase === "nominations_closed" && (
+            <>
+              <NominationResults {...props} />
+              {!view.candidates_confirmed && (
+                <Waiting icon={<Users size={22} />} title="Escolha dos candidatos">
+                  O administrador está a definir quem vai a votos. A votação abre em seguida.
+                </Waiting>
               )}
-              <button
-                type="button"
-                onClick={async () => {
-                  if (
-                    !(await askConfirm(
-                      `Excluir "${view.title}"? Indicações e votos são apagados.`,
-                      { confirmLabel: "Excluir", danger: true },
-                    ))
-                  )
-                    return;
-                  if (
-                    await run("delete", () => deleteElection({ data: { id } }), "Eleição excluída.")
-                  )
-                    onBack();
-                }}
-              >
-                <Trash2 size={14} />
-                Excluir
-              </button>
-            </div>
+            </>
           )}
-        </div>
-        <div className="election-hero-main">
-          <div>
-            <PhaseBadge phase={view.phase} />
-            <h1>{view.title}</h1>
-            <p>
-              {view.positions.length === 1 ? "1 cargo" : `${view.positions.length} cargos`} ·{" "}
-              {seatsLabel(seats)}
-            </p>
-          </div>
-          {remaining !== null && (
-            <div
-              className={`election-timer ${closed ? "over" : remaining < 60_000 ? "ending" : ""}`}
-              role="timer"
-            >
-              <Clock size={16} aria-hidden="true" />
-              <strong>{closed ? "0:00" : clock(remaining)}</strong>
-              <span>{closed ? "Tempo esgotado" : "restantes"}</span>
-            </div>
-          )}
-        </div>
-        <div className="election-progress" aria-label={`Fase ${stepIndex + 1} de ${steps.length}`}>
-          {steps.map((s, i) => (
-            <span
-              key={s.phase}
-              className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}
-              aria-current={i === stepIndex ? "step" : undefined}
-            >
-              <i />
-              <em>{s.label}</em>
-            </span>
-          ))}
-        </div>
-      </header>
-
-      {data.admin && <AdminPanel {...props} />}
-
-      {view.phase === "draft" && <DraftStep {...props} />}
-      {view.phase === "nominating" && <NominatingStep {...props} />}
-      {view.phase === "nominations_closed" && <CandidatesStep {...props} />}
-      {view.phase === "voting" && <Ballot {...props} />}
-      {view.phase === "voting_closed" && <ResultsStep {...props} />}
+          {view.phase === "voting" && <Ballot {...props} />}
+          {view.phase === "voting_closed" && <ResultsSheet {...props} />}
+        </>
+      )}
 
       {editing && (
         <ElectionForm
@@ -470,6 +528,87 @@ function ElectionRoom({ id, onBack }: { id: string; onBack: () => void }) {
         />
       )}
     </div>
+  );
+}
+
+/** The dark band: phase, title, timer and the five steps. */
+function Hero({
+  view,
+  remaining,
+  eyebrow,
+  top,
+}: {
+  view: ElectionView;
+  remaining: number | null;
+  eyebrow: string | null;
+  top: React.ReactNode;
+}) {
+  const stepIndex = steps.findIndex((s) => s.phase === view.phase);
+  const closed = remaining !== null && remaining <= 0;
+  const seats = view.positions.reduce((n, p) => n + p.seats, 0);
+  return (
+    <header className="election-hero">
+      <div className="election-hero-top">{top}</div>
+      <div className="election-hero-main">
+        <div>
+          <div className="election-hero-tags">
+            <PhaseBadge phase={view.phase} />
+            {eyebrow && (
+              <span className="election-eyebrow">
+                <ShieldCheck size={12} />
+                {eyebrow}
+              </span>
+            )}
+          </div>
+          <h1>{view.title}</h1>
+          <p>
+            {plural(view.positions.length, "cargo", "cargos")} · {seatsLabel(seats)}
+          </p>
+        </div>
+        {remaining !== null && (
+          <div
+            className={`election-timer ${closed ? "over" : remaining < 60_000 ? "ending" : ""}`}
+            role="timer"
+          >
+            <Clock size={16} aria-hidden="true" />
+            <strong>{closed ? "0:00" : clock(remaining)}</strong>
+            <span>{closed ? "Tempo esgotado" : "restantes"}</span>
+          </div>
+        )}
+      </div>
+      <div className="election-progress" aria-label={`Fase ${stepIndex + 1} de ${steps.length}`}>
+        {steps.map((s, i) => (
+          <span
+            key={s.phase}
+            className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}
+            aria-current={i === stepIndex ? "step" : undefined}
+          >
+            <i />
+            <em>{s.label}</em>
+          </span>
+        ))}
+      </div>
+    </header>
+  );
+}
+
+function Waiting({
+  icon,
+  title,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="election-sheet">
+      <div className="election-waiting">
+        <span>{icon}</span>
+        <strong>{title}</strong>
+        <p>{children}</p>
+      </div>
+    </section>
   );
 }
 
@@ -499,218 +638,270 @@ function MinutesInput({
   );
 }
 
-// ---- Admin controls, apart from what everyone sees ----
-function AdminPanel({ view, busy, run }: StepProps) {
+// ---- Painel de controle ----
+/** The step the admin is on: what is happening, in numbers, and the next action. */
+function ControlStep({ view, busy, run }: StepProps) {
   const [minutes, setMinutes] = useState("5");
   const [voteMinutes, setVoteMinutes] = useState("");
-  const allNominations = view.positions.every((p) => view.nominations_revealed.includes(p.id));
-  const allResults = view.positions.every((p) => view.revealed.includes(p.id));
   const ids = view.positions.map((p) => p.id);
+  const nominationsShown = view.positions.filter((p) =>
+    view.nominations_revealed.includes(p.id),
+  ).length;
+  const resultsShown = view.positions.filter((p) => view.revealed.includes(p.id)).length;
 
-  let body: React.ReactNode = null;
-  if (view.phase === "draft")
-    body = (
+  let title = "";
+  let text = "";
+  let stats: { value: number | string; label: string }[] = [];
+  let action: React.ReactNode = null;
+
+  if (view.phase === "draft") {
+    title = "Abrir as indicações";
+    text =
+      "Cada pessoa escreve quem deseja para cada cargo, no tempo que definir. Todos são avisados.";
+    action = (
       <>
-        <div className="election-admin-text">
-          <strong>Abrir as indicações</strong>
-          <span>Cada pessoa escreve quem deseja para cada cargo, no tempo que definir.</span>
-        </div>
-        <div className="election-admin-row">
-          <MinutesInput value={minutes} onChange={setMinutes} />
-          <Button
-            disabled={Boolean(busy) || !(Number(minutes) >= 1)}
-            onClick={() =>
-              run(
-                "open-nominations",
-                () => openNominations({ data: { id: view.id, minutes: Number(minutes) } }),
-                "Indicações abertas. Todos foram avisados.",
-              )
-            }
-          >
-            {busy === "open-nominations" ? <Busy>Abrindo…</Busy> : "Abrir indicações"}
-          </Button>
-        </div>
+        <MinutesInput value={minutes} onChange={setMinutes} />
+        <Button
+          size="lg"
+          disabled={Boolean(busy) || !(Number(minutes) >= 1)}
+          onClick={() =>
+            run(
+              "open-nominations",
+              () => openNominations({ data: { id: view.id, minutes: Number(minutes) } }),
+              "Indicações abertas. Todos foram avisados.",
+            )
+          }
+        >
+          {busy === "open-nominations" ? <Busy>Abrindo…</Busy> : "Abrir indicações"}
+        </Button>
       </>
     );
-  else if (view.phase === "nominating")
-    body = (
-      <>
-        <div className="election-admin-text">
-          <strong>
-            {view.nominators === 1 ? "1 pessoa indicou" : `${view.nominators} pessoas indicaram`}
-          </strong>
-          <span>Ao encerrar, só você vê os nomes; depois revela cargo a cargo.</span>
-        </div>
+  } else if (view.phase === "nominating") {
+    title = "Indicações em curso";
+    text = "Ao encerrar, só você vê os nomes aqui; depois revela cargo a cargo.";
+    stats = [
+      {
+        value: view.nominators,
+        label: view.nominators === 1 ? "pessoa indicou" : "pessoas indicaram",
+      },
+    ];
+    action = (
+      <Button
+        size="lg"
+        variant="destructive"
+        disabled={Boolean(busy)}
+        onClick={async () => {
+          if (
+            !(await askConfirm("Encerrar as indicações? Ninguém mais poderá indicar.", {
+              confirmLabel: "Encerrar",
+            }))
+          )
+            return;
+          await run(
+            "close-nominations",
+            () => closeNominations({ data: { id: view.id } }),
+            "Indicações encerradas.",
+          );
+        }}
+      >
+        {busy === "close-nominations" ? <Busy>Encerrando…</Busy> : "Encerrar indicações"}
+      </Button>
+    );
+  } else if (view.phase === "nominations_closed" && !view.candidates_confirmed) {
+    title = "Revele as indicações e escolha os candidatos";
+    text =
+      "Os nomes só aparecem a todos (e no telão) quando revelar. Depois confirme os candidatos abaixo.";
+    stats = [
+      {
+        value: view.nominators,
+        label: view.nominators === 1 ? "pessoa indicou" : "pessoas indicaram",
+      },
+      { value: `${nominationsShown}/${view.positions.length}`, label: "cargos revelados" },
+    ];
+    action =
+      nominationsShown < view.positions.length ? (
         <Button
-          variant="destructive"
+          size="lg"
+          variant="outline"
+          disabled={Boolean(busy)}
+          onClick={() =>
+            run(
+              "reveal-nominations",
+              () => revealNominations({ data: { id: view.id, position_ids: ids } }),
+              "Indicações reveladas a todos.",
+            )
+          }
+        >
+          <Eye />
+          Revelar todas
+        </Button>
+      ) : null;
+  } else if (view.phase === "nominations_closed") {
+    title = "Abrir a votação";
+    text = "Voto secreto, cargo a cargo. Defina um tempo ou deixe sem limite. Todos são avisados.";
+    stats = [
+      {
+        value: view.positions.reduce((n, p) => n + (view.candidates[p.id]?.length ?? 0), 0),
+        label: "candidatos",
+      },
+    ];
+    action = (
+      <>
+        <MinutesInput value={voteMinutes} onChange={setVoteMinutes} optional />
+        <Button
+          size="lg"
           disabled={Boolean(busy)}
           onClick={async () => {
             if (
-              !(await askConfirm("Encerrar as indicações? Ninguém mais poderá indicar.", {
-                confirmLabel: "Encerrar",
+              !(await askConfirm("Abrir a votação? Depois disso os candidatos já não mudam.", {
+                confirmLabel: "Abrir votação",
               }))
             )
               return;
             await run(
-              "close-nominations",
-              () => closeNominations({ data: { id: view.id } }),
-              "Indicações encerradas.",
+              "open-voting",
+              () =>
+                openVoting({
+                  data: {
+                    id: view.id,
+                    minutes: Number(voteMinutes) >= 1 ? Number(voteMinutes) : null,
+                  },
+                }),
+              "Votação aberta. Todos foram avisados.",
             );
           }}
         >
-          {busy === "close-nominations" ? <Busy>Encerrando…</Busy> : "Encerrar indicações"}
+          {busy === "open-voting" ? <Busy>Abrindo…</Busy> : "Abrir votação"}
         </Button>
       </>
     );
-  else if (view.phase === "nominations_closed")
-    body = view.candidates_confirmed ? (
-      <>
-        <div className="election-admin-text">
-          <strong>Abrir a votação</strong>
-          <span>Voto secreto, cargo a cargo. Defina um tempo ou deixe sem limite.</span>
-        </div>
-        <div className="election-admin-row">
-          <MinutesInput value={voteMinutes} onChange={setVoteMinutes} optional />
-          <Button
-            disabled={Boolean(busy)}
-            onClick={async () => {
-              if (
-                !(await askConfirm("Abrir a votação? Depois disso os candidatos já não mudam.", {
-                  confirmLabel: "Abrir votação",
-                }))
-              )
-                return;
-              await run(
-                "open-voting",
-                () =>
-                  openVoting({
-                    data: {
-                      id: view.id,
-                      minutes: Number(voteMinutes) >= 1 ? Number(voteMinutes) : null,
-                    },
-                  }),
-                "Votação aberta. Todos foram avisados.",
-              );
-            }}
-          >
-            {busy === "open-voting" ? <Busy>Abrindo…</Busy> : "Abrir votação"}
-          </Button>
-        </div>
-      </>
-    ) : (
-      <>
-        <div className="election-admin-text">
-          <strong>Revele as indicações e escolha os candidatos</strong>
-          <span>
-            {view.nominators === 1 ? "1 pessoa indicou" : `${view.nominators} pessoas indicaram`}.
-            Os nomes só aparecem a todos quando revelar.
-          </span>
-        </div>
-        {!allNominations && (
-          <Button
-            variant="outline"
-            disabled={Boolean(busy)}
-            onClick={() =>
-              run(
-                "reveal-nominations",
-                () => revealNominations({ data: { id: view.id, position_ids: ids } }),
-                "Indicações reveladas a todos.",
-              )
-            }
-          >
-            <Eye />
-            Revelar todas
-          </Button>
-        )}
-      </>
+  } else if (view.phase === "voting") {
+    title = "Votação em curso";
+    text = "Os votos ficam fechados até encerrar. Ninguém, nem você, vê em quem cada pessoa votou.";
+    stats = view.positions.map((p) => ({
+      value: view.voters[p.id] ?? 0,
+      label: `votaram · ${p.name}`,
+    }));
+    action = (
+      <Button
+        size="lg"
+        variant="destructive"
+        disabled={Boolean(busy)}
+        onClick={async () => {
+          if (
+            !(await askConfirm("Encerrar a votação? Ninguém mais poderá votar.", {
+              confirmLabel: "Encerrar",
+            }))
+          )
+            return;
+          await run(
+            "close-voting",
+            () => closeVoting({ data: { id: view.id } }),
+            "Votação encerrada.",
+          );
+        }}
+      >
+        {busy === "close-voting" ? <Busy>Encerrando…</Busy> : "Encerrar votação"}
+      </Button>
     );
-  else if (view.phase === "voting")
-    body = (
-      <>
-        <div className="election-admin-text">
-          <strong>Votos recebidos</strong>
-          <span className="election-admin-tally">
-            {view.positions.map((p) => (
-              <span key={p.id}>
-                {p.name} <b>{view.voters[p.id] ?? 0}</b>
-              </span>
-            ))}
-          </span>
-        </div>
-        <Button
-          variant="destructive"
-          disabled={Boolean(busy)}
-          onClick={async () => {
-            if (
-              !(await askConfirm("Encerrar a votação? Ninguém mais poderá votar.", {
-                confirmLabel: "Encerrar",
-              }))
-            )
-              return;
-            await run(
-              "close-voting",
-              () => closeVoting({ data: { id: view.id } }),
-              "Votação encerrada.",
-            );
-          }}
-        >
-          {busy === "close-voting" ? <Busy>Encerrando…</Busy> : "Encerrar votação"}
-        </Button>
-      </>
+  } else {
+    const all = resultsShown === view.positions.length;
+    title = all ? "Todos os resultados revelados" : "Revele os resultados";
+    text = all
+      ? "Todos já veem os eleitos de cada cargo, também no telão."
+      : "Só você vê os números abaixo. Revele cargo a cargo, ou todos de uma vez.";
+    stats = [{ value: `${resultsShown}/${view.positions.length}`, label: "cargos revelados" }];
+    action = all ? null : (
+      <Button
+        size="lg"
+        disabled={Boolean(busy)}
+        onClick={() =>
+          run(
+            "reveal-all",
+            () => revealResults({ data: { id: view.id, position_ids: ids } }),
+            "Resultados revelados a todos.",
+          )
+        }
+      >
+        <Eye />
+        Revelar todos
+      </Button>
     );
-  else
-    body = (
-      <>
-        <div className="election-admin-text">
-          <strong>{allResults ? "Todos os resultados revelados" : "Revele os resultados"}</strong>
-          <span>
-            {allResults
-              ? "Todos já veem os eleitos de cada cargo."
-              : "Cargo a cargo, abaixo, ou todos de uma vez. Aparecem no ecrã de todos."}
-          </span>
-        </div>
-        {!allResults && (
-          <Button
-            disabled={Boolean(busy)}
-            onClick={() =>
-              run(
-                "reveal-all",
-                () => revealResults({ data: { id: view.id, position_ids: ids } }),
-                "Resultados revelados a todos.",
-              )
-            }
-          >
-            <Eye />
-            Revelar todos
-          </Button>
-        )}
-      </>
-    );
+  }
 
   return (
-    <section className="election-admin" aria-label="Painel do administrador">
-      <span className="election-admin-label">
-        <ShieldCheck size={13} /> Só para administradores
-      </span>
-      <div className="election-admin-body">{body}</div>
+    <section className="election-sheet control-step">
+      <div className="election-sheet-head">
+        <div>
+          <small className="election-kicker">Agora</small>
+          <h2>{title}</h2>
+          <p>{text}</p>
+        </div>
+      </div>
+      {stats.length > 0 && (
+        <div className="control-stats">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <strong>{s.value}</strong>
+              <span>{s.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {action && <div className="election-sheet-foot end">{action}</div>}
     </section>
   );
 }
 
-// ---- Before the meeting ----
-function DraftStep({ view }: StepProps) {
-  const { data } = useJunta();
+/** The apuração link, to show on the projector instead of anyone's screen. */
+function ScreenSheet({ id }: { id: string }) {
+  const url =
+    typeof window === "undefined" ? screenPath(id) : `${location.origin}${screenPath(id)}`;
   return (
     <section className="election-sheet">
-      {!data.admin && (
-        <div className="election-waiting">
-          <span>
-            <Clock size={22} />
-          </span>
-          <strong>A eleição ainda não começou</strong>
-          <p>As indicações abrem durante a reunião. Esta página atualiza sozinha.</p>
+      <div className="election-sheet-head">
+        <div>
+          <small className="election-kicker">Telão</small>
+          <h2>Apuração</h2>
+          <p>
+            Abra no computador ligado ao projetor. Mostra só o que já foi revelado, sem os seus
+            controles, e atualiza sozinha.
+          </p>
         </div>
-      )}
+      </div>
+      <div className="screen-link">
+        <MonitorPlay size={18} aria-hidden="true" />
+        <code>{url}</code>
+      </div>
+      <div className="election-sheet-foot end">
+        <Button
+          variant="outline"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              toast.success("Link da apuração copiado.");
+            } catch {
+              toast.error("Não foi possível copiar. Selecione o link e copie.");
+            }
+          }}
+        >
+          <Copy />
+          Copiar link
+        </Button>
+        <Button asChild>
+          <a href={screenPath(id)} target="_blank" rel="noreferrer">
+            <ExternalLink />
+            Abrir apuração
+          </a>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function PositionsSheet({ view }: { view: ElectionView }) {
+  return (
+    <section className="election-sheet">
       <div className="election-sheet-head">
         <h2>Cargos a eleger</h2>
       </div>
@@ -822,18 +1013,23 @@ function NominatingStep({ view, busy, run, closed }: StepProps) {
 }
 
 /** Ranked names with bars (indicações or votes). */
+type TallyRow = { name: string; count: number; candidate?: boolean };
 function Tally({
   rows,
   unit,
   total,
   winners = 0,
+  photo,
+  counts = true,
 }: {
-  rows: { name: string; count: number }[];
+  rows: TallyRow[];
   unit: [string, string];
   total: number;
   winners?: number;
+  photo?: Photo;
+  /** False when only the candidates may be shown, not how many indicações they had. */
+  counts?: boolean;
 }) {
-  const photo = usePhotos();
   // Elected: the first `winners`. When the last seat is tied with the next one,
   // those tied are marked "Empate" for the meeting to decide.
   const cut = winners ? (rows[winners - 1]?.count ?? 0) : Infinity;
@@ -846,9 +1042,12 @@ function Tally({
         const elected = winners > 0 && r.count > 0 && (tie ? r.count > cut : r.count >= cut);
         const pct = total ? Math.round((r.count / total) * 100) : 0;
         return (
-          <li key={r.name} className={elected ? "elected" : tied ? "tied" : ""}>
+          <li
+            key={r.name}
+            className={`${elected ? "elected" : tied ? "tied" : ""} ${counts ? "" : "no-count"} ${r.candidate ? "candidate" : ""}`}
+          >
             <span className="election-rank">{i + 1}</span>
-            <Avatar name={r.name} photo={photo(r.name)} variant={i} />
+            <Avatar name={r.name} photo={photo?.(r.name) ?? null} variant={i} />
             <span className="election-tally-name">
               <strong>{r.name}</strong>
               {elected && (
@@ -857,13 +1056,28 @@ function Tally({
                 </span>
               )}
               {tied && <span className="election-tag tied">Empate</span>}
+              {r.candidate && (
+                <span className="election-tag candidate">
+                  <CheckCircle2 size={11} /> Candidato
+                </span>
+              )}
             </span>
-            <span className="election-tally-count">
-              <b>{r.count}</b> {r.count === 1 ? unit[0] : unit[1]}
-            </span>
-            <span className="election-tally-bar" aria-hidden="true">
-              <span style={{ width: `${Math.max(pct, r.count ? 3 : 0)}%` }} />
-            </span>
+            {counts && (
+              <>
+                <span className="election-tally-count">
+                  {r.count || !r.candidate ? (
+                    <>
+                      <b>{r.count}</b> {r.count === 1 ? unit[0] : unit[1]}
+                    </>
+                  ) : (
+                    "Acrescentado"
+                  )}
+                </span>
+                <span className="election-tally-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.max(pct, r.count ? 3 : 0)}%` }} />
+                </span>
+              </>
+            )}
           </li>
         );
       })}
@@ -871,14 +1085,29 @@ function Tally({
   );
 }
 
-function RevealButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
-  return (
-    <Button size="sm" variant="outline" onClick={onClick} disabled={busy}>
-      <Eye />
-      Revelar
-    </Button>
-  );
+/**
+ * The indicações of one cargo, with the confirmed candidates marked. When the indicações
+ * were not revealed, only the candidates are listed, without numbers.
+ */
+function nominationRows(view: ElectionView, pid: string) {
+  const results = view.nomination_results?.[pid];
+  const candidates = view.candidates_confirmed ? (view.candidates[pid] ?? []) : [];
+  const isCandidate = (name: string) => candidates.some((c) => nameKey(c.name) === nameKey(name));
+  if (results) {
+    const rows: TallyRow[] = results.map((r) => ({ ...r, candidate: isCandidate(r.name) }));
+    for (const c of candidates)
+      if (!results.some((r) => nameKey(r.name) === nameKey(c.name)))
+        rows.push({ name: c.name, count: 0, candidate: true });
+    return { rows, counts: true };
+  }
+  if (candidates.length)
+    return {
+      rows: candidates.map((c) => ({ name: c.name, count: 0, candidate: true })),
+      counts: false,
+    };
+  return null;
 }
+
 function Locked({ children }: { children: React.ReactNode }) {
   return (
     <p className="election-locked">
@@ -887,107 +1116,83 @@ function Locked({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CandidatesStep(props: StepProps) {
-  const { view, busy, run } = props;
-  const { data } = useJunta();
-  const results = view.nomination_results ?? {};
-  return (
-    <>
-      <section className="election-sheet">
-        <div className="election-sheet-head">
-          <div>
-            <h2>Resultado das indicações</h2>
-            <p>
-              {view.nominators === 1 ? "1 pessoa indicou" : `${view.nominators} pessoas indicaram`}
-            </p>
-          </div>
-        </div>
-        {view.positions.map((p, i) => {
-          const shown = view.nominations_revealed.includes(p.id);
-          const rows = results[p.id];
-          return (
-            <div key={p.id} className="election-block">
-              <div className="election-block-head">
-                <span className="election-num">{i + 1}</span>
-                <strong>{p.name}</strong>
-                <small>{seatsLabel(p.seats)}</small>
-                {data.admin &&
-                  (shown ? (
-                    <span className="election-shown">
-                      <Eye size={13} /> Revelado
-                    </span>
-                  ) : (
-                    <RevealButton
-                      busy={Boolean(busy)}
-                      onClick={() =>
-                        run(
-                          `reveal-n-${p.id}`,
-                          () => revealNominations({ data: { id: view.id, position_ids: [p.id] } }),
-                          `Indicações de ${p.name} reveladas.`,
-                        )
-                      }
-                    />
-                  ))}
-              </div>
-              {rows ? (
-                <Tally
-                  rows={rows.map((r) => ({ name: r.name, count: r.count }))}
-                  unit={["indicação", "indicações"]}
-                  total={view.nominators}
-                />
-              ) : (
-                <Locked>Por revelar</Locked>
-              )}
-            </div>
-          );
-        })}
-      </section>
-      {data.admin ? (
-        <CandidatePicker {...props} />
-      ) : view.candidates_confirmed ? (
-        <CandidateList view={view} />
-      ) : (
-        <div className="election-sheet">
-          <div className="election-waiting">
-            <span>
-              <Users size={22} />
-            </span>
-            <strong>Escolha dos candidatos</strong>
-            <p>O administrador está a definir quem vai a votos. A votação abre em seguida.</p>
-          </div>
-        </div>
-      )}
-    </>
+/** In the panel: whether everyone already sees a cargo, and the button to reveal it. */
+function RevealState({
+  shown,
+  busy,
+  onReveal,
+}: {
+  shown: boolean;
+  busy: boolean;
+  onReveal: () => void;
+}) {
+  return shown ? (
+    <span className="election-shown">
+      <Eye size={13} /> Revelado
+    </span>
+  ) : (
+    <span className="election-reveal">
+      <span className="election-private">
+        <EyeOff size={12} /> Só você vê
+      </span>
+      <Button size="sm" onClick={onReveal} disabled={busy}>
+        <Eye />
+        Revelar
+      </Button>
+    </span>
   );
 }
 
-function CandidateList({ view }: { view: ElectionView }) {
+function NominationResults({ view, busy, run, control }: StepProps) {
   const photo = usePhotos();
   return (
     <section className="election-sheet">
       <div className="election-sheet-head">
         <div>
-          <h2>Candidatos</h2>
-          <p>A votação abre em breve.</p>
+          <h2>Resultado das indicações</h2>
+          <p>
+            {plural(view.nominators, "pessoa indicou", "pessoas indicaram")}
+            {view.candidates_confirmed && " · Candidatos confirmados. A votação abre em breve."}
+          </p>
         </div>
       </div>
-      {view.positions.map((p, i) => (
-        <div key={p.id} className="election-block">
-          <div className="election-block-head">
-            <span className="election-num">{i + 1}</span>
-            <strong>{p.name}</strong>
-            <small>{seatsLabel(p.seats)}</small>
+      {view.positions.map((p, i) => {
+        const shown = view.nominations_revealed.includes(p.id);
+        const list = nominationRows(view, p.id);
+        return (
+          <div key={p.id} className={`election-block ${!shown && control ? "private" : ""}`}>
+            <div className="election-block-head">
+              <span className="election-num">{i + 1}</span>
+              <strong>{p.name}</strong>
+              <small>{seatsLabel(p.seats)}</small>
+              {control && (
+                <RevealState
+                  shown={shown}
+                  busy={Boolean(busy)}
+                  onReveal={() =>
+                    run(
+                      `reveal-n-${p.id}`,
+                      () => revealNominations({ data: { id: view.id, position_ids: [p.id] } }),
+                      `Indicações de ${p.name} reveladas.`,
+                    )
+                  }
+                />
+              )}
+            </div>
+            {list ? (
+              <Tally
+                rows={list.rows}
+                counts={list.counts}
+                unit={["indicação", "indicações"]}
+                total={view.nominators}
+                photo={photo}
+              />
+            ) : (
+              <Locked>Por revelar</Locked>
+            )}
           </div>
-          <ul className="election-people">
-            {(view.candidates[p.id] ?? []).map((c, j) => (
-              <li key={c.id}>
-                <Avatar name={c.name} photo={photo(c.name)} variant={j} />
-                {c.name}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+        );
+      })}
     </section>
   );
 }
@@ -1046,7 +1251,7 @@ function CandidatePicker({ view, busy, run }: StepProps) {
               <strong>{p.name}</strong>
               <small>{seatsLabel(p.seats)}</small>
               <span className="election-picked">
-                {list.length} {list.length === 1 ? "candidato" : "candidatos"}
+                {plural(list.length, "candidato", "candidatos")}
               </span>
             </div>
             <ul className="election-options">
@@ -1064,9 +1269,7 @@ function CandidatePicker({ view, busy, run }: StepProps) {
                       <span className="election-option-name">
                         {o.name}
                         <small>
-                          {o.count
-                            ? `${o.count} ${o.count === 1 ? "indicação" : "indicações"}`
-                            : "Acrescentado"}
+                          {o.count ? plural(o.count, "indicação", "indicações") : "Acrescentado"}
                         </small>
                       </span>
                       <span className="election-check" aria-hidden="true">
@@ -1292,8 +1495,8 @@ function Ballot({ view, busy, run, closed }: StepProps) {
 }
 
 // ---- Resultados ----
-function ResultsStep({ view, busy, run }: StepProps) {
-  const { data } = useJunta();
+function ResultsSheet({ view, busy, run, control }: StepProps) {
+  const photo = usePhotos();
   return (
     <section className="election-sheet">
       <div className="election-sheet-head">
@@ -1302,7 +1505,9 @@ function ResultsStep({ view, busy, run }: StepProps) {
           <p>
             {view.positions.every((p) => view.revealed.includes(p.id))
               ? "Todos os cargos revelados."
-              : "Aparecem aqui à medida que forem revelados."}
+              : control
+                ? "Os cargos marcados “Só você vê” ainda não foram revelados."
+                : "Aparecem aqui à medida que forem revelados."}
           </p>
         </div>
       </div>
@@ -1311,17 +1516,21 @@ function ResultsStep({ view, busy, run }: StepProps) {
         const rows = view.results[p.id];
         const voters = view.voters[p.id] ?? 0;
         return (
-          <div key={p.id} className={`election-block ${shown ? "revealed" : ""}`}>
+          <div
+            key={p.id}
+            className={`election-block ${shown ? "revealed" : control ? "private" : ""}`}
+          >
             <div className="election-block-head">
               <span className="election-num">{i + 1}</span>
               <strong>{p.name}</strong>
               <small>
-                {seatsLabel(p.seats)} · {voters === 1 ? "1 votante" : `${voters} votantes`}
+                {seatsLabel(p.seats)} · {plural(voters, "votante", "votantes")}
               </small>
-              {data.admin && !shown && (
-                <RevealButton
+              {control && (
+                <RevealState
+                  shown={shown}
                   busy={Boolean(busy)}
-                  onClick={() =>
+                  onReveal={() =>
                     run(
                       `reveal-${p.id}`,
                       () => revealResults({ data: { id: view.id, position_ids: [p.id] } }),
@@ -1337,6 +1546,7 @@ function ResultsStep({ view, busy, run }: StepProps) {
                 unit={["voto", "votos"]}
                 total={voters}
                 winners={p.seats}
+                photo={photo}
               />
             ) : (
               <Locked>Por revelar</Locked>
@@ -1345,5 +1555,178 @@ function ResultsStep({ view, busy, run }: StepProps) {
         );
       })}
     </section>
+  );
+}
+
+// ---- Apuração: the projector screen ----
+/** Full screen, for the projector: only what was revealed, nothing of anyone's own. */
+export function ElectionScreen({ id }: { id: string }) {
+  const query = useElection(id, "screen");
+  const view = query.data;
+  const remaining = useRemaining(view, query.dataUpdatedAt);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const on = () => setFull(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+
+  if (query.isPending)
+    return (
+      <main className="screen screen-center">
+        <Busy>Carregando apuração…</Busy>
+      </main>
+    );
+  if (!view)
+    return (
+      <main className="screen screen-center">
+        <strong>Apuração indisponível</strong>
+        <p>
+          Entre com a sua conta, na igreja desta eleição, para ver a apuração.{" "}
+          <a href="/entrar">Entrar</a>
+        </p>
+      </main>
+    );
+
+  const closed = remaining !== null && remaining <= 0;
+  const stepIndex = steps.findIndex((s) => s.phase === view.phase);
+  const live = view.phase === "nominating" || view.phase === "voting";
+  const showCandidates = view.phase === "nominations_closed" && view.candidates_confirmed;
+
+  return (
+    <main className="screen">
+      <header className="screen-top">
+        <span className="brand-wordmark screen-brand" role="img" aria-label="diakon6" />
+        <span className="screen-label">
+          {live && <span className="election-live" aria-hidden="true" />}
+          Apuração
+        </span>
+        {!full && (
+          <button
+            type="button"
+            className="screen-full"
+            onClick={() => void document.documentElement.requestFullscreen?.()}
+          >
+            <Maximize size={15} />
+            Ecrã inteiro
+          </button>
+        )}
+      </header>
+
+      <section className="screen-hero">
+        <div>
+          <span className={`screen-phase phase-${view.phase}`}>
+            {electionPhaseLabel[view.phase]}
+          </span>
+          <h1>{view.title}</h1>
+          <div className="screen-steps">
+            {steps.map((s, i) => (
+              <span
+                key={s.phase}
+                className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}
+              >
+                {s.label}
+              </span>
+            ))}
+          </div>
+        </div>
+        {remaining !== null && (
+          <div className={`screen-timer ${closed ? "over" : remaining < 60_000 ? "ending" : ""}`}>
+            <strong>{closed ? "0:00" : clock(remaining)}</strong>
+            <span>{closed ? "Tempo esgotado" : "restantes"}</span>
+          </div>
+        )}
+      </section>
+
+      {view.phase === "draft" && (
+        <div className="screen-grid">
+          {view.positions.map((p) => (
+            <article key={p.id} className="screen-card">
+              <h2>{p.name}</h2>
+              <p className="screen-sub">{seatsLabel(p.seats)}</p>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {view.phase === "nominating" && (
+        <div className="screen-big">
+          <strong>{view.nominators}</strong>
+          <span>{view.nominators === 1 ? "pessoa já indicou" : "pessoas já indicaram"}</span>
+          <p>Abra o Diakon6 no telemóvel e indique quem deseja para cada cargo.</p>
+        </div>
+      )}
+
+      {view.phase === "voting" && (
+        <>
+          <div className="screen-grid">
+            {view.positions.map((p) => (
+              <article key={p.id} className="screen-card screen-count">
+                <h2>{p.name}</h2>
+                <strong>{view.voters[p.id] ?? 0}</strong>
+                <span>{(view.voters[p.id] ?? 0) === 1 ? "voto recebido" : "votos recebidos"}</span>
+              </article>
+            ))}
+          </div>
+          <p className="screen-hint">
+            Voto secreto. Os resultados aparecem quando forem revelados.
+          </p>
+        </>
+      )}
+
+      {view.phase === "nominations_closed" && (
+        <div className="screen-grid">
+          {view.positions.map((p) => {
+            const list = nominationRows(view, p.id);
+            return (
+              <article key={p.id} className="screen-card">
+                <h2>{p.name}</h2>
+                <p className="screen-sub">
+                  {showCandidates ? "Indicações e candidatos" : "Indicações"} ·{" "}
+                  {seatsLabel(p.seats)}
+                </p>
+                {list ? (
+                  <Tally
+                    rows={list.rows}
+                    counts={list.counts}
+                    unit={["indicação", "indicações"]}
+                    total={view.nominators}
+                  />
+                ) : (
+                  <Locked>Por revelar</Locked>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {view.phase === "voting_closed" && (
+        <div className="screen-grid">
+          {view.positions.map((p) => {
+            const rows = view.results[p.id];
+            const voters = view.voters[p.id] ?? 0;
+            return (
+              <article key={p.id} className={`screen-card ${rows ? "revealed" : ""}`}>
+                <h2>{p.name}</h2>
+                <p className="screen-sub">
+                  {seatsLabel(p.seats)} · {plural(voters, "votante", "votantes")}
+                </p>
+                {rows ? (
+                  <Tally
+                    rows={rows.map((r) => ({ name: r.name, count: r.votes }))}
+                    unit={["voto", "votos"]}
+                    total={voters}
+                    winners={p.seats}
+                  />
+                ) : (
+                  <Locked>Por revelar</Locked>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </main>
   );
 }

@@ -30,6 +30,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAprovacoesRouteImport } from './routes/admin/aprovacoes'
 import { Route as AdminIgrejasRouteImport } from './routes/admin/igrejas'
 import { Route as AdminUsuariosRouteImport } from './routes/admin/usuarios'
+import { Route as ApuracaoIdRouteImport } from './routes/apuracao.$id'
 import { Route as DemoIndexRouteImport } from './routes/demo/index'
 import { Route as DemoAssistenciasRouteImport } from './routes/demo/assistencias'
 import { Route as DemoCultosRouteImport } from './routes/demo/cultos'
@@ -152,6 +153,11 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   path: '/usuarios',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApuracaoIdRoute = ApuracaoIdRouteImport.update({
+  id: '/apuracao/$id',
+  path: '/apuracao/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemoIndexRoute = DemoIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -258,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/admin/aprovacoes': typeof AdminAprovacoesRoute
   '/admin/igrejas': typeof AdminIgrejasRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/apuracao/$id': typeof ApuracaoIdRoute
   '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/eleicoes': typeof DemoEleicoesRoute
@@ -295,6 +302,7 @@ export interface FileRoutesByTo {
   '/admin/aprovacoes': typeof AdminAprovacoesRoute
   '/admin/igrejas': typeof AdminIgrejasRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/apuracao/$id': typeof ApuracaoIdRoute
   '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/eleicoes': typeof DemoEleicoesRoute
@@ -336,6 +344,7 @@ export interface FileRoutesById {
   '/admin/aprovacoes': typeof AdminAprovacoesRoute
   '/admin/igrejas': typeof AdminIgrejasRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/apuracao/$id': typeof ApuracaoIdRoute
   '/demo/assistencias': typeof DemoAssistenciasRoute
   '/demo/cultos': typeof DemoCultosRoute
   '/demo/eleicoes': typeof DemoEleicoesRoute
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/admin/aprovacoes'
     | '/admin/igrejas'
     | '/admin/usuarios'
+    | '/apuracao/$id'
     | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/eleicoes'
@@ -414,6 +424,7 @@ export interface FileRouteTypes {
     | '/admin/aprovacoes'
     | '/admin/igrejas'
     | '/admin/usuarios'
+    | '/apuracao/$id'
     | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/eleicoes'
@@ -454,6 +465,7 @@ export interface FileRouteTypes {
     | '/admin/aprovacoes'
     | '/admin/igrejas'
     | '/admin/usuarios'
+    | '/apuracao/$id'
     | '/demo/assistencias'
     | '/demo/cultos'
     | '/demo/eleicoes'
@@ -481,6 +493,7 @@ export interface RootRouteChildren {
   DemoRoute: typeof DemoRouteWithChildren
   EntrarRoute: typeof EntrarRoute
   IgrejasRoute: typeof IgrejasRoute
+  ApuracaoIdRoute: typeof ApuracaoIdRoute
   DoarTokenRoute: typeof DoarTokenRoute
   EscalaTokenRoute: typeof EscalaTokenRoute
   EventoTokenRoute: typeof EventoTokenRoute
@@ -637,6 +650,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/usuarios'
       preLoaderRoute: typeof AdminUsuariosRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/apuracao/$id': {
+      id: '/apuracao/$id'
+      path: '/apuracao/$id'
+      fullPath: '/apuracao/$id'
+      preLoaderRoute: typeof ApuracaoIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/demo/': {
       id: '/demo/'
@@ -844,6 +864,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemoRoute: DemoRouteWithChildren,
   EntrarRoute: EntrarRoute,
   IgrejasRoute: IgrejasRoute,
+  ApuracaoIdRoute: ApuracaoIdRoute,
   DoarTokenRoute: DoarTokenRoute,
   EscalaTokenRoute: EscalaTokenRoute,
   EventoTokenRoute: EventoTokenRoute,
