@@ -85,7 +85,15 @@ export const getElection = createServerFn({ method: "GET" })
     // position, to everyone once the admin reveals it.
     let nominationResults: ElectionView["nomination_results"] = null;
     if (e.phase !== "draft" && e.phase !== "nominating") {
-      const all = await db.electionNominations.find({ election_id: e._id }).toArray();
+      const [all, people] = await Promise.all([
+        db.electionNominations.find({ election_id: e._id }).toArray(),
+        db.members.find({}, { projection: { name: 1 } }).toArray(),
+      ]);
+      // A name that matches a member is shown as written in Membros.
+      const official = new Map(people.map((m) => [nameKey(m.name), m.name]));
+      // Otherwise the spelling most people used; on a tie, the one with capitals and accents.
+      const care = (n: string) =>
+        (n !== n.toLowerCase() ? 2 : 0) + (n.normalize("NFD").length > n.length ? 1 : 0);
       nominationResults = {};
       for (const p of e.positions.filter((x) => shownNominations.has(x.id))) {
         const groups = new Map<string, { count: number; spellings: Map<string, number> }>();
@@ -97,10 +105,14 @@ export const getElection = createServerFn({ method: "GET" })
             g.spellings.set(name, (g.spellings.get(name) ?? 0) + 1);
             groups.set(key, g);
           }
-        nominationResults[p.id] = [...groups.values()]
-          .map((g) => ({
-            // The spelling most people used.
-            name: [...g.spellings.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "",
+        nominationResults[p.id] = [...groups.entries()]
+          .map(([key, g]) => ({
+            name:
+              official.get(key) ??
+              [...g.spellings.entries()].sort(
+                (a, b) => b[1] - a[1] || care(b[0]) - care(a[0]),
+              )[0]?.[0] ??
+              "",
             count: g.count,
           }))
           .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
