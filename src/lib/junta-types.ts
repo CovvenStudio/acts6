@@ -808,6 +808,8 @@ export interface ElectionView extends Election {
   nomination_results: Record<string, { name: string; count: number }[]> | null;
   /** Votes of the revealed positions. */
   results: Record<string, { candidate_id: string; name: string; votes: number }[]>;
+  /** Blank votes (em branco) of the same positions as `results`. */
+  blank: Record<string, number>;
 }
 /** System area: one church with its numbers. */
 export interface SystemChurch {

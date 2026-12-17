@@ -130,11 +130,13 @@ export const getElection = createServerFn({ method: "GET" })
 
     // Votes: only of the positions the admin revealed (all of them in the panel).
     const results: ElectionView["results"] = {};
+    const blank: ElectionView["blank"] = {};
     if (e.phase === "voting_closed" && shownResults.length) {
       const votes = await db.electionVotes
         .find({ election_id: e._id, position_id: { $in: shownResults } })
         .toArray();
       for (const pid of shownResults) {
+        blank[pid] = votes.filter((v) => v.position_id === pid && v.candidate_id === null).length;
         results[pid] = (e.candidates[pid] ?? [])
           .map((c) => ({
             candidate_id: c.id,
@@ -158,6 +160,7 @@ export const getElection = createServerFn({ method: "GET" })
       voters,
       nomination_results: nominationResults,
       results,
+      blank,
     };
   });
 
@@ -362,7 +365,7 @@ export const openVoting = createServerFn({ method: "POST" })
 /** A secret vote for one position: the ballot (who voted) and the vote (for whom) are kept apart. */
 export const castVote = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .validator(z.object({ id: uuid, position_id: uuid, candidate_ids: z.array(uuid).min(1).max(20) }))
+  .validator(z.object({ id: uuid, position_id: uuid, candidate_ids: z.array(uuid).max(20) }))
   .handler(async ({ data, context }) => {
     const { db, user } = context;
     const e = await load(db, data.id);
@@ -380,8 +383,9 @@ export const castVote = createServerFn({ method: "POST" })
       .then(() => true)
       .catch(() => false);
     if (!first) throw new Error("Você já votou para este cargo.");
+    // No one chosen: a blank vote (em branco), counted apart from the candidates.
     await db.electionVotes.insertMany(
-      ids.map((candidate_id) => ({
+      (ids.length ? ids : [null]).map((candidate_id) => ({
         _id: newId(),
         election_id: e._id,
         position_id: position.id,

@@ -1108,6 +1108,18 @@ function nominationRows(view: ElectionView, pid: string) {
   return null;
 }
 
+/** Blank votes of a cargo, under its result. */
+function BlankLine({ count, total }: { count: number; total: number }) {
+  if (!count) return null;
+  return (
+    <p className="election-blank">
+      <span>Em branco</span>
+      <b>{count}</b>
+      <small>{total ? `${Math.round((count / total) * 100)}%` : ""}</small>
+    </p>
+  );
+}
+
 function Locked({ children }: { children: React.ReactNode }) {
   return (
     <p className="election-locked">
@@ -1484,6 +1496,31 @@ function Ballot({ view, busy, run, closed }: StepProps) {
                 "Escolha um nome"
               )}
             </Button>
+            <button
+              type="button"
+              className="ballot-blank"
+              disabled={Boolean(busy)}
+              onClick={async () => {
+                if (
+                  !(await askConfirm(
+                    `Votar em branco para ${p.name}? Não escolhe ninguém para este cargo. Depois de confirmado, não pode ser alterado.`,
+                    { confirmLabel: "Votar em branco" },
+                  ))
+                )
+                  return;
+                const ok = await run(
+                  `vote-${p.id}`,
+                  () => castVote({ data: { id: view.id, position_id: p.id, candidate_ids: [] } }),
+                  `Voto em branco para ${p.name} registado.`,
+                );
+                if (ok) {
+                  setChoice((c) => ({ ...c, [p.id]: [] }));
+                  nextOpen([...view.my_votes, p.id]);
+                }
+              }}
+            >
+              Votar em branco
+            </button>
             <span className="election-note">
               <EyeOff size={13} /> Voto secreto
             </span>
@@ -1541,13 +1578,16 @@ function ResultsSheet({ view, busy, run, control }: StepProps) {
               )}
             </div>
             {rows ? (
-              <Tally
-                rows={rows.map((r) => ({ name: r.name, count: r.votes }))}
-                unit={["voto", "votos"]}
-                total={voters}
-                winners={p.seats}
-                photo={photo}
-              />
+              <>
+                <Tally
+                  rows={rows.map((r) => ({ name: r.name, count: r.votes }))}
+                  unit={["voto", "votos"]}
+                  total={voters}
+                  winners={p.seats}
+                  photo={photo}
+                />
+                <BlankLine count={view.blank[p.id] ?? 0} total={voters} />
+              </>
             ) : (
               <Locked>Por revelar</Locked>
             )}
@@ -1713,12 +1753,15 @@ export function ElectionScreen({ id }: { id: string }) {
                   {seatsLabel(p.seats)} · {plural(voters, "votante", "votantes")}
                 </p>
                 {rows ? (
-                  <Tally
-                    rows={rows.map((r) => ({ name: r.name, count: r.votes }))}
-                    unit={["voto", "votos"]}
-                    total={voters}
-                    winners={p.seats}
-                  />
+                  <>
+                    <Tally
+                      rows={rows.map((r) => ({ name: r.name, count: r.votes }))}
+                      unit={["voto", "votos"]}
+                      total={voters}
+                      winners={p.seats}
+                    />
+                    <BlankLine count={view.blank[p.id] ?? 0} total={voters} />
+                  </>
                 ) : (
                   <Locked>Por revelar</Locked>
                 )}

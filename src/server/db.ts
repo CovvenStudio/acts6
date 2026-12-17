@@ -317,7 +317,8 @@ export async function collections() {
       _id: string;
       election_id: string;
       position_id: string;
-      candidate_id: string;
+      /** null: a blank vote (em branco). */
+      candidate_id: string | null;
       church_id?: string;
     }>("election_votes"),
     /** Public links that are not rosters: _id is the secret token. */
