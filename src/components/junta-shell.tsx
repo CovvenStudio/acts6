@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   LayoutGrid,
   ChevronRight,
+  Vote,
   ArrowLeftRight,
 } from "lucide-react";
 import { Drawer } from "vaul";
@@ -128,6 +129,14 @@ const nav = [
     demo: "/demo/cultos",
     group: "Igreja",
     tone: "indigo",
+  },
+  {
+    label: "Eleições",
+    icon: Vote,
+    to: "/eleicoes",
+    demo: "/demo/eleicoes",
+    group: "Igreja",
+    tone: "red",
   },
   {
     label: "Perfil",

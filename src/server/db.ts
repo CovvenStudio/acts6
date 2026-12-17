@@ -1,6 +1,7 @@
 // Server-only: MongoDB connection and collections. Never import from browser code.
 import { MongoClient, type Db, type Collection, type Document } from "mongodb";
 import type {
+  Election,
   Member,
   ServiceFunction,
   Service,
@@ -145,6 +146,10 @@ const TENANT_COLLECTIONS = [
   "roster_views",
   "public_links",
   "memberships",
+  "elections",
+  "election_nominations",
+  "election_ballots",
+  "election_votes",
 ] as const;
 /** The church that received the data saved before there were churches. */
 export const LEGACY_CHURCH_ID = "00000000-0000-4000-8000-000000000001";
@@ -245,6 +250,14 @@ async function ensureIndexes(db: Db) {
       .createIndex({ church_id: 1, ministry_id: 1, date: 1 }, { unique: true }),
     db.collection("push_subscriptions").createIndex({ user_id: 1 }),
     db.collection("meetings").createIndex({ share_token: 1 }, { sparse: true }),
+    db
+      .collection("election_nominations")
+      .createIndex({ election_id: 1, user_id: 1, position_id: 1 }, { unique: true }),
+    // One ballot per person and position: the guard against voting twice.
+    db
+      .collection("election_ballots")
+      .createIndex({ election_id: 1, user_id: 1, position_id: 1 }, { unique: true }),
+    db.collection("election_votes").createIndex({ election_id: 1, position_id: 1 }),
     // Old reminder marks clean themselves up after 30 days.
     db.collection("reminders").createIndex({ sent_at: 1 }, { expireAfterSeconds: 30 * 86_400 }),
   ]);
@@ -281,6 +294,32 @@ export async function collections() {
     volunteers: c<Stored<Volunteer>>("volunteers"),
     rosters: c<Stored<Roster>>("rosters"),
     rosterViews: c<Stored<RosterView>>("roster_views"),
+    elections: c<Stored<Election>>("elections"),
+    /** Who indicated which names (to let each person edit theirs; never shown with names). */
+    electionNominations: c<{
+      _id: string;
+      election_id: string;
+      user_id: string;
+      position_id: string;
+      names: string[];
+      church_id?: string;
+    }>("election_nominations"),
+    /** That someone voted for a position: kept apart from the vote, so the vote stays secret. */
+    electionBallots: c<{
+      _id: string;
+      election_id: string;
+      user_id: string;
+      position_id: string;
+      church_id?: string;
+    }>("election_ballots"),
+    /** The votes, without who cast them. */
+    electionVotes: c<{
+      _id: string;
+      election_id: string;
+      position_id: string;
+      candidate_id: string;
+      church_id?: string;
+    }>("election_votes"),
     /** Public links that are not rosters: _id is the secret token. */
     publicLinks: c<{ _id: string; kind: "donations"; created_at: string; church_id?: string }>(
       "public_links",

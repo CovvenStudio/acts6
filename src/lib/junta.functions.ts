@@ -54,7 +54,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const all = <T extends { _id: string }>(docs: T[]) => docs.map(out);
 
 /** Saves an in-app notification and sends it as a push to the users' devices. */
-async function notify(
+export async function notify(
   db: Collections,
   userIds: string[],
   title: string,

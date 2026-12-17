@@ -756,6 +756,59 @@ export interface AccessRequest {
   created_at: string;
   decided_at: string | null;
 }
+// ---- Eleições ----
+/** A position to fill (e.g. Presbítero) and how many people are elected to it. */
+export interface ElectionPosition {
+  id: string;
+  name: string;
+  seats: number;
+}
+export type ElectionPhase =
+  "draft" | "nominating" | "nominations_closed" | "voting" | "voting_closed";
+export const electionPhaseLabel: Record<ElectionPhase, string> = {
+  draft: "Em preparação",
+  nominating: "Indicações abertas",
+  nominations_closed: "Escolha dos candidatos",
+  voting: "Votação aberta",
+  voting_closed: "Resultados",
+};
+export interface ElectionCandidate {
+  id: string;
+  name: string;
+}
+export interface Election {
+  id: string;
+  title: string;
+  positions: ElectionPosition[];
+  phase: ElectionPhase;
+  /** When the current session (indicações or votação) ends; null: no time limit. */
+  ends_at: string | null;
+  /** The final candidates of each position, once the admin confirmed them. */
+  candidates: Record<string, ElectionCandidate[]>;
+  candidates_confirmed: boolean;
+  /** Positions whose indicações are shown to everyone (the admin reveals them). */
+  nominations_revealed: string[];
+  /** Positions whose vote result is shown to everyone. */
+  revealed: string[];
+  created_at: string;
+}
+/** An election as one person sees it: their own part and what may be shown. */
+export interface ElectionView extends Election {
+  /** Server time, to count down with the server's clock. */
+  now: string;
+  /** This person's names for each position (indicações). */
+  my_nominations: Record<string, string[]>;
+  /** Positions this person already voted for. */
+  my_votes: string[];
+  /** How many people took part in the current or last session. */
+  nominators: number;
+  voters: Record<string, number>;
+  /** Names indicated for each position, with how many indicated them: after the session closes,
+   * all of them for admins, only the revealed positions for everyone else. */
+  nomination_results: Record<string, { name: string; count: number }[]> | null;
+  /** Votes of the revealed positions. */
+  results: Record<string, { candidate_id: string; name: string; votes: number }[]>;
+}
 /** System area: one church with its numbers. */
 export interface SystemChurch {
   id: string;
