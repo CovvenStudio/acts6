@@ -7,6 +7,7 @@ import {
   Plus,
   UserPlus,
   Wand2,
+  BellRing,
   ChevronLeft,
   ChevronRight,
   Sparkles,
@@ -82,6 +83,7 @@ import {
   addAssignment,
   removeAssignment,
   fillOccurrence,
+  remindOccurrence,
   skipOccurrence,
   restoreOccurrence,
   deleteSchedule,
@@ -1481,6 +1483,37 @@ function EventBody({
     setBusy(false);
   }
 
+  const people = new Set(o.list.filter((a) => a.member_id).map((a) => a.member_id)).size;
+  async function remind() {
+    if (
+      !(await askConfirm(
+        `Lembrar ${people === 1 ? "a pessoa escalada" : `as ${people} pessoas escaladas`} em ${o.service.name}? Recebem agora uma notificação no app e no telemóvel.`,
+        { confirmLabel: "Enviar lembrete" },
+      ))
+    )
+      return;
+    if (data.demo) {
+      toast.success("Lembrete enviado.", { description: "Apenas nesta demonstração." });
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await remindOccurrence({ data: { service_id: o.service.id, date: o.date } });
+      toast.success(
+        r.sent === 1 ? "Lembrete enviado a 1 pessoa." : `Lembrete enviado a ${r.sent} pessoas.`,
+        r.without_app.length
+          ? {
+              description: `Sem conta no app, não recebem: ${r.without_app.join(", ")}.`,
+            }
+          : undefined,
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar o lembrete.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function fill() {
     setBusy(true);
     await act(
@@ -1602,6 +1635,12 @@ function EventBody({
             <UserPlus />
             Adicionar pessoa
           </Button>
+          {people > 0 && (
+            <Button size="sm" variant="outline" disabled={busy} onClick={remind}>
+              <BellRing />
+              Lembrar escalados
+            </Button>
+          )}
           {!o.list.length && needed > 0 && (
             <Button size="sm" disabled={busy} onClick={fill}>
               <Wand2 />

@@ -964,6 +964,88 @@ export const removeAssignment = createServerFn({ method: "POST" })
   });
 
 /** Fills one culto on one date automatically, using the same rules as the monthly generation. */
+/**
+ * Admin: reminds again everyone serving at one culto/evento on one date, in the app and as a
+ * push, whenever asked (the daily job only sends once, the day before).
+ */
+export const remindOccurrence = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ service_id: uuid, date: day }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db } = context;
+    const service = await db.services.findOne({ _id: data.service_id });
+    if (!service) throw new Error("Culto não encontrado.");
+    const list = await db.assignments
+      .find({ service_id: data.service_id, date: data.date, member_id: { $ne: null } })
+      .toArray();
+    if (!list.length) throw new Error("Ninguém está escalado neste evento.");
+    // A draft escala is not seen by the people yet: reminding would reveal it.
+    const drafts = await db.schedules.countDocuments({
+      _id: { $in: [...new Set(list.map((a) => a.schedule_id))] },
+      status: { $ne: "published" },
+    });
+    if (drafts) throw new Error("Publique a escala deste mês antes de lembrar as pessoas.");
+    const [members, functions] = await Promise.all([
+      db.members
+        .find(
+          { _id: { $in: list.map((a) => a.member_id!) } },
+          { projection: { user_id: 1, name: 1 } },
+        )
+        .toArray(),
+      db.functions.find().toArray(),
+    ]);
+
+    // "Hoje", "Amanhã" or the date, in the church's time zone.
+    const timeZone = process.env["APP_TIMEZONE"] || "Europe/Lisbon";
+    const ymd = (d: Date) => d.toLocaleDateString("en-CA", { timeZone });
+    const now = new Date();
+    const tomorrow = ymd(new Date(now.getTime() + 86_400_000));
+    const when =
+      data.date === ymd(now)
+        ? "hoje"
+        : data.date === tomorrow
+          ? "amanhã"
+          : "em " +
+            new Date(`${data.date}T12:00:00Z`).toLocaleDateString("pt-BR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              timeZone: "UTC",
+            });
+    const title = `Lembrete: você serve ${when} · ${service.time}`;
+    const url = `/escalas?mes=${data.date.slice(0, 7)}`;
+
+    let sent = 0;
+    const withoutApp: string[] = [];
+    for (const member of members) {
+      if (!member.user_id) {
+        withoutApp.push(member.name);
+        continue;
+      }
+      const roles = list
+        .filter((a) => a.member_id === member._id)
+        .map((a) => {
+          const duties = (service.duties ?? [])
+            .filter((d) => a.duties.includes(d.id))
+            .map((d) => d.name);
+          return duties.length
+            ? duties.join(" / ")
+            : functions.find((f) => f._id === a.function_id)?.name;
+        })
+        .filter(Boolean);
+      await notify(
+        db,
+        [member.user_id],
+        title,
+        `${service.name}${roles.length ? ` — ${roles.join(", ")}` : ""}`,
+        url,
+      );
+      sent++;
+    }
+    return { sent, without_app: withoutApp };
+  });
+
 export const fillOccurrence = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ service_id: uuid, date: day }))
