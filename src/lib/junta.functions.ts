@@ -659,6 +659,58 @@ export const saveMember = createServerFn({ method: "POST" })
     return true;
   });
 
+/**
+ * Deletes a member for good: their places in the escalas become open, they leave visits, events
+ * and tickets, and lose access to this church. The account itself stays (it may be in another
+ * church). To keep the history, a member is made inactive instead.
+ */
+export const deleteMember = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ id: uuid }))
+  .handler(async ({ data, context }) => {
+    assertAdmin(context);
+    const { db, user } = context;
+    const member = await db.members.findOne({ _id: data.id });
+    if (!member) throw new Error("Membro não encontrado.");
+    const self = user.email.toLowerCase();
+    if (member.user_id === user._id || member.email?.toLowerCase() === self)
+      throw new Error("Você não pode excluir a si mesmo.");
+
+    // Everything that points to the member goes first: if it stops midway, it can be tried again.
+    await Promise.all([
+      db.assignments.updateMany(
+        { member_id: member._id },
+        { $set: { member_id: null, warning: null, duties: [] } },
+      ),
+      db.members.updateMany(
+        { linked_member_id: member._id },
+        { $set: { linked_member_id: null, link_rule: null } },
+      ),
+      db.services.updateMany({ fixed_member_id: member._id }, { $set: { fixed_member_id: null } }),
+      db.maintenance.updateMany({ responsible_id: member._id }, { $set: { responsible_id: null } }),
+      db.visits.updateMany({ member_ids: member._id }, { $pull: { member_ids: member._id } }),
+      db.visits.updateMany({ devotional_id: member._id }, { $set: { devotional_id: null } }),
+      db.meetings.updateMany({ member_ids: member._id }, { $pull: { member_ids: member._id } }),
+    ]);
+    if (member.user_id) {
+      const open = { status: { $in: ["Pendente" as const, "Aguardando aprovação" as const] } };
+      await Promise.all([
+        db.unavailability.deleteMany({ user_id: member.user_id }),
+        db.swaps.deleteMany({ requester_id: member.user_id, ...open }),
+        db.swaps.updateMany(
+          { volunteer_id: member.user_id, ...open },
+          { $set: { volunteer_id: null, status: "Pendente" } },
+        ),
+      ]);
+    }
+    // The admin access goes by e-mail: the member's and the one they sign in with.
+    const account = member.user_id ? await db.users.findOne({ _id: member.user_id }) : null;
+    const emails = [member.email, account?.email].flatMap((e) => (e ? [e.toLowerCase()] : []));
+    if (emails.length) await db.memberships.deleteMany({ email: { $in: emails } });
+    await db.members.deleteOne({ _id: member._id });
+    return true;
+  });
+
 const serviceSchema = z
   .object({
     id: uuid.optional(),

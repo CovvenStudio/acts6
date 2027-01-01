@@ -1,20 +1,69 @@
 import { useState, type FormEvent } from "react";
-import { Plus, Search, Pencil, CheckCircle2, Clock, Send, MailX } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Pencil,
+  CheckCircle2,
+  Clock,
+  Send,
+  MailX,
+  MoreHorizontal,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useJunta } from "./junta-context";
 import { Avatar, Empty, Modal, Field, Submit, PhoneInput, LevelTag } from "./junta-common";
-import { saveMember, saveService, saveFunction } from "@/lib/junta.functions";
+import { deleteMember, saveMember, saveService, saveFunction } from "@/lib/junta.functions";
 import { toast } from "sonner";
+import { askConfirm } from "@/lib/confirm";
 import { showFormHint } from "@/lib/form-hint";
 import {
   levelLabel,
   localDate,
+  type JuntaData,
   type Member,
   type MemberLevel,
   type Service,
 } from "@/lib/junta-types";
 import { whatsappNumber } from "@/lib/phone";
 import { Select } from "./select";
+/** The demo's version of deleteMember: takes the person out of everything on the screen. */
+function withoutMember(d: JuntaData, m: Member): JuntaData {
+  return {
+    ...d,
+    admin_emails: d.admin_emails.filter((x) => x !== m.email),
+    members: d.members
+      .filter((x) => x.id !== m.id)
+      .map((x) =>
+        x.linked_member_id === m.id ? { ...x, linked_member_id: null, link_rule: null } : x,
+      ),
+    services: d.services.map((s) =>
+      s.fixed_member_id === m.id ? { ...s, fixed_member_id: null } : s,
+    ),
+    assignments: d.assignments.map((a) =>
+      a.member_id === m.id ? { ...a, member_id: null, warning: null, duties: [] } : a,
+    ),
+    maintenance: d.maintenance.map((t) =>
+      t.responsible_id === m.id ? { ...t, responsible_id: null } : t,
+    ),
+    visits: d.visits.map((v) => ({
+      ...v,
+      member_ids: v.member_ids.filter((id) => id !== m.id),
+      devotional_id: v.devotional_id === m.id ? null : v.devotional_id,
+    })),
+    meetings: d.meetings.map((e) => ({
+      ...e,
+      member_ids: e.member_ids.filter((id) => id !== m.id),
+    })),
+  };
+}
 function invite(m: Member) {
   const text = `Olá, ${m.name.split(" ")[0]}! Você foi cadastrado(a) no Diakon6, o app da Junta Diaconal. Para acessar, entre com a conta Google do e-mail ${m.email} em ${window.location.origin}/entrar`;
   const phone = whatsappNumber(m.phone);
@@ -97,6 +146,26 @@ export function Members() {
     );
     setBusy(false);
     if (ok) setOpen(false);
+  }
+  async function remove(m: Member) {
+    const upcoming = data.assignments.filter(
+      (a) => a.member_id === m.id && a.date >= localDate(),
+    ).length;
+    const places =
+      upcoming === 0
+        ? "Sai de todas as escalas, inclusive das passadas"
+        : `Sai de todas as escalas, inclusive das passadas, e ${upcoming === 1 ? "1 próxima fica com vaga" : `${upcoming} próximas ficam com vaga`} em aberto`;
+    if (
+      !(await askConfirm(
+        `Excluir ${m.name.trim()}? ${places}. Perde também o acesso ao app desta igreja. Não dá para desfazer: para guardar o histórico, edite e desmarque “Membro ativo”.`,
+      ))
+    )
+      return;
+    await act(
+      () => deleteMember({ data: { id: m.id } }),
+      "Membro excluído.",
+      (d) => withoutMember(d, m),
+    );
   }
   return (
     <>
@@ -224,17 +293,37 @@ export function Members() {
                 </span>
                 <span role="cell" className="mem-actions">
                   {data.admin && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="Editar membro"
-                      onClick={() => {
-                        setEditing(m);
-                        setOpen(true);
-                      }}
-                    >
-                      <Pencil />
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" title="Mais opções">
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            setEditing(m);
+                            setOpen(true);
+                          }}
+                        >
+                          <Pencil />
+                          Editar
+                        </DropdownMenuItem>
+                        {/* Nobody deletes themselves: the church would lose its admin. */}
+                        {m.user_id !== data.userId && m.email !== data.profile.email && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onSelect={() => void remove(m)}
+                            >
+                              <Trash2 />
+                              Excluir
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </span>
               </div>
