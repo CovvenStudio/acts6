@@ -1989,6 +1989,29 @@ textarea {
   font-size: 11px;
   color: var(--warning);
 }
+.alert-trigger {
+  cursor: pointer;
+  border-radius: 999px;
+}
+.alert-list {
+  max-height: 320px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.alert-list p {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.alert-list li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.alert-list li strong {
+  font-weight: 500;
+}
 @media (max-width: 850px) {
   .board-card-row {
     width: 100%;

@@ -29,6 +29,7 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { VisitDetails, VisitEvent } from "./junta-visits";
@@ -155,7 +156,7 @@ export function Schedules() {
   );
   const shown = onlyMine ? items.filter((a) => a.member_id === me?.id) : items;
   const vacancies = items.filter((a) => !a.member_id).length;
-  const warnings = items.filter((a) => a.warning).length;
+  const warnings = items.filter((a) => a.warning).sort((a, b) => a.date.localeCompare(b.date));
   const service = (id: string) => data.services.find((s) => s.id === id);
   const fn = (id: string) => data.functions.find((f) => f.id === id);
   const member = (id: string | null) => data.members.find((m) => m.id === id);
@@ -404,11 +405,32 @@ export function Schedules() {
                   : "Rascunho — só administradores veem"}
               </Tag>
               {data.services.length > 0 && <MonthSummary month={month} items={items} hasSchedule />}
-              {warnings > 0 && (
-                <Tag tone="warning">
-                  <TriangleAlert size={11} />
-                  {warnings} alerta(s)
-                </Tag>
+              {warnings.length > 0 && (
+                <Popover>
+                  <PopoverTrigger className="alert-trigger" title="Ver os alertas">
+                    <Tag tone="warning">
+                      <TriangleAlert size={11} />
+                      {warnings.length} {warnings.length === 1 ? "alerta" : "alertas"}
+                      <ChevronDown size={11} />
+                    </Tag>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="alert-list">
+                    <p>São só avisos: não impedem de publicar.</p>
+                    <ul>
+                      {warnings.map((a) => (
+                        <li key={a.id}>
+                          <strong>
+                            {dateLabel(a.date, { day: "numeric", month: "short" }).replace(".", "")}
+                            {" · "}
+                            {member(a.member_id)?.name.trim() ?? "Vaga em aberto"}
+                          </strong>
+                          <span>{service(a.service_id)?.name}</span>
+                          <span className="day-warning">⚠ {a.warning}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </PopoverContent>
+                </Popover>
               )}
             </>
           ) : (
