@@ -4352,15 +4352,30 @@ button.slot-chip.vacant:hover {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.public-nav {
+.roster-image {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  min-height: 200px;
+  max-height: min(60vh, 620px);
+  overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--foreground);
+  border-radius: 12px;
+}
+.roster-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.roster-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.public-month {
+  font-size: 16px;
+  font-weight: 600;
 }
 .public-foot {
   margin-top: 28px;

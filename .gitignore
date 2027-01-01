@@ -35,6 +35,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+design/
 
 # Vercel build output
 .vercel

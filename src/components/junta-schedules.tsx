@@ -307,7 +307,7 @@ export function Schedules() {
     const url = `${window.location.origin}/escala/${token}?mes=${month}&vista=${vistaParam[view]}`;
     const description =
       schedule?.status === "published"
-        ? "Quem tiver o link vê a escala, sem precisar entrar. O mesmo link serve para os outros meses."
+        ? "Quem tiver o link vê só a escala deste mês, sem precisar entrar."
         : "Este mês ainda é rascunho: quem abrir o link só verá a escala depois de publicada.";
     await navigator.clipboard.writeText(url).then(
       () => toast.success("Link público copiado.", { description }),

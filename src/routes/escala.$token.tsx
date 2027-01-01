@@ -1,6 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Brand } from "@/components/junta-common";
 import { RosterGrid } from "@/components/junta-roster-grid";
 import { getPublicRoster, getSiteUrl } from "@/lib/junta.functions";
@@ -8,11 +7,6 @@ import { shareHead } from "@/lib/metadata";
 import { localDate, vistaParam, type EscalaView } from "@/lib/junta-types";
 import { PublicSchedule } from "@/components/junta-schedules";
 
-function shiftMonth(month: string, n: number) {
-  const d = new Date(`${month}-15T12:00:00`);
-  d.setMonth(d.getMonth() + n);
-  return localDate(d).slice(0, 7);
-}
 function monthTitle(month: string) {
   const label = new Date(`${month}-15T12:00:00`).toLocaleDateString("pt-BR", {
     month: "long",
@@ -21,7 +15,7 @@ function monthTitle(month: string) {
   return label[0]?.toUpperCase() + label.slice(1);
 }
 
-// A roster anyone with the link can see, without signing in.
+// A roster anyone with the link can see, without signing in: only the month in the link.
 export const Route = createFileRoute("/escala/$token")({
   validateSearch: z.object({
     mes: z
@@ -49,14 +43,13 @@ export const Route = createFileRoute("/escala/$token")({
         ? `Quem serve em cada culto em ${monthTitle(loaderData.roster.month).toLowerCase()}. Toque para ver a escala.`
         : "Este link de escala não está mais disponível.",
       site: loaderData?.site ?? "",
-      path: `/escala/${params.token}`,
+      path: `/escala/${params.token}${loaderData?.roster ? `?mes=${loaderData.roster.month}` : ""}`,
     }),
   component: PublicRoster,
 });
 
 function PublicRoster() {
   const { roster } = Route.useLoaderData();
-  const { token } = Route.useParams();
   const { vista } = Route.useSearch();
   const navigate = Route.useNavigate();
   const view: EscalaView = vista === "lista" ? "list" : vista === "eventos" ? "events" : "calendar";
@@ -81,27 +74,7 @@ function PublicRoster() {
       </header>
       <div className="public-title">
         <h1>{roster.name}</h1>
-        <nav className="aid-month-nav" aria-label="Mês">
-          <Link
-            to="/escala/$token"
-            params={{ token }}
-            search={(prev) => ({ ...prev, mes: shiftMonth(roster.month, -1) })}
-            className="public-nav"
-            aria-label="Mês anterior"
-          >
-            <ChevronLeft size={16} />
-          </Link>
-          <strong>{monthTitle(roster.month)}</strong>
-          <Link
-            to="/escala/$token"
-            params={{ token }}
-            search={(prev) => ({ ...prev, mes: shiftMonth(roster.month, 1) })}
-            className="public-nav"
-            aria-label="Próximo mês"
-          >
-            <ChevronRight size={16} />
-          </Link>
-        </nav>
+        <strong className="public-month">{monthTitle(roster.month)}</strong>
       </div>
       {roster.escala !== undefined ? (
         roster.escala ? (
@@ -125,6 +98,7 @@ function PublicRoster() {
         )
       ) : roster.ministries.length ? (
         <RosterGrid
+          hideCounts
           ministries={roster.ministries}
           allMinistries={roster.ministries}
           rosters={roster.rosters}

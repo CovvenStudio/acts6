@@ -2410,7 +2410,7 @@ export const deleteRosterView = createServerFn({ method: "POST" })
     return true;
   });
 
-/** The public link of the main escala (created on first use; the same link every month). */
+/** The public link of the main escala (created on first use; the month goes in `?mes=`). */
 export const getEscalaLink = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {

@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   Eraser,
+  Image as ImageIcon,
   Layers,
   Link2,
   MessageCircle,
@@ -30,6 +31,7 @@ import { toast } from "sonner";
 import { useJunta } from "./junta-context";
 import { Avatar, Empty, Field, Modal, PhoneInput, Submit } from "./junta-common";
 import { MinistryIcon, RosterGrid } from "./junta-roster-grid";
+import { RosterImage } from "./roster-image";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   autoRoster,
@@ -190,6 +192,7 @@ function RosterView({
     initial ? { kind: "ministry", id: initial } : null,
   );
   const [viewForm, setViewForm] = useState<RosterViewType | "new" | null>(null);
+  const [imageOpen, setImageOpen] = useState(false);
   const [editing, setEditing] = useState<{ ministry: Ministry; date: string; slot: number } | null>(
     null,
   );
@@ -335,11 +338,11 @@ function RosterView({
         }
       }
     }
-    const url = `${window.location.origin}/escala/${id}`;
+    const url = `${window.location.origin}/escala/${id}?mes=${month}`;
     await navigator.clipboard.writeText(url).then(
       () =>
         toast.success("Link público copiado.", {
-          description: "Quem tiver o link vê a escala, sem precisar entrar.",
+          description: `Quem tiver o link vê só a escala de ${monthTitle(month).toLowerCase()}, sem precisar entrar.`,
         }),
       () => toast.info(url),
     );
@@ -439,6 +442,10 @@ function RosterView({
               <DropdownMenuItem onSelect={shareWhatsApp}>
                 <MessageCircle />
                 Copiar texto para WhatsApp
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setImageOpen(true)}>
+                <ImageIcon />
+                Gerar imagem
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -553,6 +560,17 @@ function RosterView({
         }
       />
 
+      {imageOpen && (
+        <RosterImage
+          title={title}
+          month={month}
+          ministries={ministries}
+          allMinistries={data.ministries}
+          rosters={data.rosters}
+          names={names}
+          onClose={() => setImageOpen(false)}
+        />
+      )}
       {editing && <SlotForm {...editing} onClose={() => setEditing(null)} />}
       {confirming && <ConfirmDayForm {...confirming} onClose={() => setConfirming(null)} />}
       {viewForm && (

@@ -107,6 +107,7 @@ export function RosterGrid({
   conflicts,
   onEdit,
   onConfirmDay,
+  hideCounts = false,
 }: {
   ministries: Ministry[];
   /** Every ministry, so each keeps the same color everywhere. */
@@ -119,6 +120,8 @@ export function RosterGrid({
   onEdit?: ((ministry: Ministry, date: string, slot: number) => void) | undefined;
   /** "Qualquer dia" ministries: set the day the team agreed on for a week. */
   onConfirmDay?: ((ministry: Ministry, week: string) => void) | undefined;
+  /** Leaves out how many people serve per day under each ministry (public links). */
+  hideCounts?: boolean;
 }) {
   const many = ministries.length > 1;
   const columns: Column[] = ministries.flatMap((m) =>
@@ -181,9 +184,11 @@ export function RosterGrid({
                 </span>
                 <span className="min-w-0">
                   <strong>{c.label}</strong>
-                  <small>
-                    {c.slots.length} {c.slots.length === 1 ? "pessoa" : "pessoas"}
-                  </small>
+                  {!hideCounts && (
+                    <small>
+                      {c.slots.length} {c.slots.length === 1 ? "pessoa" : "pessoas"}
+                    </small>
+                  )}
                 </span>
               </>
             ) : (
